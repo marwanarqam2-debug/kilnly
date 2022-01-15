@@ -1,0 +1,173 @@
+"""SQLite persistence: migrations, transactions and the audit trail.
+
+One transaction boundary per mutation. ``Store.write`` opens
+``BEGIN IMMEDIATE`` so check-then-write rules (overlap, balances,
+state machines) re-read inside the lock; nested calls join the outer
+transaction. Every mutation writes an audit row in the same
+transaction, so a crash can never leave a change without attribution.
+
+The database file is created 0600: it holds member contact details
+and studio finances. A Store is safe to share between threads of one
+process; separate processes coordinate through SQLite's own locking.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from .errors import KilnlyError, ValidationError
+from .schema import MIGRATIONS, SCHEMA_VERSION, TABLES
+from .values import now_iso, require_text
+
+__all__ = ["SCHEMA_VERSION", "Store", "lookup_code_or_id"]
+
+
+def lookup_code_or_id(
+    store: Store, table: str, ref: str | int, code_column: str = "code"
+) -> dict[str, Any] | None:
+    """Code-first lookup shared by coded entities.
+
+    A purely numeric code stays reachable by code; the id is only a
+    fallback. Table/column names come from closed literals at the
+    call sites and are validated against the TABLES allowlist.
+    """
+    if table not in TABLES:
+        raise KilnlyError(f"unknown table: {table}")
+    if code_column not in {"code", "name"}:
+        raise KilnlyError(f"unknown code column: {code_column}")
+    row = None
+    if isinstance(ref, str):
+        row = store.one(
+            f"SELECT * FROM {table} WHERE {code_column} = ?",  # noqa: S608
+            (ref.strip(),),
+        )
+    if row is None and (isinstance(ref, int) or str(ref).strip().isdigit()):
+        row = store.one(
+            f"SELECT * FROM {table} WHERE id = ?",  # noqa: S608
+            (int(ref),),
+        )
+    return row
+
+
+class Store:
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self._lock = threading.RLock()
+        self._depth = 0
+        existed = self.path.exists()
+        self.conn = sqlite3.connect(self.path, isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        self.conn.execute("PRAGMA busy_timeout = 5000")
+        if not existed and str(path) != ":memory:":
+            os.chmod(self.path, 0o600)
+        self._migrate()
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def __enter__(self) -> Store:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # -- schema -----------------------------------------------------
+    def _migrate(self) -> None:
+        row = self.conn.execute("PRAGMA user_version").fetchone()
+        version = int(row[0])
+        if version > SCHEMA_VERSION:
+            raise KilnlyError(
+                f"database schema v{version} is newer than this Kilnly"
+                f" (v{SCHEMA_VERSION}); upgrade Kilnly first"
+            )
+        while version < SCHEMA_VERSION:
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                for statement in MIGRATIONS[version]:
+                    self.conn.execute(statement)
+                self.conn.execute(f"PRAGMA user_version = {version + 1}")
+                self.conn.execute("COMMIT")
+            except BaseException:
+                self.conn.execute("ROLLBACK")
+                raise
+            version += 1
+
+    @property
+    def schema_version(self) -> int:
+        row = self.conn.execute("PRAGMA user_version").fetchone()
+        return int(row[0])
+
+    # -- reads ------------------------------------------------------
+    def one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+        with self._lock:
+            row = self.conn.execute(sql, params).fetchone()
+        return dict(row) if row is not None else None
+
+    def all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self.conn.execute(sql, params).fetchall()
+        return [dict(row) for row in rows]
+
+    # -- writes -----------------------------------------------------
+    @contextmanager
+    def write(
+        self,
+        actor: str,
+        action: str,
+        entity: str,
+        entity_id: int | None = None,
+        detail: dict[str, Any] | None = None,
+    ) -> Iterator[None]:
+        """Run a mutation and its audit row in one transaction.
+
+        The actor is required: an unattributed change is a bug, not a
+        convenience. Nested write blocks join the outer transaction
+        and still record their own audit row.
+        """
+        actor = require_text(actor, "actor")
+        with self._lock:
+            outermost = self._depth == 0
+            if outermost:
+                self.conn.execute("BEGIN IMMEDIATE")
+            self._depth += 1
+            try:
+                yield
+                self.conn.execute(
+                    "INSERT INTO audit_log"
+                    " (actor, action, entity, entity_id, detail, created_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        actor,
+                        action,
+                        entity,
+                        entity_id,
+                        json.dumps(detail or {}, sort_keys=True),
+                        now_iso(),
+                    ),
+                )
+            except BaseException:
+                self._depth -= 1
+                if outermost:
+                    self.conn.execute("ROLLBACK")
+                raise
+            self._depth -= 1
+            if outermost:
+                self.conn.execute("COMMIT")
+
+    def audit_trail(self, entity: str = "", limit: int = 50) -> list[dict[str, Any]]:
+        if limit < 1:
+            raise ValidationError("limit must be at least 1")
+        if entity:
+            return self.all(
+                "SELECT * FROM audit_log WHERE entity = ?" " ORDER BY id DESC LIMIT ?",
+                (entity, limit),
+            )
+        return self.all("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))

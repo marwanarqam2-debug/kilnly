@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=65.6"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kilnly"
+version = "0.1.0"
+description = "Pottery studio and kiln firing operations CLI"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Marwan Othman", email = "marwanarqam2@gmail.com" }]
+maintainers = [{ name = "Marwan Othman", email = "marwanarqam2@gmail.com" }]
+keywords = ["pottery", "kiln", "studio", "ceramics", "cli"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.2",
+    "pytest-cov>=4.0",
+    "mypy>=0.991",
+    "pip-audit>=2.4"
+]
+
+[project.urls]
+Homepage = "https://github.com/marwanothman99/kilnly"
+Repository = "https://github.com/marwanothman99/kilnly"
+
+[project.scripts]
+kilnly = "kilnly.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]

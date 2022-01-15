@@ -1,0 +1,125 @@
+"""Shared value parsing and validation helpers.
+
+Money is always integer USD cents. Percentages that need one decimal
+place (shrinkage, absorption, recipe shares) are stored as integer
+tenths of a percent so arithmetic stays exact. Pyrometric cones are
+stored as their label plus a rank: cone 022 is the coolest, cone 14
+the hottest, and the labels are not sortable as text or numbers
+(cone 06 fires cooler than cone 01, which fires cooler than cone 1).
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date, datetime, timezone
+
+from .errors import ValidationError
+
+CONES: tuple[str, ...] = tuple(
+    [f"0{n}" for n in range(22, 0, -1)] + [str(n) for n in range(1, 15)]
+)
+_CONE_RANK = {label: rank for rank, label in enumerate(CONES)}
+
+_CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def cone_rank(label: str) -> int:
+    """Rank of a cone label; higher rank means a hotter firing."""
+    text = str(label).strip()
+    if text not in _CONE_RANK:
+        raise ValidationError(f"unknown cone {label!r}; expected one of 022..01, 1..14")
+    return _CONE_RANK[text]
+
+
+def cone_label(rank: int) -> str:
+    if not 0 <= rank < len(CONES):
+        raise ValidationError(f"cone rank out of range: {rank}")
+    return CONES[rank]
+
+
+def require_text(value: str, field: str) -> str:
+    text = (value or "").strip()
+    if not text:
+        raise ValidationError(f"{field} must not be empty")
+    return text
+
+
+def require_code(value: str, field: str = "code") -> str:
+    text = require_text(value, field)
+    if not _CODE_RE.match(text):
+        raise ValidationError(
+            f"{field} must use letters, digits, '-' or '_' and start"
+            " with a letter or digit"
+        )
+    return text
+
+
+def optional_email(value: str) -> str:
+    text = (value or "").strip()
+    if text and not _EMAIL_RE.match(text):
+        raise ValidationError(f"invalid email address: {value!r}")
+    return text
+
+
+def parse_date(value: str | date, field: str = "date") -> date:
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value).strip())
+    except ValueError:
+        raise ValidationError(
+            f"{field} must be an ISO date (YYYY-MM-DD): {value!r}"
+        ) from None
+
+
+def parse_money(value: str | int, field: str = "amount") -> int:
+    """Parse a dollar amount like '12', '12.5' or '12.50' into cents."""
+    if isinstance(value, int):
+        return value
+    text = str(value).strip().removeprefix("$")
+    match = re.fullmatch(r"(-?)(\d+)(?:\.(\d{1,2}))?", text)
+    if not match:
+        raise ValidationError(f"{field} must be a dollar amount: {value!r}")
+    sign, dollars, cents = match.groups()
+    total = int(dollars) * 100 + int((cents or "0").ljust(2, "0"))
+    return -total if sign else total
+
+
+def format_money(cents: int) -> str:
+    sign = "-" if cents < 0 else ""
+    cents = abs(cents)
+    return f"{sign}${cents // 100}.{cents % 100:02d}"
+
+
+def parse_tenths(value: str | float | int, field: str) -> int:
+    """Parse a one-decimal percentage into integer tenths of a percent."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValidationError(f"{field} must be a number: {value!r}") from None
+    tenths = round(number * 10)
+    if abs(number * 10 - tenths) > 1e-6:
+        raise ValidationError(f"{field} allows at most one decimal place")
+    return tenths
+
+
+def format_tenths(tenths: int) -> str:
+    return f"{tenths // 10}.{abs(tenths) % 10}%"
+
+
+def require_choice(value: str, choices: tuple[str, ...], field: str) -> str:
+    text = require_text(value, field).lower()
+    if text not in choices:
+        raise ValidationError(f"{field} must be one of {', '.join(choices)}: {value!r}")
+    return text
+
+
+def require_range(value: int, low: int, high: int, field: str) -> int:
+    if not low <= value <= high:
+        raise ValidationError(f"{field} must be between {low} and {high}")
+    return value
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
