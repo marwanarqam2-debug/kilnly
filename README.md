@@ -1,0 +1,76 @@
+# Kilnly
+
+Pottery studio and kiln firing operations, as a dependency-free
+Python CLI backed by SQLite.
+
+Kilnly tracks the things a working studio actually argues about:
+which clay body matures at which cone, whether a glaze fits the
+clay under it, how long a thick piece must dry before it can be
+bisqued, what fits on a kiln shelf, who booked the wheel, and who
+still owes for shelf space. Money is integer USD cents, percentages
+are exact tenths, every mutation is attributed to an actor in an
+audit trail, and chargeable events can be invoiced exactly once.
+
+## Quick start
+
+```sh
+python3 -m kilnly --db studio.db init
+export KILNLY_DB=studio.db KILNLY_ACTOR=front-desk
+
+python3 -m kilnly member add M1 --name "Maya Potter" --kind teacher
+python3 -m kilnly clay add STONE6 --name "Speckled stoneware" \
+    --cone-min 5 --cone-max 6 --shrinkage 12.5 --absorption 1.5 \
+    --grog 5 --color buff --price-per-kg 2.40
+python3 -m kilnly clay list --cone 6
+python3 -m kilnly invoice create M1
+python3 -m kilnly invoice add-line 1 --description "Shelf rental" --amount 25.00
+python3 -m kilnly invoice issue 1
+python3 -m kilnly invoice pay 1 --amount 25.00 --method card
+python3 -m kilnly audit --limit 10
+```
+
+Add `--json` before the command for machine-readable output.
+
+## Exit codes
+
+- `0` — the request was answered
+- `1` — a negative answer about valid input (duplicate code, illegal
+  state transition, incompatible combination, overpayment)
+- `2` — unusable input or environment (bad format, missing actor,
+  unknown reference)
+
+## Features
+
+### Studio and materials
+
+- **Members**: register by shelf-tag code with kind
+  (member/student/teacher/guest) and a status machine
+  (active/suspended/left); only active members can book or commission.
+- **Clay bodies**: cone range, shrinkage, absorption, grog, colour
+  and price per kilogram, with cone-coverage queries and wet-size
+  planning from shrinkage.
+
+### Billing and audit
+
+- **Invoices**: draft → issued → part-paid → paid, void when unpaid,
+  computed totals, overpayment refused, and once-only invoicing of
+  sourced charges (firing fees, rentals, deposits).
+- **Audit trail**: every mutation records actor, action and entity
+  in the same transaction as the change.
+
+## Development
+
+```sh
+pip install -r requirements-dev.txt
+ruff check src tests && ruff format src tests
+mypy src
+python3 -m pytest -q --cov=src/kilnly --cov-fail-under=90
+```
+
+Standard library only at runtime; Python 3.10+. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and
+[CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2022 Marwan Othman.

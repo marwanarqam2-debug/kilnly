@@ -1,0 +1,46 @@
+# Kilnly architecture
+
+Kilnly is a single Python package with no runtime dependencies.
+The CLI is a thin shell over domain modules; every rule that matters
+(cone compatibility, state machines, balances, once-only charges)
+lives in a domain module and is enforced inside a SQLite
+transaction, so the CLI, tests and any future front-end share one
+definition of correct.
+
+## Layout
+
+```
+src/kilnly/
+  errors.py        typed errors, stable codes, exit-code contract
+  values.py        cones, money (integer cents), percents (tenths), dates
+  schema.py        append-only migrations, table allowlist
+  store.py         SQLite store: transactions, audit trail, lookups
+  members.py       studio members and their status machine
+  clays.py         clay bodies and cone coverage
+  billing.py       invoices, lines, payments, balances
+  render.py        human-readable record rendering
+  parser.py        argparse construction
+  handlers_core.py CLI handlers returning (data, text)
+  cli.py           entry point, actor/db resolution, exit codes
+```
+
+## Invariants
+
+- Money is integer USD cents; one-decimal percents are integer
+  tenths. No floats are stored.
+- Pyrometric cones are stored as label plus rank (022 coolest,
+  14 hottest); comparisons always use rank.
+- Every mutation runs under `BEGIN IMMEDIATE` and writes its audit
+  row in the same transaction. An actor is required.
+- Schema migrations are append-only: `MIGRATIONS[i]` upgrades
+  version i to i+1, tracked with `PRAGMA user_version`. A database
+  newer than the code is refused rather than guessed at.
+- Invoice lines sourced from domain events are unique on
+  `(source_type, source_id)`, so a charge can be invoiced once.
+- The database file is created with mode 0600.
+
+## Exit codes
+
+0 answered, 1 negative answer about valid input (conflict, illegal
+transition, incompatibility, overpayment), 2 unusable input or
+environment (bad format, missing actor, unknown reference).
