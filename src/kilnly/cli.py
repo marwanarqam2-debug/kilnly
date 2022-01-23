@@ -1,0 +1,89 @@
+"""Command-line entry point.
+
+Exit codes: 0 answered, 1 negative answer about valid input
+(conflict, illegal transition, incompatibility), 2 unusable input
+or environment. Errors print ``error [code]: message`` to stderr,
+or a JSON object with --json.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections.abc import Callable
+from typing import Any
+
+from . import __version__, handlers_core
+from .errors import KilnlyError, ValidationError
+from .parser import build_parser
+from .store import SCHEMA_VERSION, Store
+
+Handler = Callable[[Store, str, argparse.Namespace], tuple[Any, str]]
+
+HANDLERS: dict[str, Handler] = {
+    "member": handlers_core.member_handler,
+    "clay": handlers_core.clay_handler,
+    "invoice": handlers_core.invoice_handler,
+    "audit": handlers_core.audit_handler,
+}
+
+READ_ONLY = {
+    ("member", "show"),
+    ("member", "list"),
+    ("clay", "show"),
+    ("clay", "list"),
+    ("invoice", "show"),
+    ("invoice", "list"),
+    ("invoice", "balance"),
+    ("audit", ""),
+}
+
+
+def _is_read_only(args: argparse.Namespace) -> bool:
+    return (args.command, getattr(args, "subcommand", "") or "") in READ_ONLY
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    db_path = args.db or os.environ.get("KILNLY_DB") or "kilnly.db"
+    actor = args.actor or os.environ.get("KILNLY_ACTOR") or ""
+    try:
+        if args.command != "init" and not _is_read_only(args) and not actor:
+            raise ValidationError(
+                "an actor is required to make changes"
+                " (pass --actor or set KILNLY_ACTOR)"
+            )
+        with Store(db_path) as store:
+            if args.command == "init":
+                data: Any = {
+                    "db": db_path,
+                    "schema_version": SCHEMA_VERSION,
+                    "version": __version__,
+                }
+                text = (
+                    f"kilnly {__version__} database ready at {db_path}"
+                    f" (schema v{SCHEMA_VERSION})"
+                )
+            else:
+                data, text = HANDLERS[args.command](store, actor, args)
+    except KilnlyError as exc:
+        if args.json:
+            print(
+                json.dumps({"error": exc.code, "message": exc.message}, indent=2),
+                file=sys.stderr,
+            )
+        else:
+            print(f"error [{exc.code}]: {exc.message}", file=sys.stderr)
+        return exc.exit_code
+    if args.json:
+        print(json.dumps(data, indent=2, default=str))
+    else:
+        print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
