@@ -98,6 +98,42 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v2: glazes and their recipes.
+    [
+        """
+        CREATE TABLE glazes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            cone_min TEXT NOT NULL,
+            cone_max TEXT NOT NULL,
+            cone_min_rank INTEGER NOT NULL,
+            cone_max_rank INTEGER NOT NULL,
+            finish TEXT NOT NULL DEFAULT 'gloss'
+                CHECK (finish IN ('gloss', 'satin', 'matte', 'crystalline')),
+            food_safe INTEGER NOT NULL DEFAULT 0
+                CHECK (food_safe IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (cone_min_rank <= cone_max_rank)
+        )
+        """,
+        """
+        CREATE TABLE glaze_ingredients (
+            id INTEGER PRIMARY KEY,
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            material TEXT NOT NULL,
+            pct_tenths INTEGER NOT NULL
+                CHECK (pct_tenths BETWEEN 1 AND 1000),
+            role TEXT NOT NULL DEFAULT 'base'
+                CHECK (role IN ('base', 'flux', 'colorant', 'opacifier',
+                                'stiffener')),
+            UNIQUE (glaze_id, material)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -110,5 +146,7 @@ TABLES = frozenset(
         "invoices",
         "invoice_lines",
         "payments",
+        "glazes",
+        "glaze_ingredients",
     }
 )
