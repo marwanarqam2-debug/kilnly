@@ -103,6 +103,54 @@ def build_parser() -> argparse.ArgumentParser:
     balance = invoice_sub.add_parser("balance", help="member open balance")
     balance.add_argument("member", help="member code or id")
 
+    glaze = commands.add_parser("glaze", help="glazes and recipes")
+    glaze_sub = glaze.add_subparsers(dest="subcommand", required=True)
+    add = glaze_sub.add_parser("add", help="draft a glaze recipe")
+    add.add_argument("code")
+    add.add_argument("--name", required=True)
+    add.add_argument("--cone-min", required=True)
+    add.add_argument("--cone-max", required=True)
+    add.add_argument(
+        "--finish",
+        default="gloss",
+        choices=["gloss", "satin", "matte", "crystalline"],
+    )
+    add.add_argument("--food-safe", action="store_true")
+    add.add_argument("--notes", default="")
+    ingredient = glaze_sub.add_parser(
+        "add-ingredient", help="add a recipe ingredient (percent)"
+    )
+    ingredient.add_argument("ref", help="glaze code or id")
+    ingredient.add_argument("--material", required=True)
+    ingredient.add_argument("--pct", required=True, help="percent, e.g. 40.5")
+    ingredient.add_argument(
+        "--role",
+        default="base",
+        choices=["base", "flux", "colorant", "opacifier", "stiffener"],
+    )
+    ingredient = glaze_sub.add_parser(
+        "remove-ingredient", help="remove a recipe ingredient"
+    )
+    ingredient.add_argument("ref", help="glaze code or id")
+    ingredient.add_argument("--material", required=True)
+    for action in ("activate", "retire", "show"):
+        sub = glaze_sub.add_parser(action, help=f"{action} a glaze")
+        sub.add_argument("ref", help="glaze code or id")
+    listing = glaze_sub.add_parser("list", help="list glazes")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--cone", default="")
+    listing.add_argument("--food-safe", action="store_true")
+    scale = glaze_sub.add_parser("scale", help="scale a recipe to a batch")
+    scale.add_argument("ref", help="glaze code or id")
+    scale.add_argument("--grams", type=int, required=True)
+    check = glaze_sub.add_parser("check", help="check glaze against a clay")
+    check.add_argument("ref", help="glaze code or id")
+    check.add_argument("--clay", required=True, help="clay code or id")
+    layers = glaze_sub.add_parser("layers", help="validate layered glazes")
+    layers.add_argument("refs", nargs="+", help="glaze codes, bottom first")
+    layers.add_argument("--cone", default="")
+    layers.add_argument("--food", action="store_true", help="food ware")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

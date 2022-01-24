@@ -85,3 +85,61 @@ def audit_line(entry: dict[str, Any]) -> str:
 
 def listing(lines: list[str], empty: str) -> str:
     return "\n".join(lines) if lines else empty
+
+
+def glaze_text(glaze: dict[str, Any]) -> str:
+    lines = [
+        f"#{glaze['id']} {glaze['code']} | {glaze['name']} |"
+        f" cone {glaze['cone_min']}-{glaze['cone_max']} | {glaze['finish']} |"
+        f" {'food-safe' if glaze['food_safe'] else 'not food-safe'} |"
+        f" {glaze['status']} | recipe"
+        f" {format_tenths(int(glaze['recipe_tenths']))}"
+    ]
+    for ingredient in glaze["ingredients"]:
+        lines.append(
+            f"  {ingredient['material']}:"
+            f" {format_tenths(int(ingredient['pct_tenths']))}"
+            f" ({ingredient['role']})"
+        )
+    if glaze["notes"]:
+        lines.append(f"  notes: {glaze['notes']}")
+    return "\n".join(lines)
+
+
+def glaze_line(glaze: dict[str, Any]) -> str:
+    return glaze_text(glaze).splitlines()[0]
+
+
+def batch_text(batch: dict[str, Any]) -> str:
+    lines = [f"{batch['glaze_code']} batch of {batch['total_grams']}g"]
+    for line in batch["lines"]:
+        lines.append(
+            f"  {line['material']}: {line['grams']}g"
+            f" ({format_tenths(int(line['pct_tenths']))}, {line['role']})"
+        )
+    return "\n".join(lines)
+
+
+def verdict_text(verdict: dict[str, Any]) -> str:
+    head = "compatible" if verdict["compatible"] else "INCOMPATIBLE"
+    if "glaze_code" in verdict:
+        lines = [f"{verdict['glaze_code']} on {verdict['clay_code']}: {head}"]
+        if verdict["common_cone_min"]:
+            lines[0] += (
+                f" | common cone {verdict['common_cone_min']}-"
+                f"{verdict['common_cone_max']}"
+            )
+        lines[0] += (
+            " | food-safe in practice"
+            if verdict["food_safe_in_practice"]
+            else " | not food-safe in practice"
+        )
+    else:
+        lines = [f"layers {' + '.join(verdict['layers'])}: {head}"]
+        if verdict["common_cone_min"]:
+            lines[0] += (
+                f" | common cone {verdict['common_cone_min']}-"
+                f"{verdict['common_cone_max']}"
+            )
+    lines.extend(f"  warning: {warning}" for warning in verdict["warnings"])
+    return "\n".join(lines)
