@@ -33,3 +33,26 @@ def seed_clay(store: Store, code: str = "STONE6", **overrides: Any) -> dict[str,
     }
     fields.update(overrides)
     return clays.add_clay(store, ACTOR, code=code, **fields)
+
+
+def seed_glaze(store: Store, code: str = "TENMOKU", **overrides: Any) -> dict[str, Any]:
+    """An active cone-6 glaze whose recipe sums to exactly 100.0%."""
+    from kilnly import glazes
+
+    fields: dict[str, Any] = {
+        "name": "Tenmoku",
+        "cone_min": "5",
+        "cone_max": "6",
+        "finish": "gloss",
+        "food_safe": True,
+    }
+    fields.update(overrides)
+    glazes.add_glaze(store, ACTOR, code=code, **fields)
+    for material, pct, role in (
+        ("potash feldspar", 45, "flux"),
+        ("silica", 30, "base"),
+        ("whiting", 15, "flux"),
+        ("red iron oxide", 10, "colorant"),
+    ):
+        glazes.add_ingredient(store, ACTOR, code, material=material, pct=pct, role=role)
+    return glazes.activate_glaze(store, ACTOR, code)
