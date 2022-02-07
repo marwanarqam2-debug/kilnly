@@ -46,6 +46,9 @@ Add `--json` before the command for machine-readable output.
 - **Members**: register by shelf-tag code with kind
   (member/student/teacher/guest) and a status machine
   (active/suspended/left); only active members can book or commission.
+- **Glazes**: draft recipes whose ingredients must sum to exactly
+  100.0% before activation, batch scaling to the gram, and
+  compatibility checks against clay bodies and across layers.
 - **Clay bodies**: cone range, shrinkage, absorption, grog, colour
   and price per kilogram, with cone-coverage queries and wet-size
   planning from shrinkage.

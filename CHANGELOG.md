@@ -6,6 +6,17 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.2.0] - 2023-12-24
+
+### Added
+
+- Glazes with draft/active/retired recipes: ingredients in exact
+  tenths that must sum to 100.0% before activation, immutable once
+  active, batch scaling by weight with exact gram totals.
+- Compatibility checks: glaze against clay (common cone, overfire
+  and porosity warnings, food-safety in practice) and layered
+  glazes (common cone, food-safe top layer for food ware).
+
 ## [0.1.0] - 2023-12-24
 
 ### Added
