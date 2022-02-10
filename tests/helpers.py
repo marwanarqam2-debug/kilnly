@@ -56,3 +56,21 @@ def seed_glaze(store: Store, code: str = "TENMOKU", **overrides: Any) -> dict[st
     ):
         glazes.add_ingredient(store, ACTOR, code, material=material, pct=pct, role=role)
     return glazes.activate_glaze(store, ACTOR, code)
+
+
+def seed_piece(store: Store, code: str = "P1", **overrides: Any) -> dict[str, Any]:
+    from kilnly import pieces
+
+    fields: dict[str, Any] = {
+        "member_ref": "M1",
+        "clay_ref": "STONE6",
+        "form": "mug",
+        "thickness_mm": 6,
+        "height_mm": 95,
+        "diameter_mm": 85,
+        "weight_grams": 350,
+        "food_ware": True,
+        "thrown_on": "2026-03-01",
+    }
+    fields.update(overrides)
+    return pieces.add_piece(store, ACTOR, code=code, **fields)
