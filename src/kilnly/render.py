@@ -143,3 +143,49 @@ def verdict_text(verdict: dict[str, Any]) -> str:
             )
     lines.extend(f"  warning: {warning}" for warning in verdict["warnings"])
     return "\n".join(lines)
+
+
+def piece_line(piece: dict[str, Any]) -> str:
+    parts = [
+        f"#{piece['id']} {piece['code']}",
+        str(piece["form"]),
+        str(piece["member_code"]),
+        str(piece["clay_code"]),
+        str(piece["status"]),
+        f"{piece['thickness_mm']}mm walls",
+        f"{piece['height_mm']}x{piece['diameter_mm']}mm",
+    ]
+    if piece["glaze_code"]:
+        parts.append(f"glaze {piece['glaze_code']}")
+    if piece["food_ware"]:
+        parts.append("food ware")
+    if piece["bisque_ready_on"]:
+        parts.append(f"bisque-ready {piece['bisque_ready_on']}")
+    if piece["price_cents"]:
+        parts.append(format_money(int(piece["price_cents"])))
+    if piece["status"] == "sold" and piece["sold_price_cents"]:
+        parts.append(f"sold {format_money(int(piece['sold_price_cents']))}")
+    return " | ".join(parts)
+
+
+def piece_event_line(event: dict[str, Any]) -> str:
+    arrow = (
+        f"{event['from_status']} -> {event['to_status']}"
+        if event["from_status"]
+        else str(event["to_status"])
+    )
+    line = f"{event['on_date']} {arrow}"
+    if event["note"]:
+        line += f" ({event['note']})"
+    return line
+
+
+def drying_line(row: dict[str, Any]) -> str:
+    if row.get("warning"):
+        return f"{row['code']} ({row['member_code']}): {row['warning']}"
+    state = "READY" if row["ready"] else f"ready {row['bisque_ready_on']}"
+    return (
+        f"{row['code']} ({row['member_code']}) {row['form']}"
+        f" {row['thickness_mm']}mm: drying since {row['drying_since']},"
+        f" {row['days_waiting']}d, {state}"
+    )

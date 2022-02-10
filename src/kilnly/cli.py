@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
-from . import __version__, handlers_core, handlers_glazes
+from . import __version__, handlers_core, handlers_glazes, handlers_pieces
 from .errors import KilnlyError, ValidationError
 from .parser import build_parser
 from .store import SCHEMA_VERSION, Store
@@ -28,6 +28,7 @@ HANDLERS: dict[str, Handler] = {
     "invoice": handlers_core.invoice_handler,
     "audit": handlers_core.audit_handler,
     "glaze": handlers_glazes.glaze_handler,
+    "piece": handlers_pieces.piece_handler,
 }
 
 READ_ONLY = {

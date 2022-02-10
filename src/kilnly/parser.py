@@ -151,6 +151,65 @@ def build_parser() -> argparse.ArgumentParser:
     layers.add_argument("--cone", default="")
     layers.add_argument("--food", action="store_true", help="food ware")
 
+    piece = commands.add_parser("piece", help="ware pieces")
+    piece_sub = piece.add_subparsers(dest="subcommand", required=True)
+    add = piece_sub.add_parser("add", help="register a thrown piece")
+    add.add_argument("code", help="ware tag code")
+    add.add_argument("--member", required=True)
+    add.add_argument("--clay", required=True)
+    add.add_argument(
+        "--form",
+        default="mug",
+        choices=[
+            "mug",
+            "bowl",
+            "plate",
+            "vase",
+            "teapot",
+            "tile",
+            "sculpture",
+            "other",
+        ],
+    )
+    add.add_argument("--thickness", type=int, default=6, help="wall mm")
+    add.add_argument("--height", type=int, default=100, help="mm")
+    add.add_argument("--diameter", type=int, default=90, help="mm")
+    add.add_argument("--weight", type=int, default=0, help="grams")
+    add.add_argument("--food", action="store_true", help="food ware")
+    add.add_argument("--price", default="", help="dollars")
+    add.add_argument("--on", default="", help="ISO thrown date")
+    show = piece_sub.add_parser("show", help="show one piece")
+    show.add_argument("ref", help="piece code or id")
+    listing = piece_sub.add_parser("list", help="list pieces")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--member", default="")
+    listing.add_argument("--clay", default="")
+    history = piece_sub.add_parser("history", help="piece lifecycle history")
+    history.add_argument("ref", help="piece code or id")
+    drying = piece_sub.add_parser("drying", help="drying and trimming-window report")
+    drying.add_argument("--on", default="", help="ISO report date")
+    for action in ("trim", "dry", "bisque", "glaze-fire", "break", "reclaim"):
+        sub = piece_sub.add_parser(action, help=f"{action} a piece")
+        sub.add_argument("ref", help="piece code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+        sub.add_argument("--note", default="")
+    sub = piece_sub.add_parser("glaze", help="glaze a bisque-fired piece")
+    sub.add_argument("ref", help="piece code or id")
+    sub.add_argument("--glaze", required=True, help="glaze code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub.add_argument("--note", default="")
+    sub = piece_sub.add_parser("finish", help="finish a glaze-fired piece")
+    sub.add_argument("ref", help="piece code or id")
+    sub.add_argument("--price", default="", help="dollars")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub.add_argument("--note", default="")
+    sub = piece_sub.add_parser("sell", help="sell a finished piece")
+    sub.add_argument("ref", help="piece code or id")
+    sub.add_argument("--price", default="", help="dollars")
+    sub.add_argument("--buyer", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub.add_argument("--note", default="")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)
