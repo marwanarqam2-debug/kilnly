@@ -134,6 +134,53 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v3: ware pieces and their lifecycle history.
+    [
+        """
+        CREATE TABLE pieces (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            glaze_id INTEGER REFERENCES glazes(id),
+            form TEXT NOT NULL DEFAULT 'mug'
+                CHECK (form IN ('mug', 'bowl', 'plate', 'vase', 'teapot',
+                                'tile', 'sculpture', 'other')),
+            status TEXT NOT NULL DEFAULT 'thrown'
+                CHECK (status IN ('thrown', 'trimmed', 'drying',
+                                  'bisque_fired', 'glazed', 'glaze_fired',
+                                  'finished', 'sold', 'broken',
+                                  'reclaimed')),
+            thickness_mm INTEGER NOT NULL
+                CHECK (thickness_mm BETWEEN 2 AND 40),
+            height_mm INTEGER NOT NULL CHECK (height_mm > 0),
+            diameter_mm INTEGER NOT NULL CHECK (diameter_mm > 0),
+            weight_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (weight_grams >= 0),
+            food_ware INTEGER NOT NULL DEFAULT 0
+                CHECK (food_ware IN (0, 1)),
+            price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (price_cents >= 0),
+            thrown_on TEXT NOT NULL,
+            drying_since TEXT,
+            sold_on TEXT,
+            sold_price_cents INTEGER,
+            buyer TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE piece_events (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL,
+            on_date TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -148,5 +195,7 @@ TABLES = frozenset(
         "payments",
         "glazes",
         "glaze_ingredients",
+        "pieces",
+        "piece_events",
     }
 )
