@@ -18,11 +18,13 @@ src/kilnly/
   members.py       studio members and their status machine
   clays.py         clay bodies and cone coverage
   glazes.py        glaze recipes, scaling, compatibility
+  pieces.py        ware lifecycle state machine
   billing.py       invoices, lines, payments, balances
   render.py        human-readable record rendering
   parser.py        argparse construction
   handlers_core.py CLI handlers returning (data, text)
   handlers_glazes.py glaze CLI handlers
+  handlers_pieces.py piece CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

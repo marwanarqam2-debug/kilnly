@@ -6,6 +6,17 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.3.0] - 2023-12-24
+
+### Added
+
+- Ware pieces with a full lifecycle (thrown, trimmed, drying,
+  bisque-fired, glazed, glaze-fired, finished, sold, broken,
+  reclaimed), leather-hard trimming window, thickness-based drying
+  time before bisque, glaze compatibility and food-safety checks
+  at glazing, and a per-piece event history.
+- Drying report: bisque-ready dates and trimming-window warnings.
+
 ## [0.2.0] - 2023-12-24
 
 ### Added

@@ -53,6 +53,10 @@ Add `--json` before the command for machine-readable output.
   and price per kilogram, with cone-coverage queries and wet-size
   planning from shrinkage.
 
+- **Ware pieces**: lifecycle from thrown to sold (or broken /
+  reclaimed), trimming window, drying time by wall thickness,
+  food-safety enforced at glazing, full event history per piece.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
