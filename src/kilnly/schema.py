@@ -181,6 +181,63 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v4: kilns and firing schedules.
+    [
+        """
+        CREATE TABLE kilns (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            fuel TEXT NOT NULL DEFAULT 'electric'
+                CHECK (fuel IN ('electric', 'gas', 'wood')),
+            capacity_litres INTEGER NOT NULL CHECK (capacity_litres > 0),
+            max_cone TEXT NOT NULL,
+            max_cone_rank INTEGER NOT NULL,
+            shelf_count INTEGER NOT NULL DEFAULT 4
+                CHECK (shelf_count BETWEEN 1 AND 20),
+            shelf_diameter_mm INTEGER NOT NULL DEFAULT 500
+                CHECK (shelf_diameter_mm > 0),
+            chamber_height_mm INTEGER NOT NULL DEFAULT 600
+                CHECK (chamber_height_mm > 0),
+            power_watts INTEGER NOT NULL DEFAULT 0
+                CHECK (power_watts >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            installed_on TEXT,
+            last_serviced_on TEXT,
+            service_interval_days INTEGER NOT NULL DEFAULT 365
+                CHECK (service_interval_days > 0),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE schedules (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'glaze'
+                CHECK (kind IN ('bisque', 'glaze', 'luster', 'raku',
+                                'crystalline', 'other')),
+            target_cone TEXT NOT NULL,
+            target_cone_rank INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'retired')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE schedule_segments (
+            id INTEGER PRIMARY KEY,
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+            position INTEGER NOT NULL,
+            ramp_c_per_hour INTEGER NOT NULL CHECK (ramp_c_per_hour != 0),
+            target_c INTEGER NOT NULL CHECK (target_c BETWEEN 0 AND 1600),
+            hold_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (hold_minutes BETWEEN 0 AND 1440),
+            UNIQUE (schedule_id, position)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -197,5 +254,8 @@ TABLES = frozenset(
         "glaze_ingredients",
         "pieces",
         "piece_events",
+        "kilns",
+        "schedules",
+        "schedule_segments",
     }
 )
