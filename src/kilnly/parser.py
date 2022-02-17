@@ -210,6 +210,63 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--on", default="", help="ISO date")
     sub.add_argument("--note", default="")
 
+    kiln = commands.add_parser("kiln", help="kilns")
+    kiln_sub = kiln.add_subparsers(dest="subcommand", required=True)
+    add = kiln_sub.add_parser("add", help="register a kiln")
+    add.add_argument("code")
+    add.add_argument("--name", required=True)
+    add.add_argument("--fuel", default="electric", choices=["electric", "gas", "wood"])
+    add.add_argument("--capacity", type=int, default=100, help="litres")
+    add.add_argument("--max-cone", default="10")
+    add.add_argument("--shelves", type=int, default=4)
+    add.add_argument("--shelf-diameter", type=int, default=500, help="mm")
+    add.add_argument("--chamber-height", type=int, default=600, help="mm")
+    add.add_argument("--power-watts", type=int, default=0)
+    add.add_argument("--installed", default="", help="ISO date")
+    add.add_argument("--service-interval", type=int, default=365, help="days")
+    show = kiln_sub.add_parser("show", help="show one kiln")
+    show.add_argument("ref", help="kiln code or id")
+    listing = kiln_sub.add_parser("list", help="list kilns")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--fuel", default="")
+    for action in ("maintenance", "activate", "retire"):
+        sub = kiln_sub.add_parser(action, help=f"move kiln to {action}")
+        sub.add_argument("ref", help="kiln code or id")
+    sub = kiln_sub.add_parser("service", help="record a service")
+    sub.add_argument("ref", help="kiln code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = kiln_sub.add_parser("service-due", help="kilns due for service")
+    sub.add_argument("--on", default="", help="ISO report date")
+
+    schedule = commands.add_parser("schedule", help="firing schedules")
+    schedule_sub = schedule.add_subparsers(dest="subcommand", required=True)
+    add = schedule_sub.add_parser("add", help="draft a firing schedule")
+    add.add_argument("code")
+    add.add_argument("--name", required=True)
+    add.add_argument("--cone", required=True, help="target cone")
+    add.add_argument(
+        "--kind",
+        default="glaze",
+        choices=["bisque", "glaze", "luster", "raku", "crystalline", "other"],
+    )
+    segment = schedule_sub.add_parser("add-segment", help="append a segment")
+    segment.add_argument("ref", help="schedule code or id")
+    segment.add_argument("--ramp", type=int, required=True, help="C/hour, signed")
+    segment.add_argument("--target", type=int, required=True, help="target C")
+    segment.add_argument("--hold", type=int, default=0, help="hold minutes")
+    for action in ("remove-segment", "activate", "retire", "show"):
+        sub = schedule_sub.add_parser(action, help=f"{action} a schedule")
+        sub.add_argument("ref", help="schedule code or id")
+    listing = schedule_sub.add_parser("list", help="list schedules")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kind", default="")
+    energy = schedule_sub.add_parser(
+        "energy", help="estimate energy for a schedule in a kiln"
+    )
+    energy.add_argument("ref", help="schedule code or id")
+    energy.add_argument("--kiln", required=True, help="kiln code or id")
+    energy.add_argument("--rate", type=int, default=0, help="cents per kWh")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

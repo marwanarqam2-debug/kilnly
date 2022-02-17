@@ -189,3 +189,67 @@ def drying_line(row: dict[str, Any]) -> str:
         f" {row['thickness_mm']}mm: drying since {row['drying_since']},"
         f" {row['days_waiting']}d, {state}"
     )
+
+
+def kiln_line(kiln: dict[str, Any]) -> str:
+    parts = [
+        f"#{kiln['id']} {kiln['code']}",
+        str(kiln["name"]),
+        str(kiln["fuel"]),
+        f"{kiln['capacity_litres']}L",
+        f"max cone {kiln['max_cone']}",
+        f"{kiln['shelf_count']} shelves d={kiln['shelf_diameter_mm']}mm",
+        str(kiln["status"]),
+    ]
+    if kiln["power_watts"]:
+        parts.append(f"{kiln['power_watts']}W")
+    if kiln["service_due_on"]:
+        parts.append(f"service due {kiln['service_due_on']}")
+    return " | ".join(parts)
+
+
+def schedule_text(schedule: dict[str, Any]) -> str:
+    hours, minutes = divmod(int(schedule["duration_minutes"]), 60)
+    lines = [
+        f"#{schedule['id']} {schedule['code']} | {schedule['name']} |"
+        f" {schedule['kind']} to cone {schedule['target_cone']} |"
+        f" {schedule['status']} | {hours}h{minutes:02d}m"
+    ]
+    if schedule["peak_c"] is not None:
+        lines[0] += f" | peak {schedule['peak_c']}C"
+    for segment in schedule["segments"]:
+        line = (
+            f"  {segment['position']}. {segment['ramp_c_per_hour']:+d}C/h"
+            f" to {segment['target_c']}C"
+        )
+        if segment["hold_minutes"]:
+            line += f", hold {segment['hold_minutes']}m"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def schedule_line(schedule: dict[str, Any]) -> str:
+    return schedule_text(schedule).splitlines()[0]
+
+
+def energy_text(estimate: dict[str, Any]) -> str:
+    kwh = int(estimate["estimated_kwh_tenths"]) / 10
+    text = (
+        f"{estimate['schedule_code']} in {estimate['kiln_code']}:"
+        f" {estimate['duration_minutes']} minutes, ~{kwh:.1f} kWh"
+    )
+    if estimate["rate_cents_per_kwh"]:
+        text += (
+            f", ~{format_money(int(estimate['estimated_cost_cents']))}"
+            f" at {estimate['rate_cents_per_kwh']}c/kWh"
+        )
+    return text
+
+
+def service_due_line(row: dict[str, Any]) -> str:
+    if row["service_due_on"] is None:
+        return f"{row['code']} ({row['status']}): service date unknown"
+    return (
+        f"{row['code']} ({row['status']}): service due"
+        f" {row['service_due_on']} ({row['overdue_days']}d overdue)"
+    )
