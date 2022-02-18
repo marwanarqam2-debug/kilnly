@@ -74,3 +74,44 @@ def seed_piece(store: Store, code: str = "P1", **overrides: Any) -> dict[str, An
     }
     fields.update(overrides)
     return pieces.add_piece(store, ACTOR, code=code, **fields)
+
+
+def seed_kiln(store: Store, code: str = "K1", **overrides: Any) -> dict[str, Any]:
+    from kilnly import kilns
+
+    fields: dict[str, Any] = {
+        "name": "Main electric",
+        "fuel": "electric",
+        "capacity_litres": 140,
+        "max_cone": "10",
+        "shelf_count": 4,
+        "shelf_diameter_mm": 500,
+        "chamber_height_mm": 650,
+        "power_watts": 7000,
+        "installed_on": "2025-06-01",
+    }
+    fields.update(overrides)
+    return kilns.add_kiln(store, ACTOR, code=code, **fields)
+
+
+def seed_schedule(
+    store: Store, code: str = "GLAZE6", **overrides: Any
+) -> dict[str, Any]:
+    """An active cone-6 glaze schedule with a candling segment."""
+    from kilnly import schedules
+
+    fields: dict[str, Any] = {
+        "name": "Cone 6 glaze",
+        "target_cone": "6",
+        "kind": "glaze",
+    }
+    fields.update(overrides)
+    schedules.add_schedule(store, ACTOR, code=code, **fields)
+    schedules.add_segment(
+        store, ACTOR, code, ramp_c_per_hour=80, target_c=120, hold_minutes=30
+    )
+    schedules.add_segment(store, ACTOR, code, ramp_c_per_hour=150, target_c=1000)
+    schedules.add_segment(
+        store, ACTOR, code, ramp_c_per_hour=60, target_c=1222, hold_minutes=15
+    )
+    return schedules.activate_schedule(store, ACTOR, code)
