@@ -60,6 +60,9 @@ Add `--json` before the command for machine-readable output.
 - **Kilns and schedules**: fuel, capacity, max cone, shelves and
   service due dates; ramp/hold firing schedules with computed
   duration, cone-peak validation and energy estimates.
+- **Kiln loads**: pack ware onto shelves for one firing with stage,
+  drying, cone-compatibility and shelf-area rules, a packing report,
+  and per-piece firing fees invoiced to owners exactly once.
 
 ### Billing and audit
 

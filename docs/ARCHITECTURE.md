@@ -21,6 +21,7 @@ src/kilnly/
   pieces.py        ware lifecycle state machine
   kilns.py         kilns and service state
   schedules.py     ramp/hold firing schedules, energy estimates
+  loads.py         kiln load packing, cone rules, firing fees
   billing.py       invoices, lines, payments, balances
   render.py        human-readable record rendering
   parser.py        argparse construction
@@ -28,6 +29,7 @@ src/kilnly/
   handlers_glazes.py glaze CLI handlers
   handlers_pieces.py piece CLI handlers
   handlers_kilns.py kiln and schedule CLI handlers
+  handlers_loads.py load CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -6,6 +6,20 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.5.0] - 2023-12-24
+
+### Added
+
+- Kiln loads: pack pieces onto shelves of a kiln for one schedule,
+  with stage rules per schedule kind (drying ware for bisque, glazed
+  ware for glaze), drying-time enforcement, clay/glaze cone
+  compatibility against the load's target cone, shelf footprint
+  packing to 85% of usable area, rim and layer-height limits, and
+  one-open-load-per-piece protection.
+- Packing report with per-shelf utilisation, member fee totals and
+  circulation warnings; per-piece firing fees by volume and schedule
+  kind, invoiced to each owner exactly once.
+
 ## [0.4.0] - 2023-12-24
 
 ### Added
