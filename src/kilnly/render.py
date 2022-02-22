@@ -303,3 +303,66 @@ def packing_text(report: dict[str, Any]) -> str:
         )
     lines.extend(f"  warning: {warning}" for warning in report["warnings"])
     return "\n".join(lines)
+
+
+def firing_line(firing: dict[str, Any]) -> str:
+    parts = [
+        f"#{firing['id']} {firing['code']}",
+        f"load {firing['load_code']}",
+        f"kiln {firing['kiln_code']}",
+        f"{firing['schedule_kind']} to cone {firing['target_cone']}",
+        str(firing["status"]),
+        f"started {firing['started_on']}",
+        f"{firing['piece_count']} pieces",
+    ]
+    if firing["finished_on"]:
+        parts.append(f"finished {firing['finished_on']}")
+    if firing["witness_cone"]:
+        parts.append(
+            f"witness cone {firing['witness_cone']}"
+            f" ({firing['witness']['verdict']})"
+        )
+    if firing["faults"]:
+        parts.append(f"{len(firing['faults'])} faults")
+    return " | ".join(parts)
+
+
+def firing_text(firing: dict[str, Any]) -> str:
+    lines = [firing_line(firing)]
+    if firing.get("advanced") is not None:
+        lines.append(
+            f"  advanced {firing['advanced']} pieces," f" skipped {firing['skipped']}"
+        )
+    if firing["peak_c"] is not None:
+        lines.append(f"  observed peak {firing['peak_c']}C")
+    if firing["operator"]:
+        lines.append(f"  operator {firing['operator']}")
+    for fault in firing["faults"]:
+        target = fault["piece_code"] or "whole load"
+        line = f"  fault {fault['kind']} ({fault['severity']}) on {target}"
+        if fault["note"]:
+            line += f": {fault['note']}"
+        lines.append(line)
+    if firing["notes"]:
+        lines.append(f"  notes: {firing['notes']}")
+    return "\n".join(lines)
+
+
+def kiln_stats_text(stats: dict[str, Any]) -> str:
+    lines = [
+        f"kiln {stats['kiln_code']} ({stats['kiln_status']}):"
+        f" {stats['firings']} firings, {stats['completed']} completed,"
+        f" {stats['faults']} faults, {stats['ruined_pieces']} ruined"
+    ]
+    if stats["by_status"]:
+        lines.append(
+            "  by status: "
+            + ", ".join(
+                f"{name} {count}" for name, count in sorted(stats["by_status"].items())
+            )
+        )
+    if stats["faults_per_completed"] is not None:
+        lines.append(f"  faults per completed firing: {stats['faults_per_completed']}")
+    if stats["service_due_on"]:
+        lines.append(f"  service due {stats['service_due_on']}")
+    return "\n".join(lines)

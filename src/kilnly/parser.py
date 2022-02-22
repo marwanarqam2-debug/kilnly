@@ -289,6 +289,57 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--status", default="")
     listing.add_argument("--kiln", default="")
 
+    firing = commands.add_parser("firing", help="firing logs")
+    firing_sub = firing.add_subparsers(dest="subcommand", required=True)
+    sub = firing_sub.add_parser("start", help="start firing a ready load")
+    sub.add_argument("code")
+    sub.add_argument("--load", required=True, help="load code or id")
+    sub.add_argument("--operator", default="")
+    sub.add_argument("--on", default="", help="ISO start date")
+    sub = firing_sub.add_parser("cooling", help="mark a firing as cooling")
+    sub.add_argument("ref", help="firing code or id")
+    sub = firing_sub.add_parser("complete", help="complete a firing")
+    sub.add_argument("ref", help="firing code or id")
+    sub.add_argument("--witness-cone", required=True, help="cone that bent")
+    sub.add_argument("--peak", type=int, default=0, help="observed peak C")
+    sub.add_argument("--on", default="", help="ISO finish date")
+    sub.add_argument("--note", default="")
+    for action in ("fail", "abort"):
+        sub = firing_sub.add_parser(action, help=f"{action} a firing early")
+        sub.add_argument("ref", help="firing code or id")
+        sub.add_argument("--on", default="", help="ISO finish date")
+        sub.add_argument("--note", default="")
+    sub = firing_sub.add_parser("add-fault", help="record a firing fault")
+    sub.add_argument("ref", help="firing code or id")
+    sub.add_argument(
+        "--kind",
+        required=True,
+        choices=[
+            "overfire",
+            "underfire",
+            "bloating",
+            "crawling",
+            "cracking",
+            "pinholing",
+            "dunting",
+            "blistering",
+            "other",
+        ],
+    )
+    sub.add_argument(
+        "--severity", default="minor", choices=["minor", "major", "ruined"]
+    )
+    sub.add_argument("--piece", default="", help="piece code or id")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = firing_sub.add_parser("show", help="show one firing")
+    sub.add_argument("ref", help="firing code or id")
+    listing = firing_sub.add_parser("list", help="list firings")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kiln", default="")
+    sub = firing_sub.add_parser("stats", help="kiln firing statistics")
+    sub.add_argument("--kiln", required=True, help="kiln code or id")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

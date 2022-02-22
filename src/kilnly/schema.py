@@ -265,6 +265,44 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v6: firing logs and their faults.
+    [
+        """
+        CREATE TABLE firings (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            load_id INTEGER NOT NULL REFERENCES loads(id),
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+            status TEXT NOT NULL DEFAULT 'firing'
+                CHECK (status IN ('firing', 'cooling', 'completed',
+                                  'failed', 'aborted')),
+            operator TEXT NOT NULL DEFAULT '',
+            started_on TEXT NOT NULL,
+            finished_on TEXT,
+            witness_cone TEXT,
+            peak_c INTEGER CHECK (peak_c IS NULL OR peak_c BETWEEN 0 AND 1600),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE firing_faults (
+            id INTEGER PRIMARY KEY,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('overfire', 'underfire', 'bloating',
+                                'crawling', 'cracking', 'pinholing',
+                                'dunting', 'blistering', 'other')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'major', 'ruined')),
+            note TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -286,5 +324,7 @@ TABLES = frozenset(
         "schedule_segments",
         "loads",
         "load_items",
+        "firings",
+        "firing_faults",
     }
 )
