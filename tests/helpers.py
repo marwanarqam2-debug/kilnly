@@ -115,3 +115,50 @@ def seed_schedule(
         store, ACTOR, code, ramp_c_per_hour=60, target_c=1222, hold_minutes=15
     )
     return schedules.activate_schedule(store, ACTOR, code)
+
+
+def seed_bisque_schedule(
+    store: Store, code: str = "BISQUE04", **overrides: Any
+) -> dict[str, Any]:
+    """An active cone-04 bisque schedule."""
+    from kilnly import schedules
+
+    fields: dict[str, Any] = {
+        "name": "Cone 04 bisque",
+        "target_cone": "04",
+        "kind": "bisque",
+    }
+    fields.update(overrides)
+    schedules.add_schedule(store, ACTOR, code=code, **fields)
+    schedules.add_segment(
+        store, ACTOR, code, ramp_c_per_hour=80, target_c=120, hold_minutes=30
+    )
+    schedules.add_segment(store, ACTOR, code, ramp_c_per_hour=150, target_c=900)
+    schedules.add_segment(
+        store, ACTOR, code, ramp_c_per_hour=60, target_c=1060, hold_minutes=10
+    )
+    return schedules.activate_schedule(store, ACTOR, code)
+
+
+def seed_drying_piece(
+    store: Store, code: str = "P1", **overrides: Any
+) -> dict[str, Any]:
+    """A piece thrown 2026-03-01 and put to dry the next day."""
+    from kilnly import pieces
+
+    seed_piece(store, code=code, **overrides)
+    pieces.advance(store, ACTOR, code, "trim", on="2026-03-02")
+    return pieces.advance(store, ACTOR, code, "dry", on="2026-03-02")
+
+
+def seed_glazed_piece(
+    store: Store, code: str = "P1", **overrides: Any
+) -> dict[str, Any]:
+    """A piece taken through drying and bisque to glazed."""
+    from kilnly import pieces
+
+    seed_drying_piece(store, code=code, **overrides)
+    pieces.advance(store, ACTOR, code, "bisque", on="2026-03-10")
+    return pieces.advance(
+        store, ACTOR, code, "glaze", glaze_ref="TENMOKU", on="2026-03-11"
+    )
