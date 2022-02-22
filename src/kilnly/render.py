@@ -253,3 +253,53 @@ def service_due_line(row: dict[str, Any]) -> str:
         f"{row['code']} ({row['status']}): service due"
         f" {row['service_due_on']} ({row['overdue_days']}d overdue)"
     )
+
+
+def load_line(load: dict[str, Any]) -> str:
+    parts = [
+        f"#{load['id']} {load['code']}",
+        f"kiln {load['kiln_code']}",
+        f"{load['schedule_code']} ({load['schedule_kind']} to cone"
+        f" {load['target_cone']})",
+        str(load["status"]),
+        f"{load['piece_count']} pieces",
+        f"fees {format_money(int(load['total_fee_cents']))}",
+    ]
+    if load["planned_on"]:
+        parts.append(f"planned {load['planned_on']}")
+    return " | ".join(parts)
+
+
+def load_text(load: dict[str, Any]) -> str:
+    lines = [load_line(load)]
+    for item in load["items"]:
+        lines.append(
+            f"  shelf {item['shelf_no']}: {item['piece_code']}"
+            f" ({item['member_code']}, {item['form']},"
+            f" {item['height_mm']}x{item['diameter_mm']}mm,"
+            f" {item['piece_status']})"
+            f" fee {format_money(int(item['fee_cents']))}"
+        )
+    return "\n".join(lines)
+
+
+def packing_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{report['load_code']} in {report['kiln_code']}"
+        f" ({report['schedule_code']}, {report['status']}):"
+        f" {report['piece_count']} pieces, fees"
+        f" {format_money(int(report['total_fee_cents']))}"
+    ]
+    for shelf in report["shelves"]:
+        lines.append(
+            f"  shelf {shelf['shelf_no']}: {shelf['piece_count']} pieces,"
+            f" {shelf['utilisation_pct']}% of usable area,"
+            f" tallest {shelf['tallest_mm']}mm"
+        )
+    for member in report["members"]:
+        lines.append(
+            f"  {member['member_code']}: {member['pieces']} pieces,"
+            f" {format_money(int(member['fee_cents']))}"
+        )
+    lines.extend(f"  warning: {warning}" for warning in report["warnings"])
+    return "\n".join(lines)

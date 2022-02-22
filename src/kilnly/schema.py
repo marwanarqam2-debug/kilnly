@@ -238,6 +238,33 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v5: kiln loads and their packed pieces.
+    [
+        """
+        CREATE TABLE loads (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'ready', 'firing', 'fired',
+                                  'cancelled')),
+            planned_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE load_items (
+            id INTEGER PRIMARY KEY,
+            load_id INTEGER NOT NULL REFERENCES loads(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            shelf_no INTEGER NOT NULL CHECK (shelf_no >= 1),
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            created_at TEXT NOT NULL,
+            UNIQUE (load_id, piece_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -257,5 +284,7 @@ TABLES = frozenset(
         "kilns",
         "schedules",
         "schedule_segments",
+        "loads",
+        "load_items",
     }
 )

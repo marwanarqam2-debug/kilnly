@@ -20,6 +20,7 @@ from . import (
     handlers_core,
     handlers_glazes,
     handlers_kilns,
+    handlers_loads,
     handlers_pieces,
 )
 from .errors import KilnlyError, ValidationError
@@ -37,6 +38,7 @@ HANDLERS: dict[str, Handler] = {
     "piece": handlers_pieces.piece_handler,
     "kiln": handlers_kilns.kiln_handler,
     "schedule": handlers_kilns.schedule_handler,
+    "load": handlers_loads.load_handler,
 }
 
 READ_ONLY = {
@@ -53,6 +55,19 @@ READ_ONLY = {
     ("glaze", "scale"),
     ("glaze", "check"),
     ("glaze", "layers"),
+    ("piece", "show"),
+    ("piece", "list"),
+    ("piece", "history"),
+    ("piece", "drying"),
+    ("kiln", "show"),
+    ("kiln", "list"),
+    ("kiln", "service-due"),
+    ("schedule", "show"),
+    ("schedule", "list"),
+    ("schedule", "energy"),
+    ("load", "show"),
+    ("load", "list"),
+    ("load", "packing"),
 }
 
 
