@@ -57,6 +57,10 @@ Add `--json` before the command for machine-readable output.
   reclaimed), trimming window, drying time by wall thickness,
   food-safety enforced at glazing, full event history per piece.
 
+- **Kilns and schedules**: fuel, capacity, max cone, shelves and
+  service due dates; ramp/hold firing schedules with computed
+  duration, cone-peak validation and energy estimates.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

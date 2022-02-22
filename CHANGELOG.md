@@ -6,6 +6,17 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.4.0] - 2023-12-24
+
+### Added
+
+- Kilns by fuel, capacity, max cone and shelf furniture, with an
+  active/maintenance/retired status machine and service-due
+  reporting from installation or last service.
+- Firing schedules as ramp/hold segments with computed duration,
+  peak-temperature validation against the target cone, kiln
+  compatibility checks and electric energy/cost estimates.
+
 ## [0.3.0] - 2023-12-24
 
 ### Added
