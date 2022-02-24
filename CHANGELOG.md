@@ -6,6 +6,22 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.6.0] - 2023-12-24
+
+### Added
+
+- Firing logs: start a ready load in its kiln (one firing per kiln,
+  maintenance blocks), cooling, completion requiring the witness
+  cone that bent with under/on/over-fired assessment against the
+  schedule target, observed peak temperature, and automatic
+  advancement of every piece in the load by schedule kind.
+- Failed/aborted firings return the load to ready for re-firing
+  while staying in the kiln's history; faults (overfire, bloating,
+  crawling, dunting, ...) recorded per firing or per piece, with a
+  ruined fault breaking the piece so it cannot be sold.
+- Per-kiln firing statistics: outcomes, fault rate, ruined pieces,
+  witness verdicts and service-due date.
+
 ## [0.5.0] - 2023-12-24
 
 ### Added

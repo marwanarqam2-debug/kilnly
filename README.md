@@ -63,6 +63,10 @@ Add `--json` before the command for machine-readable output.
 - **Kiln loads**: pack ware onto shelves for one firing with stage,
   drying, cone-compatibility and shelf-area rules, a packing report,
   and per-piece firing fees invoiced to owners exactly once.
+- **Firing logs**: run a ready load, record the witness cone and
+  observed peak, advance the ware on completion, log faults per
+  piece (a ruined fault breaks the piece), and re-fire loads whose
+  firing failed or was aborted.
 
 ### Billing and audit
 
