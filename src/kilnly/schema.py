@@ -303,6 +303,60 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v7: studio resources, bookings and open-studio passes.
+    [
+        """
+        CREATE TABLE resources (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'wheel'
+                CHECK (kind IN ('wheel', 'bench', 'glaze_booth',
+                                'kiln_room', 'other')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            hourly_rate_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (hourly_rate_cents >= 0),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE bookings (
+            id INTEGER PRIMARY KEY,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            resource_id INTEGER NOT NULL REFERENCES resources(id),
+            on_date TEXT NOT NULL,
+            start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 1439),
+            end_min INTEGER NOT NULL CHECK (end_min BETWEEN 1 AND 1440),
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'cancelled', 'completed',
+                                  'no_show')),
+            purpose TEXT NOT NULL DEFAULT '',
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            created_at TEXT NOT NULL,
+            CHECK (end_min > start_min)
+        )
+        """,
+        """
+        CREATE TABLE passes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            kind TEXT NOT NULL DEFAULT 'open_studio'
+                CHECK (kind IN ('open_studio', 'class_pack', 'guest')),
+            visits_total INTEGER NOT NULL CHECK (visits_total > 0),
+            visits_used INTEGER NOT NULL DEFAULT 0
+                CHECK (visits_used >= 0),
+            expires_on TEXT NOT NULL,
+            price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (price_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'exhausted')),
+            created_at TEXT NOT NULL,
+            CHECK (visits_used <= visits_total)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -326,5 +380,8 @@ TABLES = frozenset(
         "load_items",
         "firings",
         "firing_faults",
+        "resources",
+        "bookings",
+        "passes",
     }
 )

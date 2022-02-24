@@ -17,6 +17,7 @@ from typing import Any
 
 from . import (
     __version__,
+    handlers_bookings,
     handlers_core,
     handlers_firings,
     handlers_glazes,
@@ -41,6 +42,9 @@ HANDLERS: dict[str, Handler] = {
     "schedule": handlers_kilns.schedule_handler,
     "load": handlers_loads.load_handler,
     "firing": handlers_firings.firing_handler,
+    "resource": handlers_bookings.resource_handler,
+    "booking": handlers_bookings.booking_handler,
+    "pass": handlers_bookings.pass_handler,
 }
 
 READ_ONLY = {
@@ -73,6 +77,14 @@ READ_ONLY = {
     ("firing", "show"),
     ("firing", "list"),
     ("firing", "stats"),
+    ("resource", "show"),
+    ("resource", "list"),
+    ("booking", "show"),
+    ("booking", "list"),
+    ("booking", "availability"),
+    ("pass", "show"),
+    ("pass", "list"),
+    ("pass", "expiring"),
 }
 
 

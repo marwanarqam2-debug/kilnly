@@ -366,3 +366,62 @@ def kiln_stats_text(stats: dict[str, Any]) -> str:
     if stats["service_due_on"]:
         lines.append(f"  service due {stats['service_due_on']}")
     return "\n".join(lines)
+
+
+def resource_line(resource: dict[str, Any]) -> str:
+    parts = [
+        f"#{resource['id']} {resource['code']}",
+        str(resource["name"]),
+        str(resource["kind"]),
+        str(resource["status"]),
+    ]
+    if resource["hourly_rate_cents"]:
+        parts.append(f"{format_money(int(resource['hourly_rate_cents']))}/hour")
+    return " | ".join(parts)
+
+
+def booking_line(booking: dict[str, Any]) -> str:
+    parts = [
+        f"#{booking['id']}",
+        str(booking["resource_code"]),
+        str(booking["member_code"]),
+        f"{booking['on_date']} {booking['start']}-{booking['end']}",
+        str(booking["status"]),
+    ]
+    if booking["fee_cents"]:
+        parts.append(format_money(int(booking["fee_cents"])))
+    if booking["purpose"]:
+        parts.append(str(booking["purpose"]))
+    return " | ".join(parts)
+
+
+def availability_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{report['resource_code']} on {report['on_date']}"
+        f" ({report['resource_status']}):"
+    ]
+    for booking in report["bookings"]:
+        lines.append(
+            f"  booked {booking['start']}-{booking['end']}"
+            f" by {booking['member_code']}"
+        )
+    for slot in report["free"]:
+        lines.append(f"  free {slot['start']}-{slot['end']} ({slot['minutes']}m)")
+    return "\n".join(lines)
+
+
+def pass_line(studio_pass: dict[str, Any]) -> str:
+    parts = [
+        f"#{studio_pass['id']} {studio_pass['code']}",
+        str(studio_pass["member_code"]),
+        str(studio_pass["kind"]),
+        f"{studio_pass['visits_remaining']} of"
+        f" {studio_pass['visits_total']} visits left",
+        f"expires {studio_pass['expires_on']}",
+        str(studio_pass["status"]),
+    ]
+    if studio_pass.get("days_left") is not None:
+        parts.append(f"{studio_pass['days_left']}d left")
+    if studio_pass["price_cents"]:
+        parts.append(format_money(int(studio_pass["price_cents"])))
+    return " | ".join(parts)

@@ -340,6 +340,77 @@ def build_parser() -> argparse.ArgumentParser:
     sub = firing_sub.add_parser("stats", help="kiln firing statistics")
     sub.add_argument("--kiln", required=True, help="kiln code or id")
 
+    resource = commands.add_parser("resource", help="studio resources")
+    resource_sub = resource.add_subparsers(dest="subcommand", required=True)
+    add = resource_sub.add_parser("add", help="register a resource")
+    add.add_argument("code")
+    add.add_argument("--name", required=True)
+    add.add_argument(
+        "--kind",
+        default="wheel",
+        choices=["wheel", "bench", "glaze_booth", "kiln_room", "other"],
+    )
+    add.add_argument("--rate", default="", help="dollars per hour")
+    sub = resource_sub.add_parser("show", help="show one resource")
+    sub.add_argument("ref", help="resource code or id")
+    listing = resource_sub.add_parser("list", help="list resources")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kind", default="")
+    for action in ("maintenance", "activate", "retire"):
+        sub = resource_sub.add_parser(action, help=f"move resource to {action}")
+        sub.add_argument("ref", help="resource code or id")
+
+    booking = commands.add_parser("booking", help="resource bookings")
+    booking_sub = booking.add_subparsers(dest="subcommand", required=True)
+    add = booking_sub.add_parser("add", help="book a resource")
+    add.add_argument("--member", required=True)
+    add.add_argument("--resource", required=True)
+    add.add_argument("--on", required=True, help="ISO date")
+    add.add_argument("--start", required=True, help="HH:MM")
+    add.add_argument("--end", required=True, help="HH:MM")
+    add.add_argument("--purpose", default="")
+    for action in ("show", "cancel", "invoice"):
+        sub = booking_sub.add_parser(action, help=f"{action} a booking")
+        sub.add_argument("booking_id", type=int)
+    for action in ("complete", "no-show"):
+        sub = booking_sub.add_parser(action, help=f"mark a booking {action}")
+        sub.add_argument("booking_id", type=int)
+        sub.add_argument("--on", default="", help="ISO date")
+    listing = booking_sub.add_parser("list", help="list bookings")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--member", default="")
+    listing.add_argument("--resource", default="")
+    listing.add_argument("--on", default="")
+    sub = booking_sub.add_parser("availability", help="free slots on a day")
+    sub.add_argument("--resource", required=True)
+    sub.add_argument("--on", required=True, help="ISO date")
+
+    studio_pass = commands.add_parser("pass", help="open-studio passes")
+    pass_sub = studio_pass.add_subparsers(dest="subcommand", required=True)
+    add = pass_sub.add_parser("add", help="sell a pass")
+    add.add_argument("code")
+    add.add_argument("--member", required=True)
+    add.add_argument(
+        "--kind",
+        default="open_studio",
+        choices=["open_studio", "class_pack", "guest"],
+    )
+    add.add_argument("--visits", type=int, default=10)
+    add.add_argument("--expires", required=True, help="ISO expiry date")
+    add.add_argument("--price", default="", help="dollars")
+    for action in ("show", "invoice"):
+        sub = pass_sub.add_parser(action, help=f"{action} a pass")
+        sub.add_argument("ref", help="pass code or id")
+    sub = pass_sub.add_parser("redeem", help="redeem one visit")
+    sub.add_argument("ref", help="pass code or id")
+    sub.add_argument("--on", default="", help="ISO visit date")
+    listing = pass_sub.add_parser("list", help="list passes")
+    listing.add_argument("--member", default="")
+    listing.add_argument("--status", default="")
+    sub = pass_sub.add_parser("expiring", help="passes expiring soon")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub.add_argument("--within", type=int, default=30, help="days")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

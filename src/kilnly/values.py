@@ -123,3 +123,20 @@ def require_range(value: int, low: int, high: int, field: str) -> int:
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def parse_time(value: str, field: str = "time") -> int:
+    """Parse 'HH:MM' into minutes after midnight."""
+    match = re.fullmatch(r"(\d{1,2}):(\d{2})", str(value).strip())
+    if not match:
+        raise ValidationError(f"{field} must be HH:MM: {value!r}")
+    hours, minutes = int(match.group(1)), int(match.group(2))
+    if hours > 23 or minutes > 59:
+        raise ValidationError(f"{field} is not a valid time: {value!r}")
+    return hours * 60 + minutes
+
+
+def format_time(minutes: int) -> str:
+    if not 0 <= minutes <= 24 * 60:
+        raise ValidationError(f"minutes out of range: {minutes}")
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
