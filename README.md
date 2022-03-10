@@ -67,6 +67,9 @@ Add `--json` before the command for machine-readable output.
   observed peak, advance the ware on completion, log faults per
   piece (a ruined fault breaks the piece), and re-fire loads whose
   firing failed or was aborted.
+- **Resources, bookings and passes**: wheels and benches with hourly
+  rates, two-way booking conflict detection inside studio hours,
+  availability reports, and prepaid open-studio passes with expiry.
 
 ### Billing and audit
 

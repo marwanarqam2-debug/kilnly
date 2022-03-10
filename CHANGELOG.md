@@ -6,6 +6,22 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.7.0] - 2023-12-24
+
+### Added
+
+- Studio resources (wheels, benches, glaze booth, kiln room) with
+  hourly rates and an active/maintenance/retired status machine;
+  a resource in maintenance cannot be booked.
+- Bookings inside studio hours with two-way conflict detection
+  (resource double-booking and member double-booking), fees per
+  started half hour invoiced exactly once, cancellation,
+  completion and no-show handling, and a per-day availability
+  report of free intervals.
+- Open-studio passes: prepaid visit bundles with expiry, redemption
+  that refuses expired/exhausted passes and inactive members,
+  once-only invoicing, and an expiring-soon report.
+
 ## [0.6.0] - 2023-12-24
 
 ### Added

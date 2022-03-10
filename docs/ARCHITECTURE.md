@@ -23,6 +23,7 @@ src/kilnly/
   schedules.py     ramp/hold firing schedules, energy estimates
   loads.py         kiln load packing, cone rules, firing fees
   firings.py       firing logs, witness cones, faults, kiln stats
+  bookings.py      resources, bookings, open-studio passes
   billing.py       invoices, lines, payments, balances
   render.py        human-readable record rendering
   parser.py        argparse construction
@@ -32,6 +33,7 @@ src/kilnly/
   handlers_kilns.py kiln and schedule CLI handlers
   handlers_loads.py load CLI handlers
   handlers_firings.py firing CLI handlers
+  handlers_bookings.py resource/booking/pass CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
