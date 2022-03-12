@@ -24,6 +24,7 @@ from . import (
     handlers_kilns,
     handlers_loads,
     handlers_pieces,
+    handlers_shelves,
 )
 from .errors import KilnlyError, ValidationError
 from .parser import build_parser
@@ -45,6 +46,8 @@ HANDLERS: dict[str, Handler] = {
     "resource": handlers_bookings.resource_handler,
     "booking": handlers_bookings.booking_handler,
     "pass": handlers_bookings.pass_handler,
+    "shelf": handlers_shelves.shelf_handler,
+    "rental": handlers_shelves.rental_handler,
 }
 
 READ_ONLY = {
@@ -85,6 +88,13 @@ READ_ONLY = {
     ("pass", "show"),
     ("pass", "list"),
     ("pass", "expiring"),
+    ("shelf", "show"),
+    ("shelf", "list"),
+    ("shelf", "occupancy"),
+    ("shelf", "expiring"),
+    ("rental", "show"),
+    ("rental", "list"),
+    ("rental", "member-summary"),
 }
 
 

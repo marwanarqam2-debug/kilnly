@@ -357,6 +357,56 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v8: member shelf rentals and ware stored on them.
+    [
+        """
+        CREATE TABLE shelves (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            location TEXT NOT NULL DEFAULT '',
+            size TEXT NOT NULL DEFAULT 'standard'
+                CHECK (size IN ('small', 'standard', 'large')),
+            capacity_pieces INTEGER NOT NULL DEFAULT 20
+                CHECK (capacity_pieces BETWEEN 1 AND 500),
+            monthly_rate_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (monthly_rate_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE shelf_rentals (
+            id INTEGER PRIMARY KEY,
+            shelf_id INTEGER NOT NULL REFERENCES shelves(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'ended', 'cancelled')),
+            monthly_rate_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (monthly_rate_cents >= 0),
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            ended_on TEXT,
+            created_at TEXT NOT NULL,
+            CHECK (ends_on > starts_on)
+        )
+        """,
+        """
+        CREATE TABLE shelf_pieces (
+            id INTEGER PRIMARY KEY,
+            rental_id INTEGER NOT NULL REFERENCES shelf_rentals(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            assigned_on TEXT NOT NULL,
+            removed_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX shelf_pieces_live_piece"
+        " ON shelf_pieces (piece_id) WHERE removed_on IS NULL",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -383,5 +433,8 @@ TABLES = frozenset(
         "resources",
         "bookings",
         "passes",
+        "shelves",
+        "shelf_rentals",
+        "shelf_pieces",
     }
 )

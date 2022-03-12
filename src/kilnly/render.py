@@ -425,3 +425,82 @@ def pass_line(studio_pass: dict[str, Any]) -> str:
     if studio_pass["price_cents"]:
         parts.append(format_money(int(studio_pass["price_cents"])))
     return " | ".join(parts)
+
+
+def shelf_line(shelf: dict[str, Any]) -> str:
+    parts = [
+        f"#{shelf['id']} {shelf['code']}",
+        str(shelf["size"]),
+        f"holds {shelf['capacity_pieces']} pieces",
+        str(shelf["status"]),
+    ]
+    if shelf["location"]:
+        parts.insert(1, str(shelf["location"]))
+    if shelf["monthly_rate_cents"]:
+        parts.append(f"{format_money(int(shelf['monthly_rate_cents']))}/month")
+    if shelf.get("live_rentals"):
+        parts.append(f"{shelf['live_rentals']} live rental(s)")
+    return " | ".join(parts)
+
+
+def rental_line(rental: dict[str, Any]) -> str:
+    parts = [
+        f"#{rental['id']}",
+        f"shelf {rental['shelf_code']}",
+        str(rental["member_code"]),
+        f"{rental['starts_on']} to {rental['ends_on']} ({rental['days']}d)",
+        str(rental["status"]),
+        f"fee {format_money(int(rental['fee_cents']))}",
+        f"{rental['stored_count']}/{rental['capacity_pieces']} pieces stored",
+    ]
+    if rental.get("overdue"):
+        parts.append("OVERDUE")
+    elif rental.get("days_left") is not None:
+        parts.append(f"{rental['days_left']}d left")
+    if rental["refund_cents"]:
+        parts.append(f"refund {format_money(int(rental['refund_cents']))}")
+    return " | ".join(parts)
+
+
+def rental_text(rental: dict[str, Any]) -> str:
+    lines = [rental_line(rental)]
+    for item in rental["stored_pieces"]:
+        lines.append(f"  stored {item['piece_code']} since {item['assigned_on']}")
+    return "\n".join(lines)
+
+
+def occupancy_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"shelves on {report['on_date']}: {report['rented']} rented,"
+        f" {report['free']} free, {report['overdue']} overdue"
+    ]
+    for entry in report["shelves"]:
+        if entry["rental"] is not None:
+            rental = entry["rental"]
+            lines.append(
+                f"  {entry['shelf_code']} ({entry['status']}):"
+                f" {rental['member_code']} until {rental['ends_on']},"
+                f" {rental['stored_count']}/{entry['capacity_pieces']} pieces"
+            )
+        elif entry["overdue_rental"] is not None:
+            rental = entry["overdue_rental"]
+            lines.append(
+                f"  {entry['shelf_code']} ({entry['status']}): OVERDUE"
+                f" {rental['member_code']} ended {rental['ends_on']},"
+                f" {rental['stored_count']} pieces still stored"
+            )
+        else:
+            lines.append(f"  {entry['shelf_code']} ({entry['status']}): free")
+    return "\n".join(lines)
+
+
+def member_shelf_text(summary: dict[str, Any]) -> str:
+    lines = [
+        f"{summary['member_code']} on {summary['on_date']}:"
+        f" {summary['shelf_count']} shelf rental(s),"
+        f" {summary['stored_pieces']} pieces stored,"
+        f" fees {format_money(int(summary['fee_cents']))},"
+        f" {summary['overdue']} overdue"
+    ]
+    lines.extend(f"  {rental_line(rental)}" for rental in summary["rentals"])
+    return "\n".join(lines)
