@@ -24,6 +24,7 @@ src/kilnly/
   loads.py         kiln load packing, cone rules, firing fees
   firings.py       firing logs, witness cones, faults, kiln stats
   bookings.py      resources, bookings, open-studio passes
+  shelves.py       shelf rentals, stored ware, occupancy
   billing.py       invoices, lines, payments, balances
   render.py        human-readable record rendering
   parser.py        argparse construction
@@ -34,6 +35,7 @@ src/kilnly/
   handlers_loads.py load CLI handlers
   handlers_firings.py firing CLI handlers
   handlers_bookings.py resource/booking/pass CLI handlers
+  handlers_shelves.py shelf/rental CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

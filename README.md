@@ -67,6 +67,10 @@ Add `--json` before the command for machine-readable output.
   observed peak, advance the ware on completion, log faults per
   piece (a ruined fault breaks the piece), and re-fire loads whose
   firing failed or was aborted.
+- **Shelf rentals**: storage shelves rented by the day at a pro-rata
+  monthly rate, overlap and per-member limits, ware stored on the
+  shelf up to capacity, renewal, early-ending refunds, and
+  occupancy/overdue reports.
 - **Resources, bookings and passes**: wheels and benches with hourly
   rates, two-way booking conflict detection inside studio hours,
   availability reports, and prepaid open-studio passes with expiry.

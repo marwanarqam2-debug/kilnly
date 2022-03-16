@@ -6,6 +6,21 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.8.0] - 2023-12-24
+
+### Added
+
+- Member shelf rentals: storage shelves by size, location, piece
+  capacity and monthly rate; rentals over half-open date ranges with
+  overlap refusal, a per-member shelf limit, pro-rata daily fees
+  snapshotted at booking, contiguous renewal, early ending with an
+  unused-share refund figure, and once-only invoicing (cancelled
+  rentals are never charged).
+- Ware stored on rented shelves: only the owner's non-terminal
+  pieces, only inside the rental period, up to shelf capacity, one
+  shelf per piece; ending a rental is blocked while ware remains.
+- Occupancy, expiring/overdue and per-member shelf reports.
+
 ## [0.7.0] - 2023-12-24
 
 ### Added
