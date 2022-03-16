@@ -504,3 +504,74 @@ def member_shelf_text(summary: dict[str, Any]) -> str:
     ]
     lines.extend(f"  {rental_line(rental)}" for rental in summary["rentals"])
     return "\n".join(lines)
+
+
+def commission_line(commission: dict[str, Any]) -> str:
+    parts = [
+        f"#{commission['id']} {commission['code']}",
+        f"maker {commission['member_code']}",
+        f"client {commission['client_name']}",
+        f"{commission['quantity']}x {commission['form']}",
+        str(commission["clay_code"]),
+        str(commission["status"]),
+        f"due {commission['due_on']}",
+        f"quote {format_money(int(commission['quoted_cents']))}",
+        f"deposit {format_money(int(commission['deposit_cents']))}"
+        f" ({commission['deposit_state']})",
+        f"balance {format_money(int(commission['balance_cents']))}"
+        f" ({commission['balance_state']})",
+        f"{commission['finished_count']}/{commission['quantity']} finished",
+    ]
+    if commission["glaze_code"]:
+        parts.insert(5, f"glaze {commission['glaze_code']}")
+    if commission.get("days_overdue"):
+        parts.append(f"{commission['days_overdue']}d OVERDUE")
+    if commission["refund_cents"]:
+        parts.append(f"refund {format_money(int(commission['refund_cents']))}")
+    return " | ".join(parts)
+
+
+def commission_text(commission: dict[str, Any]) -> str:
+    lines = [
+        commission_line(commission),
+        f"  {commission['description']}",
+    ]
+    if commission["food_ware"]:
+        lines.append("  food ware")
+    for item in commission["pieces"]:
+        lines.append(
+            f"  piece {item['piece_code']} ({item['piece_status']})"
+            f" linked {item['added_on']}"
+        )
+    return "\n".join(lines)
+
+
+def pipeline_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"commission pipeline on {report['on_date']}: {report['live']} live,"
+        f" {report['overdue']} overdue, deposits unpaid"
+        f" {format_money(int(report['deposits_unpaid_cents']))},"
+        f" balances unpaid {format_money(int(report['balances_unpaid_cents']))}"
+    ]
+    for status in sorted(report["by_status"]):
+        bucket = report["by_status"][status]
+        lines.append(
+            f"  {status}: {bucket['count']},"
+            f" {format_money(int(bucket['quoted_cents']))} quoted"
+        )
+    return "\n".join(lines)
+
+
+def workload_text(workload: dict[str, Any]) -> str:
+    lines = [
+        f"{workload['member_code']} on {workload['on_date']}:"
+        f" {workload['live_count']} live commission(s),"
+        f" {workload['pieces_owed']} pieces still owed,"
+        f" {format_money(int(workload['quoted_cents']))} quoted"
+    ]
+    if workload["next_due_on"]:
+        lines.append(f"  next due {workload['next_due_on']}")
+    lines.extend(
+        f"  {commission_line(commission)}" for commission in workload["commissions"]
+    )
+    return "\n".join(lines)

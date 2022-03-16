@@ -18,6 +18,7 @@ from typing import Any
 from . import (
     __version__,
     handlers_bookings,
+    handlers_commissions,
     handlers_core,
     handlers_firings,
     handlers_glazes,
@@ -48,6 +49,7 @@ HANDLERS: dict[str, Handler] = {
     "pass": handlers_bookings.pass_handler,
     "shelf": handlers_shelves.shelf_handler,
     "rental": handlers_shelves.rental_handler,
+    "commission": handlers_commissions.commission_handler,
 }
 
 READ_ONLY = {
@@ -95,6 +97,11 @@ READ_ONLY = {
     ("rental", "show"),
     ("rental", "list"),
     ("rental", "member-summary"),
+    ("commission", "show"),
+    ("commission", "list"),
+    ("commission", "overdue"),
+    ("commission", "pipeline"),
+    ("commission", "workload"),
 }
 
 

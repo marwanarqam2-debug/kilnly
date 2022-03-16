@@ -466,6 +466,59 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--member", required=True, help="member code or id")
     sub.add_argument("--on", default="", help="ISO report date")
 
+    commission = commands.add_parser("commission", help="custom ware commissions")
+    commission_sub = commission.add_subparsers(dest="subcommand", required=True)
+    add = commission_sub.add_parser("add", help="quote a commission")
+    add.add_argument("code")
+    add.add_argument("--member", required=True, help="maker code or id")
+    add.add_argument("--client", required=True, help="client name")
+    add.add_argument("--client-email", default="")
+    add.add_argument("--description", required=True)
+    add.add_argument("--clay", required=True, help="clay code or id")
+    add.add_argument("--glaze", default="", help="glaze code or id")
+    add.add_argument(
+        "--form",
+        default="mug",
+        choices=[
+            "mug",
+            "bowl",
+            "plate",
+            "vase",
+            "teapot",
+            "tile",
+            "sculpture",
+            "other",
+        ],
+    )
+    add.add_argument("--quantity", type=int, default=1)
+    add.add_argument("--quote", required=True, help="dollars")
+    add.add_argument("--food", action="store_true", help="food ware")
+    add.add_argument("--due", required=True, help="ISO due date")
+    add.add_argument("--on", default="", help="ISO quoted date")
+    sub = commission_sub.add_parser("show", help="show one commission")
+    sub.add_argument("ref", help="commission code or id")
+    listing = commission_sub.add_parser("list", help="list commissions")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--member", default="")
+    for action in ("accept", "start", "ready", "deliver", "cancel"):
+        sub = commission_sub.add_parser(action, help=f"{action} a commission")
+        sub.add_argument("ref", help="commission code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = commission_sub.add_parser("link-piece", help="link made ware")
+    sub.add_argument("ref", help="commission code or id")
+    sub.add_argument("--piece", required=True, help="piece code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = commission_sub.add_parser("unlink-piece", help="unlink ware")
+    sub.add_argument("ref", help="commission code or id")
+    sub.add_argument("--piece", required=True, help="piece code or id")
+    sub = commission_sub.add_parser("overdue", help="live commissions past due")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = commission_sub.add_parser("pipeline", help="order-book summary")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = commission_sub.add_parser("workload", help="a maker's live work")
+    sub.add_argument("--member", required=True, help="member code or id")
+    sub.add_argument("--on", default="", help="ISO report date")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

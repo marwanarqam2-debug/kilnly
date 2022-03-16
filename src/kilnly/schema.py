@@ -407,6 +407,54 @@ MIGRATIONS: list[list[str]] = [
         "CREATE UNIQUE INDEX shelf_pieces_live_piece"
         " ON shelf_pieces (piece_id) WHERE removed_on IS NULL",
     ],
+    # v9: commissions for custom ware and their linked pieces.
+    [
+        """
+        CREATE TABLE commissions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            client_name TEXT NOT NULL,
+            client_email TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL,
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            glaze_id INTEGER REFERENCES glazes(id),
+            form TEXT NOT NULL DEFAULT 'mug'
+                CHECK (form IN ('mug', 'bowl', 'plate', 'vase', 'teapot',
+                                'tile', 'sculpture', 'other')),
+            quantity INTEGER NOT NULL DEFAULT 1
+                CHECK (quantity BETWEEN 1 AND 200),
+            food_ware INTEGER NOT NULL DEFAULT 0
+                CHECK (food_ware IN (0, 1)),
+            quoted_cents INTEGER NOT NULL CHECK (quoted_cents > 0),
+            deposit_cents INTEGER NOT NULL CHECK (deposit_cents > 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'quoted'
+                CHECK (status IN ('quoted', 'accepted', 'in_progress',
+                                  'ready', 'delivered', 'cancelled')),
+            quoted_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            accepted_on TEXT,
+            started_on TEXT,
+            ready_on TEXT,
+            delivered_on TEXT,
+            cancelled_on TEXT,
+            created_at TEXT NOT NULL,
+            CHECK (deposit_cents <= quoted_cents)
+        )
+        """,
+        """
+        CREATE TABLE commission_pieces (
+            id INTEGER PRIMARY KEY,
+            commission_id INTEGER NOT NULL REFERENCES commissions(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            added_on TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (commission_id, piece_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -436,5 +484,7 @@ TABLES = frozenset(
         "shelves",
         "shelf_rentals",
         "shelf_pieces",
+        "commissions",
+        "commission_pieces",
     }
 )
