@@ -6,6 +6,19 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.9.0] - 2023-12-24
+
+### Added
+
+- Commissions for custom ware: maker, client, clay/glaze
+  compatibility and food-safety checks at quote time, a half-quote
+  deposit invoiced on acceptance, work gated on the deposit actually
+  being paid, ware linked to the order (maker's own pieces, matching
+  clay, never promised twice), readiness requiring the full quantity
+  finished, balance invoiced then and delivery gated on its payment,
+  and stage-dependent deposit refunds on cancellation.
+- Overdue, pipeline and per-maker workload reports.
+
 ## [0.8.0] - 2023-12-24
 
 ### Added

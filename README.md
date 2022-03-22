@@ -67,6 +67,9 @@ Add `--json` before the command for machine-readable output.
   observed peak, advance the ware on completion, log faults per
   piece (a ruined fault breaks the piece), and re-fire loads whose
   firing failed or was aborted.
+- **Commissions**: custom orders with a deposit gate before work
+  starts, ware linked to the order, readiness tied to finished
+  pieces, and delivery gated on the balance being paid.
 - **Shelf rentals**: storage shelves rented by the day at a pro-rata
   monthly rate, overlap and per-member limits, ware stored on the
   shelf up to capacity, renewal, early-ending refunds, and
