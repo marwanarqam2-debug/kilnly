@@ -519,6 +519,61 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--member", required=True, help="member code or id")
     sub.add_argument("--on", default="", help="ISO report date")
 
+    material = commands.add_parser("material", help="materials stock")
+    material_sub = material.add_subparsers(dest="subcommand", required=True)
+    add = material_sub.add_parser("add", help="register a material")
+    add.add_argument("code")
+    add.add_argument("--name", required=True)
+    add.add_argument(
+        "--kind",
+        default="glaze_ingredient",
+        choices=["clay", "glaze_ingredient", "chemical", "other"],
+    )
+    add.add_argument(
+        "--hazard",
+        default="none",
+        choices=["none", "silica", "toxic", "corrosive"],
+    )
+    add.add_argument("--supplier", default="")
+    add.add_argument("--reorder", type=int, default=0, help="grams")
+    add.add_argument("--clay", default="", help="linked clay code or id")
+    sub = material_sub.add_parser("show", help="show one material")
+    sub.add_argument("ref", help="material code or id")
+    listing = material_sub.add_parser("list", help="list materials")
+    listing.add_argument("--kind", default="")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--hazard", default="")
+    sub = material_sub.add_parser("discontinue", help="discontinue a material")
+    sub.add_argument("ref", help="material code or id")
+    for action in ("purchase", "consume", "waste", "adjust"):
+        sub = material_sub.add_parser(action, help=f"{action} stock")
+        sub.add_argument("ref", help="material code or id")
+        sub.add_argument("--grams", type=int, required=True)
+        sub.add_argument("--cost-per-kg", default="", help="dollars per kg")
+        sub.add_argument("--reference", default="")
+        sub.add_argument("--note", default="")
+        sub.add_argument("--on", default="", help="ISO date")
+        sub.add_argument(
+            "--safety-ack",
+            action="store_true",
+            help="acknowledge hazard handling rules",
+        )
+    sub = material_sub.add_parser("stocktake", help="reconcile to a count")
+    sub.add_argument("ref", help="material code or id")
+    sub.add_argument("--counted", type=int, required=True, help="grams counted")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = material_sub.add_parser("movements", help="stock movement ledger")
+    sub.add_argument("ref", help="material code or id")
+    sub.add_argument("--limit", type=int, default=50)
+    sub = material_sub.add_parser("mix-glaze", help="mix a glaze batch from stock")
+    sub.add_argument("--glaze", required=True, help="glaze code or id")
+    sub.add_argument("--grams", type=int, required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub.add_argument("--safety-ack", action="store_true")
+    material_sub.add_parser("reorder", help="materials to reorder")
+    material_sub.add_parser("summary", help="stock value summary")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

@@ -24,6 +24,7 @@ from . import (
     handlers_glazes,
     handlers_kilns,
     handlers_loads,
+    handlers_materials,
     handlers_pieces,
     handlers_shelves,
 )
@@ -50,6 +51,7 @@ HANDLERS: dict[str, Handler] = {
     "shelf": handlers_shelves.shelf_handler,
     "rental": handlers_shelves.rental_handler,
     "commission": handlers_commissions.commission_handler,
+    "material": handlers_materials.material_handler,
 }
 
 READ_ONLY = {
@@ -102,6 +104,11 @@ READ_ONLY = {
     ("commission", "overdue"),
     ("commission", "pipeline"),
     ("commission", "workload"),
+    ("material", "show"),
+    ("material", "list"),
+    ("material", "movements"),
+    ("material", "reorder"),
+    ("material", "summary"),
 }
 
 

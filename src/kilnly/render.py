@@ -575,3 +575,82 @@ def workload_text(workload: dict[str, Any]) -> str:
         f"  {commission_line(commission)}" for commission in workload["commissions"]
     )
     return "\n".join(lines)
+
+
+def material_line(material: dict[str, Any]) -> str:
+    parts = [
+        f"#{material['id']} {material['code']}",
+        str(material["name"]),
+        str(material["kind"]),
+        f"{material['stock_grams']}g in stock",
+        str(material["status"]),
+    ]
+    if material["hazard"] != "none":
+        parts.append(f"{material['hazard']} hazard")
+    if material["clay_code"]:
+        parts.append(f"clay {material['clay_code']}")
+    if material["supplier"]:
+        parts.append(f"from {material['supplier']}")
+    if material["average_cost_cents_per_kg"]:
+        parts.append(
+            f"avg {format_money(int(material['average_cost_cents_per_kg']))}/kg"
+        )
+        parts.append(f"value {format_money(int(material['stock_value_cents']))}")
+    if material["below_reorder"]:
+        parts.append(f"REORDER (level {material['reorder_grams']}g)")
+    if material.get("movement_grams") is not None:
+        parts.append(f"moved {material['movement_grams']:+d}g")
+    return " | ".join(parts)
+
+
+def movement_line(movement: dict[str, Any]) -> str:
+    line = (
+        f"{movement['on_date']} {movement['kind']}" f" {movement['signed_grams']:+d}g"
+    )
+    if movement["unit_cost_cents_per_kg"]:
+        line += f" at {format_money(int(movement['unit_cost_cents_per_kg']))}/kg"
+    if movement["reference"]:
+        line += f" ({movement['reference']})"
+    if movement["note"]:
+        line += f": {movement['note']}"
+    return line
+
+
+def glaze_batch_text(batch: dict[str, Any]) -> str:
+    lines = [
+        f"mixed {batch['total_grams']}g of {batch['glaze_code']}"
+        f" on {batch['on_date']}, materials"
+        f" {format_money(int(batch['materials_cost_cents']))}"
+    ]
+    for line in batch["lines"]:
+        lines.append(
+            f"  {line['material']}: used {line['grams']}g,"
+            f" {line['remaining_grams']}g left,"
+            f" {format_money(int(line['value_cents']))}"
+        )
+    return "\n".join(lines)
+
+
+def reorder_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} {row['name']}: {row['stock_grams']}g left"
+        f" (reorder at {row['reorder_grams']}g),"
+        f" order {row['suggested_grams']}g"
+        f" ~{format_money(int(row['estimated_cost_cents']))}"
+    )
+
+
+def stock_summary_text(summary: dict[str, Any]) -> str:
+    lines = [
+        f"stock value {format_money(int(summary['total_value_cents']))},"
+        f" {summary['below_reorder']} below reorder,"
+        f" {summary['hazardous']} hazardous"
+    ]
+    for kind in sorted(summary["by_kind"]):
+        bucket = summary["by_kind"][kind]
+        lines.append(
+            f"  {kind}: {bucket['materials']} materials,"
+            f" {bucket['stock_grams']}g,"
+            f" {format_money(int(bucket['value_cents']))}"
+        )
+    return "\n".join(lines)

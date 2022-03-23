@@ -455,6 +455,44 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v10: materials stock ledger.
+    [
+        """
+        CREATE TABLE materials (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'glaze_ingredient'
+                CHECK (kind IN ('clay', 'glaze_ingredient', 'chemical',
+                                'other')),
+            hazard TEXT NOT NULL DEFAULT 'none'
+                CHECK (hazard IN ('none', 'silica', 'toxic', 'corrosive')),
+            supplier TEXT NOT NULL DEFAULT '',
+            reorder_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (reorder_grams >= 0),
+            clay_id INTEGER REFERENCES clays(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'discontinued')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX materials_name_unique" " ON materials (lower(name))",
+        """
+        CREATE TABLE material_movements (
+            id INTEGER PRIMARY KEY,
+            material_id INTEGER NOT NULL REFERENCES materials(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('purchase', 'consume', 'waste', 'adjust')),
+            signed_grams INTEGER NOT NULL CHECK (signed_grams != 0),
+            unit_cost_cents_per_kg INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cost_cents_per_kg >= 0),
+            reference TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -486,5 +524,7 @@ TABLES = frozenset(
         "shelf_pieces",
         "commissions",
         "commission_pieces",
+        "materials",
+        "material_movements",
     }
 )
