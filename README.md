@@ -67,6 +67,10 @@ Add `--json` before the command for machine-readable output.
   observed peak, advance the ware on completion, log faults per
   piece (a ruined fault breaks the piece), and re-fire loads whose
   firing failed or was aborted.
+- **Materials stock**: an append-only movement ledger for clay and
+  glaze ingredients that cannot go negative, weighted-average costs,
+  hazard safety acknowledgements, glaze batches mixed from real
+  stock, and a reorder report.
 - **Commissions**: custom orders with a deposit gate before work
   starts, ware linked to the order, readiness tied to finished
   pieces, and delivery gated on the balance being paid.

@@ -6,6 +6,21 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.10.0] - 2023-12-24
+
+### Added
+
+- Materials stock as an append-only movement ledger (purchase,
+  consume, waste, stocktake adjustment) that can never go negative,
+  with weighted-average purchase cost, stock valuation, hazard
+  classes (silica/toxic/corrosive) requiring a safety acknowledgement
+  to consume, and discontinuation only at zero stock.
+- Mixing a glaze batch consumes every recipe ingredient from stock
+  atomically — missing materials, short stock or unacknowledged
+  hazards refuse the whole batch — and reports its materials cost.
+- Reorder report with suggested quantities and estimated cost, and
+  a stock summary by kind.
+
 ## [0.9.0] - 2023-12-24
 
 ### Added
