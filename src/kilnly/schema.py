@@ -493,6 +493,58 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v11: reclaim clay batches, contributions and draws.
+    [
+        """
+        CREATE TABLE reclaim_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            source TEXT NOT NULL DEFAULT 'mixed'
+                CHECK (source IN ('trimmings', 'failed_pieces', 'slop',
+                                  'mixed')),
+            status TEXT NOT NULL DEFAULT 'collecting'
+                CHECK (status IN ('collecting', 'slaking', 'drying',
+                                  'wedging', 'ready', 'used_up',
+                                  'discarded')),
+            target_moisture_tenths INTEGER NOT NULL DEFAULT 220
+                CHECK (target_moisture_tenths BETWEEN 150 AND 300),
+            moisture_tenths INTEGER
+                CHECK (moisture_tenths BETWEEN 50 AND 700),
+            moisture_on TEXT,
+            wet_grams INTEGER CHECK (wet_grams >= 0),
+            started_on TEXT NOT NULL,
+            stage_since TEXT NOT NULL,
+            ready_on TEXT,
+            discard_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE reclaim_contributions (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES reclaim_batches(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX reclaim_contribution_piece"
+        " ON reclaim_contributions (piece_id) WHERE piece_id IS NOT NULL",
+        """
+        CREATE TABLE reclaim_uses (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES reclaim_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            purpose TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -526,5 +578,8 @@ TABLES = frozenset(
         "commission_pieces",
         "materials",
         "material_movements",
+        "reclaim_batches",
+        "reclaim_contributions",
+        "reclaim_uses",
     }
 )
