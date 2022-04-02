@@ -26,6 +26,7 @@ from . import (
     handlers_loads,
     handlers_materials,
     handlers_pieces,
+    handlers_reclaim,
     handlers_shelves,
 )
 from .errors import KilnlyError, ValidationError
@@ -52,6 +53,7 @@ HANDLERS: dict[str, Handler] = {
     "rental": handlers_shelves.rental_handler,
     "commission": handlers_commissions.commission_handler,
     "material": handlers_materials.material_handler,
+    "reclaim": handlers_reclaim.reclaim_handler,
 }
 
 READ_ONLY = {
@@ -109,6 +111,12 @@ READ_ONLY = {
     ("material", "movements"),
     ("material", "reorder"),
     ("material", "summary"),
+    ("reclaim", "show"),
+    ("reclaim", "list"),
+    ("reclaim", "contributions"),
+    ("reclaim", "blend"),
+    ("reclaim", "stale"),
+    ("reclaim", "summary"),
 }
 
 

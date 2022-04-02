@@ -654,3 +654,82 @@ def stock_summary_text(summary: dict[str, Any]) -> str:
             f" {format_money(int(bucket['value_cents']))}"
         )
     return "\n".join(lines)
+
+
+def reclaim_line(batch: dict[str, Any]) -> str:
+    parts = [
+        f"#{batch['id']} {batch['code']}",
+        f"clay {batch['clay_code']}",
+        str(batch["source"]),
+        str(batch["status"]),
+        f"{batch['contributed_grams']}g in",
+        f"{batch['remaining_grams']}g left",
+    ]
+    if batch["moisture_tenths"] is not None:
+        parts.append(
+            f"moisture {format_tenths(int(batch['moisture_tenths']))}"
+            f" (target {format_tenths(int(batch['target_moisture_tenths']))})"
+        )
+        if batch["water_to_remove_grams"]:
+            parts.append(f"{batch['water_to_remove_grams']}g water to remove")
+        if batch["estimated_drying_days"]:
+            parts.append(f"~{batch['estimated_drying_days']} drying days")
+    if batch["saved_cents"]:
+        parts.append(f"saved {format_money(int(batch['saved_cents']))}")
+    if batch.get("drawn_grams"):
+        parts.append(
+            f"drew {batch['drawn_grams']}g"
+            f" (saved {format_money(int(batch['drawn_saved_cents']))})"
+        )
+    return " | ".join(parts)
+
+
+def contribution_line(row: dict[str, Any]) -> str:
+    line = f"{row['on_date']} {row['grams']}g"
+    if row["piece_code"]:
+        line += f" from piece {row['piece_code']}"
+    if row["note"]:
+        line += f": {row['note']}"
+    return line
+
+
+def blend_text(verdict: dict[str, Any]) -> str:
+    band = "within the ready band" if verdict["within_ready_band"] else "not ready"
+    return (
+        f"{verdict['batch_a']} + {verdict['batch_b']}"
+        f" ({verdict['clay_code']}): {verdict['total_grams']}g at"
+        f" {format_tenths(int(verdict['blended_moisture_tenths']))} moisture,"
+        f" target {format_tenths(int(verdict['target_moisture_tenths']))}"
+        f" — {band}, {verdict['water_to_remove_grams']}g water to remove"
+    )
+
+
+def stale_reclaim_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} clay {row['clay_code']}: {row['status']} for"
+        f" {row['days_in_stage']} days (stale after"
+        f" {row['stale_after_days']}), {row['remaining_grams']}g"
+    )
+
+
+def reclaim_summary_text(summary: dict[str, Any]) -> str:
+    lines = [
+        f"ready {summary['ready_grams']}g, recovered"
+        f" {summary['recovered_grams']}g, saved"
+        f" {format_money(int(summary['saved_cents']))},"
+        f" {summary['stale']} stale"
+    ]
+    for status in sorted(summary["by_status"]):
+        bucket = summary["by_status"][status]
+        lines.append(
+            f"  {status}: {bucket['batches']} batches,"
+            f" {bucket['contributed_grams']}g in,"
+            f" {bucket['remaining_grams']}g left"
+        )
+    for clay in sorted(summary["by_clay"]):
+        bucket = summary["by_clay"][clay]
+        lines.append(
+            f"  clay {clay}: {bucket['used_grams']}g reused,"
+            f" saved {format_money(int(bucket['saved_cents']))}"
+        )
+    return "\n".join(lines)
