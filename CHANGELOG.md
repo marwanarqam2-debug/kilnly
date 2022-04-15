@@ -6,6 +6,21 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.11.0] - 2023-12-24
+
+### Added
+
+- Reclaim clay batches: one clay body per batch, scrap contributions
+  (failed greenware moves to reclaimed in the same transaction, mixed
+  bodies refused), slaking/drying/wedging/ready lifecycle gated on
+  measured moisture in exact tenths, dry-solids and water-to-remove
+  maths, drying-day estimates, and a ready band around the target
+  moisture.
+- Drawing ready reclaim per member with remaining-weight checks,
+  automatic used-up at zero, and money saved against buying the body
+  fresh; blend checks for rescuing too-wet with too-dry batches,
+  stale-stage and summary reports.
+
 ## [0.10.0] - 2023-12-24
 
 ### Added

@@ -82,6 +82,11 @@ Add `--json` before the command for machine-readable output.
   rates, two-way booking conflict detection inside studio hours,
   availability reports, and prepaid open-studio passes with expiry.
 
+- **Reclaim clay**: batches of trimmings, failed greenware and slop
+  recycled through slaking, plaster drying and wedging, gated on
+  measured moisture, with draws tracked per member and money saved
+  against fresh clay.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
