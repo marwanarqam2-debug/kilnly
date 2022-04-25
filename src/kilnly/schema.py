@@ -545,6 +545,51 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v12: maintenance tasks and safety checks.
+    [
+        """
+        CREATE TABLE maintenance_tasks (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            target_kind TEXT NOT NULL DEFAULT 'studio'
+                CHECK (target_kind IN ('kiln', 'resource', 'shelf',
+                                       'studio')),
+            target_ref TEXT NOT NULL DEFAULT 'studio',
+            kind TEXT NOT NULL DEFAULT 'preventive'
+                CHECK (kind IN ('preventive', 'repair', 'inspection')),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'in_progress', 'done',
+                                  'cancelled')),
+            due_on TEXT NOT NULL,
+            interval_days INTEGER CHECK (interval_days > 0),
+            downtime INTEGER NOT NULL DEFAULT 0 CHECK (downtime IN (0, 1)),
+            started_on TEXT,
+            completed_on TEXT,
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE safety_checks (
+            id INTEGER PRIMARY KEY,
+            area TEXT NOT NULL
+                CHECK (area IN ('kiln_room', 'glaze_room', 'studio',
+                                'chemical_store')),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('ventilation', 'dust_control',
+                                'respirator', 'chemical_storage',
+                                'fire_extinguisher', 'eyewash')),
+            result TEXT NOT NULL CHECK (result IN ('pass', 'fail')),
+            checked_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            task_id INTEGER REFERENCES maintenance_tasks(id),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -581,5 +626,7 @@ TABLES = frozenset(
         "reclaim_batches",
         "reclaim_contributions",
         "reclaim_uses",
+        "maintenance_tasks",
+        "safety_checks",
     }
 )
