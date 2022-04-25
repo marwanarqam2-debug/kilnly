@@ -24,6 +24,7 @@ from . import (
     handlers_glazes,
     handlers_kilns,
     handlers_loads,
+    handlers_maintenance,
     handlers_materials,
     handlers_pieces,
     handlers_reclaim,
@@ -54,6 +55,8 @@ HANDLERS: dict[str, Handler] = {
     "commission": handlers_commissions.commission_handler,
     "material": handlers_materials.material_handler,
     "reclaim": handlers_reclaim.reclaim_handler,
+    "maintenance": handlers_maintenance.maintenance_handler,
+    "safety": handlers_maintenance.safety_handler,
 }
 
 READ_ONLY = {
@@ -117,6 +120,13 @@ READ_ONLY = {
     ("reclaim", "blend"),
     ("reclaim", "stale"),
     ("reclaim", "summary"),
+    ("maintenance", "show"),
+    ("maintenance", "list"),
+    ("maintenance", "overdue"),
+    ("maintenance", "summary"),
+    ("safety", "list"),
+    ("safety", "compliance"),
+    ("safety", "summary"),
 }
 
 

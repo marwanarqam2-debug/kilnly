@@ -733,3 +733,91 @@ def reclaim_summary_text(summary: dict[str, Any]) -> str:
             f" saved {format_money(int(bucket['saved_cents']))}"
         )
     return "\n".join(lines)
+
+
+def task_line(task: dict[str, Any]) -> str:
+    parts = [
+        f"#{task['id']} {task['code']}",
+        str(task["title"]),
+        f"{task['target_kind']} {task['target_ref']}",
+        str(task["kind"]),
+        str(task["status"]),
+        f"due {task['due_on']}",
+    ]
+    if task["interval_days"]:
+        parts.append(f"every {task['interval_days']}d")
+    if task["downtime"]:
+        parts.append("downtime")
+    if task["status"] == "done":
+        parts.append(f"done {task['completed_on']}")
+        if task["cost_cents"]:
+            parts.append(f"cost {format_money(int(task['cost_cents']))}")
+    if task.get("next_task_code"):
+        parts.append(f"next {task['next_task_code']} due {task['next_due_on']}")
+    return " | ".join(parts)
+
+
+def overdue_task_line(row: dict[str, Any]) -> str:
+    if row["days_overdue"]:
+        when = f"{row['days_overdue']} days overdue"
+    else:
+        when = f"due in {row['days_until_due']} days"
+    return (
+        f"{row['code']} {row['title']} ({row['target_kind']}"
+        f" {row['target_ref']}): {when}, {row['status']}"
+    )
+
+
+def maintenance_summary_text(summary: dict[str, Any]) -> str:
+    lines = [
+        f"open {summary['open']} ({summary['in_progress']} in progress),"
+        f" {summary['overdue']} overdue, {summary['done']} done,"
+        f" spent {format_money(int(summary['total_cost_cents']))}"
+    ]
+    for kind in sorted(summary["by_kind"]):
+        bucket = summary["by_kind"][kind]
+        lines.append(
+            f"  {kind}: {bucket['tasks']} tasks,"
+            f" {format_money(int(bucket['cost_cents']))}"
+        )
+    for target in sorted(summary["by_target"]):
+        bucket = summary["by_target"][target]
+        lines.append(
+            f"  {target}: {bucket['tasks']} tasks,"
+            f" {format_money(int(bucket['cost_cents']))}"
+        )
+    return "\n".join(lines)
+
+
+def safety_line(check: dict[str, Any]) -> str:
+    line = (
+        f"{check['checked_on']} {check['area']} {check['kind']}:"
+        f" {check['result']}, next due {check['next_due_on']}"
+    )
+    if check.get("task_code"):
+        line += f", repair task {check['task_code']}"
+    if check["notes"]:
+        line += f" — {check['notes']}"
+    return line
+
+
+def compliance_line(row: dict[str, Any]) -> str:
+    if row["result"] == "never":
+        return f"{row['area']} {row['kind']}: NEVER CHECKED"
+    state = "OVERDUE" if row["overdue"] else "ok"
+    line = (
+        f"{row['area']} {row['kind']}: {row['result']} on"
+        f" {row['checked_on']}, next due {row['next_due_on']} ({state}"
+    )
+    if row["days_overdue"]:
+        line += f", {row['days_overdue']} days"
+    return line + ")"
+
+
+def safety_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"{summary['compliant']}/{summary['pairs']} checks compliant,"
+        f" {summary['overdue']} overdue, {summary['never_done']} never"
+        f" done, {summary['failed_latest']} failed,"
+        f" {summary['open_safety_tasks']} open safety repairs"
+    )

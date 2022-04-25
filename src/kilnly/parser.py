@@ -622,6 +622,83 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--on", default="", help="ISO report date")
     reclaim_sub.add_parser("summary", help="reclaim summary")
 
+    maintenance = commands.add_parser("maintenance", help="maintenance tasks")
+    maint_sub = maintenance.add_subparsers(dest="subcommand", required=True)
+    add = maint_sub.add_parser("add", help="schedule a task")
+    add.add_argument("code")
+    add.add_argument("--title", required=True)
+    add.add_argument(
+        "--target-kind",
+        default="studio",
+        choices=["kiln", "resource", "shelf", "studio"],
+    )
+    add.add_argument("--target", default="", help="target code")
+    add.add_argument(
+        "--kind",
+        default="preventive",
+        choices=["preventive", "repair", "inspection"],
+    )
+    add.add_argument("--due", default="", help="ISO due date")
+    add.add_argument("--interval-days", type=int, default=0)
+    add.add_argument("--downtime", action="store_true")
+    add.add_argument("--notes", default="")
+    add.add_argument("--on", default="", help="ISO date")
+    sub = maint_sub.add_parser("show", help="show one task")
+    sub.add_argument("ref", help="task code or id")
+    listing = maint_sub.add_parser("list", help="list tasks")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--target-kind", default="")
+    listing.add_argument("--target", default="")
+    listing.add_argument("--kind", default="")
+    sub = maint_sub.add_parser("start", help="start a task")
+    sub.add_argument("ref", help="task code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = maint_sub.add_parser("complete", help="complete a task")
+    sub.add_argument("ref", help="task code or id")
+    sub.add_argument("--cost", default="", help="dollars spent")
+    sub.add_argument("--notes", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = maint_sub.add_parser("cancel", help="cancel a task")
+    sub.add_argument("ref", help="task code or id")
+    sub.add_argument("--note", required=True)
+    sub = maint_sub.add_parser("overdue", help="overdue and upcoming tasks")
+    sub.add_argument("--within-days", type=int, default=0)
+    sub.add_argument("--on", default="", help="ISO report date")
+    maint_sub.add_parser("summary", help="maintenance summary")
+
+    safety = commands.add_parser("safety", help="studio safety checks")
+    safety_sub = safety.add_subparsers(dest="subcommand", required=True)
+    sub = safety_sub.add_parser("record", help="record a safety check")
+    sub.add_argument(
+        "--area",
+        required=True,
+        choices=["kiln_room", "glaze_room", "studio", "chemical_store"],
+    )
+    sub.add_argument(
+        "--kind",
+        required=True,
+        choices=[
+            "ventilation",
+            "dust_control",
+            "respirator",
+            "chemical_storage",
+            "fire_extinguisher",
+            "eyewash",
+        ],
+    )
+    sub.add_argument("--result", required=True, choices=["pass", "fail"])
+    sub.add_argument("--notes", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    listing = safety_sub.add_parser("list", help="list safety checks")
+    listing.add_argument("--area", default="")
+    listing.add_argument("--kind", default="")
+    listing.add_argument("--result", default="")
+    sub = safety_sub.add_parser("compliance", help="overdue safety checks")
+    sub.add_argument("--all", action="store_true", help="show every pair")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = safety_sub.add_parser("summary", help="safety summary")
+    sub.add_argument("--on", default="", help="ISO report date")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)
