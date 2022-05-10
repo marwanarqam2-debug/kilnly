@@ -6,6 +6,20 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.12.0] - 2023-12-24
+
+### Added
+
+- Maintenance tasks for kilns, resources, shelves and the studio:
+  preventive, repair and inspection kinds, downtime tasks that take
+  their target out of service on start and return it on completion
+  or cancellation, recurring tasks spawning their next occurrence
+  from the completion date, and overdue/upcoming plus spend reports.
+- Safety checks (ventilation, dust control, respirator, chemical
+  storage, fire extinguisher, eyewash) per area on per-kind
+  intervals; a failed check opens a repair task due within a week,
+  and the compliance report names overdue and never-done checks.
+
 ## [0.11.0] - 2023-12-24
 
 ### Added

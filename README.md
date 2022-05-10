@@ -87,6 +87,11 @@ Add `--json` before the command for machine-readable output.
   measured moisture, with draws tracked per member and money saved
   against fresh clay.
 
+- **Maintenance and safety**: preventive/repair/inspection tasks
+  whose downtime takes kilns, wheels and shelves out of service and
+  returns them on completion, recurrences spawned from completion,
+  and safety checks whose failures open repair tasks automatically.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
