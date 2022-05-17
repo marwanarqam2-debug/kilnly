@@ -590,6 +590,68 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v13: venues, consignments and retail sales.
+    [
+        """
+        CREATE TABLE venues (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'gallery'
+                CHECK (kind IN ('gallery', 'market', 'shop',
+                                'exhibition')),
+            commission_tenths INTEGER NOT NULL DEFAULT 400
+                CHECK (commission_tenths BETWEEN 0 AND 900),
+            contact TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'closed')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE consignments (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            venue_id INTEGER NOT NULL REFERENCES venues(id),
+            status TEXT NOT NULL DEFAULT 'consigned'
+                CHECK (status IN ('consigned', 'sold', 'returned',
+                                  'lost')),
+            asking_cents INTEGER NOT NULL CHECK (asking_cents > 0),
+            consigned_on TEXT NOT NULL,
+            sold_on TEXT,
+            sold_cents INTEGER CHECK (sold_cents >= 0),
+            commission_cents INTEGER CHECK (commission_cents >= 0),
+            payout_cents INTEGER CHECK (payout_cents >= 0),
+            settled_on TEXT,
+            invoice_id INTEGER REFERENCES invoices(id),
+            closed_on TEXT,
+            close_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX consignments_live_piece"
+        " ON consignments (piece_id) WHERE status = 'consigned'",
+        """
+        CREATE TABLE retail_sales (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            buyer TEXT NOT NULL,
+            list_cents INTEGER NOT NULL CHECK (list_cents > 0),
+            discount_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (discount_tenths BETWEEN 0 AND 500),
+            paid_cents INTEGER NOT NULL CHECK (paid_cents >= 0),
+            studio_cut_cents INTEGER NOT NULL CHECK (studio_cut_cents >= 0),
+            maker_payout_cents INTEGER NOT NULL
+                CHECK (maker_payout_cents >= 0),
+            method TEXT NOT NULL DEFAULT 'card'
+                CHECK (method IN ('cash', 'card', 'transfer')),
+            sold_on TEXT NOT NULL,
+            refunded_on TEXT,
+            refund_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -628,5 +690,8 @@ TABLES = frozenset(
         "reclaim_uses",
         "maintenance_tasks",
         "safety_checks",
+        "venues",
+        "consignments",
+        "retail_sales",
     }
 )
