@@ -821,3 +821,108 @@ def safety_summary_text(summary: dict[str, Any]) -> str:
         f" done, {summary['failed_latest']} failed,"
         f" {summary['open_safety_tasks']} open safety repairs"
     )
+
+
+def venue_line(venue: dict[str, Any]) -> str:
+    parts = [
+        f"#{venue['id']} {venue['code']}",
+        str(venue["name"]),
+        str(venue["kind"]),
+        f"{format_tenths(int(venue['commission_tenths']))} commission",
+        str(venue["status"]),
+        f"{venue['live_pieces']} live"
+        f" ({format_money(int(venue['live_value_cents']))})",
+        f"{venue['sold_pieces']} sold"
+        f" ({format_money(int(venue['sold_gross_cents']))})",
+    ]
+    if venue["contact"]:
+        parts.append(str(venue["contact"]))
+    return " | ".join(parts)
+
+
+def consignment_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']}",
+        f"piece {row['piece_code']}",
+        f"maker {row['maker_code']}",
+        f"at {row['venue_code']}",
+        str(row["status"]),
+        f"asking {format_money(int(row['asking_cents']))}",
+        f"since {row['consigned_on']}",
+    ]
+    if row["status"] == "sold":
+        parts.append(f"sold {format_money(int(row['sold_cents']))}")
+        parts.append(f"commission {format_money(int(row['commission_cents']))}")
+        parts.append(f"payout {format_money(int(row['payout_cents']))}")
+        parts.append(
+            f"settled {row['settled_on']}" if row["settled_on"] else "unsettled"
+        )
+    if row.get("invoice_id"):
+        parts.append(f"invoice #{row['invoice_id']}")
+    return " | ".join(parts)
+
+
+def rotation_line(row: dict[str, Any]) -> str:
+    return (
+        f"#{row['id']} piece {row['piece_code']} at {row['venue_code']}:"
+        f" {row['days_consigned']} days, asking"
+        f" {format_money(int(row['asking_cents']))} — rotate or return"
+    )
+
+
+def payout_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['maker_code']}: {row['pieces']} pieces,"
+        f" payout {format_money(int(row['payout_cents']))},"
+        f" commission {format_money(int(row['commission_cents']))}"
+    )
+
+
+def sale_line(sale: dict[str, Any]) -> str:
+    parts = [
+        f"#{sale['id']}",
+        f"piece {sale['piece_code']}",
+        f"maker {sale['maker_code']}",
+        f"to {sale['buyer']}",
+        f"paid {format_money(int(sale['paid_cents']))}",
+    ]
+    if sale["discount_tenths"]:
+        parts.append(
+            f"list {format_money(int(sale['list_cents']))}"
+            f" less {format_tenths(int(sale['discount_tenths']))}"
+        )
+    parts.append(f"studio {format_money(int(sale['studio_cut_cents']))}")
+    parts.append(f"maker {format_money(int(sale['maker_payout_cents']))}")
+    parts.append(f"{sale['method']} {sale['sold_on']}")
+    if sale["refunded_on"]:
+        parts.append(f"REFUNDED {sale['refunded_on']}")
+    return " | ".join(parts)
+
+
+def sales_summary_text(summary: dict[str, Any]) -> str:
+    lines = [
+        f"{summary['sales']} retail sales,"
+        f" {format_money(int(summary['paid_cents']))} taken,"
+        f" studio {format_money(int(summary['studio_cut_cents']))},"
+        f" makers {format_money(int(summary['maker_payout_cents']))},"
+        f" {summary['refunded']} refunded"
+    ]
+    for form in sorted(summary["by_form"]):
+        bucket = summary["by_form"][form]
+        lines.append(
+            f"  {form}: {bucket['sales']} sales,"
+            f" {format_money(int(bucket['paid_cents']))}"
+        )
+    for maker in sorted(summary["by_maker"]):
+        bucket = summary["by_maker"][maker]
+        lines.append(
+            f"  maker {maker}: {bucket['sales']} sales, payout"
+            f" {format_money(int(bucket['maker_payout_cents']))}"
+        )
+    lines.append(
+        f"consigned live {summary['consigned_live']}"
+        f" ({format_money(int(summary['consigned_value_cents']))}),"
+        f" payouts owed {format_money(int(summary['payouts_owed_cents']))},"
+        f" {summary['rotation_due']} due for rotation"
+    )
+    return "\n".join(lines)
