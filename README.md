@@ -92,6 +92,11 @@ Add `--json` before the command for machine-readable output.
   returns them on completion, recurrences spawned from completion,
   and safety checks whose failures open repair tasks automatically.
 
+- **Sales and consignment**: retail sales with capped discounts and
+  the studio's cut, thirty-day refunds, and gallery/market
+  consignment with commission splits, once-only settlement
+  invoicing, rotation and payout reports.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

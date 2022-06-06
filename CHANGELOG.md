@@ -6,6 +6,21 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.13.0] - 2023-12-24
+
+### Added
+
+- Consignment venues (gallery, market, shop, exhibition) with
+  commission percentages; finished ware consigns to exactly one
+  venue, sales snapshot commission and maker payout in exact cents,
+  settlement invoices the commission to the maker exactly once, and
+  unsold work returns or is recorded lost. Rotation and
+  payouts-owed reports included.
+- Retail sales over the studio counter with capped discounts, the
+  studio's 10% cut and maker payout computed per sale, thirty-day
+  refunds returning the piece to finished, and sales summaries by
+  form and maker over a date window.
+
 ## [0.12.0] - 2023-12-24
 
 ### Added
