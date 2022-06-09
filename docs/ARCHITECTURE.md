@@ -28,6 +28,10 @@ src/kilnly/
   commissions.py   custom orders, deposits, linked ware
   materials.py     stock ledger, glaze batch consumption
   billing.py       invoices, lines, payments, balances
+  reclaim.py       reclaim clay batches and moisture gates
+  maintenance.py   maintenance tasks and safety checks
+  sales.py         consignment venues and retail sales
+  tiles.py         glaze test tiles, assessment, approval reports
   render.py        human-readable record rendering
   parser.py        argparse construction
   handlers_core.py CLI handlers returning (data, text)
@@ -40,6 +44,10 @@ src/kilnly/
   handlers_shelves.py shelf/rental CLI handlers
   handlers_commissions.py commission CLI handlers
   handlers_materials.py material CLI handlers
+  handlers_reclaim.py reclaim CLI handlers
+  handlers_maintenance.py maintenance/safety CLI handlers
+  handlers_sales.py venue/consignment/sale CLI handlers
+  handlers_tiles.py test tile CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

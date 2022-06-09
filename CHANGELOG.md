@@ -6,6 +6,24 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.14.0] - 2023-12-24
+
+### Added
+
+- Glaze test tiles tied to a glaze recipe and clay body (and
+  optionally the piece and firing they relate to) with a
+  made → bisque → glazed → fired → assessed/discarded lifecycle,
+  coat count and application method, a target cone that must lie
+  in the glaze/clay overlap, and firing atmosphere.
+- Assessment only after firing: colour, surface, defects
+  (crawling, pinholing, crazing and more) with severities that cap
+  the rating, a food-safety verdict that cannot pass a
+  non-food-safe glaze, and a passing rule (rating 7+, no major
+  defect, food-safety pass where claimed).
+- Reports comparing a glaze's tiles across clays and cones, the
+  best passing tile, untested glazes, defect rates, and a glaze
+  approval recommendation grounded in its tiles.
+
 ## [0.13.0] - 2023-12-24
 
 ### Added

@@ -92,6 +92,12 @@ Add `--json` before the command for machine-readable output.
   returns them on completion, recurrences spawned from completion,
   and safety checks whose failures open repair tasks automatically.
 
+- **Glaze test tiles**: one clay, counted coats, a target cone in
+  the glaze/clay overlap and a firing atmosphere, assessed only
+  after firing with colour, surface, defect severities, a
+  food-safety verdict and a rating; compare a glaze across clays
+  and cones, find its best passing tile, list untested glazes and
+  defect rates, and get an approval recommendation from the tiles.
 - **Sales and consignment**: retail sales with capped discounts and
   the studio's cut, thirty-day refunds, and gallery/market
   consignment with commission splits, once-only settlement
