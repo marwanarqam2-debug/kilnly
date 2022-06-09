@@ -652,6 +652,62 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v14: glaze test tiles and their assessed defects.
+    [
+        """
+        CREATE TABLE test_tiles (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            firing_id INTEGER REFERENCES firings(id),
+            status TEXT NOT NULL DEFAULT 'made'
+                CHECK (status IN ('made', 'bisque', 'glazed', 'fired',
+                                  'assessed', 'discarded')),
+            coats INTEGER NOT NULL DEFAULT 2
+                CHECK (coats BETWEEN 1 AND 10),
+            application TEXT NOT NULL DEFAULT 'dip'
+                CHECK (application IN ('dip', 'pour', 'brush', 'spray')),
+            target_cone TEXT NOT NULL,
+            target_cone_rank INTEGER NOT NULL,
+            atmosphere TEXT NOT NULL DEFAULT 'oxidation'
+                CHECK (atmosphere IN ('oxidation', 'reduction',
+                                      'neutral')),
+            made_on TEXT NOT NULL,
+            bisque_on TEXT,
+            glazed_on TEXT,
+            fired_on TEXT,
+            assessed_on TEXT,
+            discarded_on TEXT,
+            discard_note TEXT NOT NULL DEFAULT '',
+            colour TEXT NOT NULL DEFAULT '',
+            surface TEXT NOT NULL DEFAULT ''
+                CHECK (surface IN ('', 'gloss', 'satin', 'matte',
+                                   'crystalline', 'dry')),
+            food_safety TEXT NOT NULL DEFAULT 'untested'
+                CHECK (food_safety IN ('pass', 'fail', 'untested')),
+            rating INTEGER CHECK (rating BETWEEN 1 AND 10),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE tile_defects (
+            id INTEGER PRIMARY KEY,
+            tile_id INTEGER NOT NULL REFERENCES test_tiles(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('crawling', 'pinholing', 'crazing',
+                                'blistering', 'running', 'shivering',
+                                'underfired', 'overfired', 'other')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'major', 'ruined')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (tile_id, kind)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -693,5 +749,7 @@ TABLES = frozenset(
         "venues",
         "consignments",
         "retail_sales",
+        "test_tiles",
+        "tile_defects",
     }
 )
