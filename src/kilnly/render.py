@@ -926,3 +926,80 @@ def sales_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['rotation_due']} due for rotation"
     )
     return "\n".join(lines)
+
+
+def tile_line(tile: dict[str, Any]) -> str:
+    parts = [
+        f"#{tile['id']} {tile['code']}",
+        f"glaze {tile['glaze_code']}",
+        f"clay {tile['clay_code']}",
+        str(tile["status"]),
+        f"{tile['coats']} coats {tile['application']}",
+        f"cone {tile['target_cone']} {tile['atmosphere']}",
+    ]
+    if tile.get("piece_code"):
+        parts.append(f"for piece {tile['piece_code']}")
+    if tile.get("firing_code"):
+        parts.append(f"firing {tile['firing_code']}")
+    if tile["status"] == "assessed":
+        parts.append(f"rating {tile['rating']}/10")
+        parts.append("PASS" if tile["passed"] else "not passing")
+        if tile["colour"]:
+            parts.append(str(tile["colour"]))
+        if tile["surface"]:
+            parts.append(str(tile["surface"]))
+        parts.append(f"food-safety {tile['food_safety']}")
+        for defect in tile["defects"]:
+            parts.append(f"{defect['kind']} ({defect['severity']})")
+    if tile["status"] == "discarded" and tile["discard_note"]:
+        parts.append(f"discarded: {tile['discard_note']}")
+    return " | ".join(parts)
+
+
+def tile_compare_text(comparison: dict[str, Any]) -> str:
+    lines = [
+        f"glaze {comparison['glaze_code']}: {comparison['assessed']}"
+        f" assessed tiles, {comparison['passed']} passing"
+    ]
+    lines.extend(f"  {tile_line(tile)}" for tile in comparison["tiles"])
+    for clay in sorted(comparison["by_clay"]):
+        bucket = comparison["by_clay"][clay]
+        lines.append(
+            f"  clay {clay}: {bucket['tiles']} tiles,"
+            f" {bucket['passed']} passing,"
+            f" average rating {bucket['average_rating']}"
+        )
+    for cone in sorted(comparison["by_cone"]):
+        bucket = comparison["by_cone"][cone]
+        lines.append(
+            f"  cone {cone}: {bucket['tiles']} tiles,"
+            f" {bucket['passed']} passing,"
+            f" average rating {bucket['average_rating']}"
+        )
+    return "\n".join(lines)
+
+
+def untested_line(row: dict[str, Any]) -> str:
+    best = row["best_rating"] if row["best_rating"] is not None else "-"
+    return (
+        f"{row['glaze_code']} ({row['status']}): {row['tiles']} tiles,"
+        f" {row['assessed']} assessed, best rating {best},"
+        " no passing tile"
+    )
+
+
+def defect_rate_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['kind']}: {row['tiles']}/{row['assessed']} assessed tiles"
+        f" ({format_tenths(int(row['rate_tenths']))}),"
+        f" {row['major_or_worse']} major or worse"
+    )
+
+
+def approval_text(approval: dict[str, Any]) -> str:
+    verdict = "APPROVED" if approval["approved"] else "NOT APPROVED"
+    return (
+        f"glaze {approval['glaze_code']} ({approval['status']}):"
+        f" {verdict} — {approval['passed']}/{approval['assessed']}"
+        f" tiles passing; {'; '.join(approval['reasons'])}"
+    )

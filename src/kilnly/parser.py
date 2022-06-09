@@ -768,6 +768,89 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--since", default="", help="ISO date")
     sub.add_argument("--until", default="", help="ISO date")
 
+    tile = commands.add_parser("tile", help="glaze test tiles")
+    tile_sub = tile.add_subparsers(dest="subcommand", required=True)
+    add = tile_sub.add_parser("add", help="make a test tile")
+    add.add_argument("code")
+    add.add_argument("--glaze", required=True)
+    add.add_argument("--clay", required=True)
+    add.add_argument("--piece", default="")
+    add.add_argument("--coats", type=int, default=2)
+    add.add_argument(
+        "--method",
+        default="dip",
+        choices=["dip", "pour", "brush", "spray"],
+    )
+    add.add_argument("--cone", default="", help="target cone, e.g. 6")
+    add.add_argument(
+        "--atmosphere",
+        default="oxidation",
+        choices=["oxidation", "reduction", "neutral"],
+    )
+    add.add_argument("--notes", default="")
+    add.add_argument("--on", default="", help="ISO date made")
+    sub = tile_sub.add_parser("show", help="show one tile")
+    sub.add_argument("ref", help="tile code or id")
+    listing = tile_sub.add_parser("list", help="list test tiles")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--glaze", default="")
+    listing.add_argument("--clay", default="")
+    sub = tile_sub.add_parser("bisque", help="bisque-fire a tile")
+    sub.add_argument("ref", help="tile code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = tile_sub.add_parser("glaze", help="apply glaze to a tile")
+    sub.add_argument("ref", help="tile code or id")
+    sub.add_argument("--coats", type=int, default=0)
+    sub.add_argument(
+        "--method", default="", choices=["", "dip", "pour", "brush", "spray"]
+    )
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = tile_sub.add_parser("fire", help="glaze-fire a tile")
+    sub.add_argument("ref", help="tile code or id")
+    sub.add_argument("--firing", default="", help="firing code or id")
+    sub.add_argument(
+        "--atmosphere",
+        default="",
+        choices=["", "oxidation", "reduction", "neutral"],
+    )
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = tile_sub.add_parser("assess", help="assess a fired tile")
+    sub.add_argument("ref", help="tile code or id")
+    sub.add_argument("--rating", type=int, required=True, help="1-10")
+    sub.add_argument("--colour", default="")
+    sub.add_argument(
+        "--surface",
+        default="",
+        choices=["", "gloss", "satin", "matte", "crystalline", "dry"],
+    )
+    sub.add_argument(
+        "--food-safety",
+        default="untested",
+        choices=["pass", "fail", "untested"],
+    )
+    sub.add_argument(
+        "--defect",
+        action="append",
+        default=[],
+        help="kind[:severity], repeatable, e.g. crawling:major",
+    )
+    sub.add_argument("--notes", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = tile_sub.add_parser("discard", help="discard a tile")
+    sub.add_argument("ref", help="tile code or id")
+    sub.add_argument("--note", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = tile_sub.add_parser("compare", help="compare tiles for a glaze")
+    sub.add_argument("--glaze", required=True)
+    sub = tile_sub.add_parser("best", help="best passing tile for a glaze")
+    sub.add_argument("--glaze", required=True)
+    sub.add_argument("--clay", default="")
+    tile_sub.add_parser("untested", help="glazes with no passing tile")
+    sub = tile_sub.add_parser("defects", help="defect rates")
+    sub.add_argument("--glaze", default="")
+    sub = tile_sub.add_parser("approval", help="glaze approval verdict")
+    sub.add_argument("ref", help="glaze code or id")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

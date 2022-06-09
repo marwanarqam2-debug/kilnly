@@ -30,6 +30,7 @@ from . import (
     handlers_reclaim,
     handlers_sales,
     handlers_shelves,
+    handlers_tiles,
 )
 from .errors import KilnlyError, ValidationError
 from .parser import build_parser
@@ -61,6 +62,7 @@ HANDLERS: dict[str, Handler] = {
     "venue": handlers_sales.venue_handler,
     "consignment": handlers_sales.consignment_handler,
     "sale": handlers_sales.sale_handler,
+    "tile": handlers_tiles.tile_handler,
 }
 
 READ_ONLY = {
@@ -140,6 +142,13 @@ READ_ONLY = {
     ("sale", "show"),
     ("sale", "list"),
     ("sale", "summary"),
+    ("tile", "show"),
+    ("tile", "list"),
+    ("tile", "compare"),
+    ("tile", "best"),
+    ("tile", "untested"),
+    ("tile", "defects"),
+    ("tile", "approval"),
 }
 
 
