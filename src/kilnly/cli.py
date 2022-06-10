@@ -20,6 +20,7 @@ from . import (
     handlers_bookings,
     handlers_commissions,
     handlers_core,
+    handlers_exhibitions,
     handlers_firings,
     handlers_glazes,
     handlers_kilns,
@@ -63,6 +64,8 @@ HANDLERS: dict[str, Handler] = {
     "consignment": handlers_sales.consignment_handler,
     "sale": handlers_sales.sale_handler,
     "tile": handlers_tiles.tile_handler,
+    "exhibition": handlers_exhibitions.exhibition_handler,
+    "entry": handlers_exhibitions.entry_handler,
 }
 
 READ_ONLY = {
@@ -149,6 +152,11 @@ READ_ONLY = {
     ("tile", "untested"),
     ("tile", "defects"),
     ("tile", "approval"),
+    ("exhibition", "show"),
+    ("exhibition", "list"),
+    ("exhibition", "report"),
+    ("entry", "show"),
+    ("entry", "list"),
 }
 
 

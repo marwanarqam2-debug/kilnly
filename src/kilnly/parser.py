@@ -851,6 +851,61 @@ def build_parser() -> argparse.ArgumentParser:
     sub = tile_sub.add_parser("approval", help="glaze approval verdict")
     sub.add_argument("ref", help="glaze code or id")
 
+    exhibition = commands.add_parser("exhibition", help="exhibitions and markets")
+    exh_sub = exhibition.add_subparsers(dest="subcommand", required=True)
+    add = exh_sub.add_parser("add", help="schedule an event")
+    add.add_argument("code")
+    add.add_argument("--name", required=True)
+    add.add_argument(
+        "--kind", default="exhibition", choices=["exhibition", "market", "fair"]
+    )
+    add.add_argument("--location", default="")
+    add.add_argument("--starts", required=True, help="ISO start date")
+    add.add_argument("--ends", required=True, help="ISO end date")
+    add.add_argument("--deadline", required=True, help="ISO entry deadline")
+    add.add_argument("--fee", default="", help="entry fee in dollars")
+    add.add_argument("--capacity", type=int, default=50)
+    sub = exh_sub.add_parser("show", help="show one event")
+    sub.add_argument("ref", help="exhibition code or id")
+    listing = exh_sub.add_parser("list", help="list events")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kind", default="")
+    for action in ("close", "cancel"):
+        sub = exh_sub.add_parser(action, help=f"{action} an event")
+        sub.add_argument("ref", help="exhibition code or id")
+    sub = exh_sub.add_parser("report", help="event report")
+    sub.add_argument("ref", help="exhibition code or id")
+
+    entry = commands.add_parser("entry", help="exhibition entries")
+    entry_sub = entry.add_subparsers(dest="subcommand", required=True)
+    sub = entry_sub.add_parser("enter", help="enter a finished piece")
+    sub.add_argument("--exhibition", required=True)
+    sub.add_argument("--piece", required=True)
+    sub.add_argument("--member", default="", help="maker (must own the piece)")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = entry_sub.add_parser("show", help="show one entry")
+    sub.add_argument("id", type=int)
+    listing = entry_sub.add_parser("list", help="list entries")
+    listing.add_argument("--exhibition", default="")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--member", default="")
+    sub = entry_sub.add_parser("decide", help="jury decision on an entry")
+    sub.add_argument("id", type=int)
+    sub.add_argument(
+        "--decision",
+        required=True,
+        choices=["accepted", "rejected", "waitlisted"],
+    )
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    for action in ("withdraw", "check-in", "check-out"):
+        sub = entry_sub.add_parser(action, help=f"{action} an entry")
+        sub.add_argument("id", type=int)
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = entry_sub.add_parser("award", help="award an exhibited piece")
+    sub.add_argument("id", type=int)
+    sub.add_argument("--award", required=True)
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)

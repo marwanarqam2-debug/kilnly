@@ -1003,3 +1003,62 @@ def approval_text(approval: dict[str, Any]) -> str:
         f" {verdict} — {approval['passed']}/{approval['assessed']}"
         f" tiles passing; {'; '.join(approval['reasons'])}"
     )
+
+
+def exhibition_line(exhibition: dict[str, Any]) -> str:
+    parts = [
+        f"#{exhibition['id']} {exhibition['code']}",
+        str(exhibition["name"]),
+        str(exhibition["kind"]),
+        f"{exhibition['starts_on']} to {exhibition['ends_on']}",
+        f"entries by {exhibition['entry_deadline']}",
+        f"fee {format_money(int(exhibition['entry_fee_cents']))}",
+        f"{exhibition['accepted']}/{exhibition['capacity']} accepted",
+        str(exhibition["status"]),
+    ]
+    if exhibition["location"]:
+        parts.append(str(exhibition["location"]))
+    return " | ".join(parts)
+
+
+def entry_line(entry: dict[str, Any]) -> str:
+    parts = [
+        f"#{entry['id']}",
+        f"piece {entry['piece_code']}",
+        f"maker {entry['maker_code']}",
+        f"at {entry['exhibition_code']}",
+        str(entry["status"]),
+        f"entered {entry['entered_on']}",
+    ]
+    if entry.get("fee_invoice_id"):
+        parts.append(f"fee invoice #{entry['fee_invoice_id']}")
+    if entry["jury_note"]:
+        parts.append(str(entry["jury_note"]))
+    if entry["checked_in_on"]:
+        parts.append(f"checked in {entry['checked_in_on']}")
+    if entry["checked_out_on"]:
+        parts.append(f"checked out {entry['checked_out_on']}")
+    if entry["award"]:
+        parts.append(f"AWARD: {entry['award']}")
+    if entry.get("promoted_entry_id"):
+        parts.append(f"promoted entry #{entry['promoted_entry_id']}")
+    return " | ".join(parts)
+
+
+def exhibition_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        exhibition_line(report),
+        f"  {report['entries']} entries from {report['makers']} makers,"
+        f" acceptance {format_tenths(int(report['acceptance_rate_tenths']))},"
+        f" capacity used {format_tenths(int(report['capacity_used_tenths']))}",
+        f"  fees invoiced {format_money(int(report['fees_invoiced_cents']))},"
+        f" collected {format_money(int(report['fees_collected_cents']))}",
+    ]
+    for status in sorted(report["entries_by_status"]):
+        lines.append(f"  {status}: {report['entries_by_status'][status]}")
+    for award in report["awards"]:
+        lines.append(
+            f"  award: piece {award['piece_code']}"
+            f" ({award['maker_code']}) — {award['award']}"
+        )
+    return "\n".join(lines)
