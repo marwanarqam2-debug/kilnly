@@ -708,6 +708,51 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v15: exhibitions, markets and their juried entries.
+    [
+        """
+        CREATE TABLE exhibitions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'exhibition'
+                CHECK (kind IN ('exhibition', 'market', 'fair')),
+            location TEXT NOT NULL DEFAULT '',
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            entry_deadline TEXT NOT NULL,
+            entry_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (entry_fee_cents >= 0),
+            capacity INTEGER NOT NULL CHECK (capacity > 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'cancelled')),
+            created_at TEXT NOT NULL,
+            CHECK (ends_on >= starts_on),
+            CHECK (entry_deadline <= starts_on)
+        )
+        """,
+        """
+        CREATE TABLE exhibition_entries (
+            id INTEGER PRIMARY KEY,
+            exhibition_id INTEGER NOT NULL REFERENCES exhibitions(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'entered'
+                CHECK (status IN ('entered', 'accepted', 'rejected',
+                                  'waitlisted', 'withdrawn',
+                                  'checked_in', 'checked_out')),
+            entered_on TEXT NOT NULL,
+            decided_on TEXT,
+            jury_note TEXT NOT NULL DEFAULT '',
+            award TEXT NOT NULL DEFAULT '',
+            checked_in_on TEXT,
+            checked_out_on TEXT,
+            fee_invoice_id INTEGER REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            UNIQUE (exhibition_id, piece_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -751,5 +796,7 @@ TABLES = frozenset(
         "retail_sales",
         "test_tiles",
         "tile_defects",
+        "exhibitions",
+        "exhibition_entries",
     }
 )

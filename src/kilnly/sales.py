@@ -27,7 +27,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import billing, members, pieces
+from . import billing, exhibitions, members, pieces
 from .errors import (
     ConflictError,
     NotFoundError,
@@ -183,6 +183,12 @@ def consign_piece(
             )
         if _live_consignment(store, int(piece["id"])) is not None:
             raise ConflictError(f"piece {piece['code']} is already consigned elsewhere")
+        exhibited = exhibitions.live_entry_for_piece(store, int(piece["id"]))
+        if exhibited is not None:
+            raise ConflictError(
+                f"piece {piece['code']} is {exhibited['status']} at"
+                f" {exhibited['exhibition_code']}; it cannot be consigned"
+            )
         asking = asking_cents or int(piece["price_cents"])
         if asking <= 0:
             raise ValidationError(
@@ -458,6 +464,13 @@ def record_sale(
             raise ConflictError(
                 f"piece {piece['code']} is out on consignment; it is"
                 " not on the studio shelf"
+            )
+        exhibited = exhibitions.live_entry_for_piece(store, int(piece["id"]))
+        if exhibited is not None:
+            raise ConflictError(
+                f"piece {piece['code']} is {exhibited['status']} at"
+                f" {exhibited['exhibition_code']}; it cannot be sold"
+                " from the studio shelf"
             )
         list_price = price_cents or int(piece["price_cents"])
         if list_price <= 0:
