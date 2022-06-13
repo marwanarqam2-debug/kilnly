@@ -6,6 +6,26 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.15.0] - 2023-12-24
+
+### Added
+
+- Exhibitions and markets as juried events distinct from
+  consignment: dates, entry deadline, entry fee and capacity;
+  makers enter only their own finished pieces before the deadline,
+  and the jury accepts, rejects or waitlists them. Accepting into
+  a full event waitlists instead of overfilling, and withdrawing
+  an accepted piece promotes the earliest eligible waitlisted
+  entry.
+- Entry fees invoiced to the maker exactly once on acceptance
+  (including waitlist promotion); a piece cannot be accepted into
+  two overlapping events, entered while consigned, or sold or
+  consigned while accepted or checked in.
+- Check-in/out within the event dates, awards for work that was
+  present, close/cancel guards, and an event report with entries
+  by status, acceptance rate, capacity use and fees invoiced and
+  collected.
+
 ## [0.14.0] - 2023-12-24
 
 ### Added

@@ -98,6 +98,13 @@ Add `--json` before the command for machine-readable output.
   food-safety verdict and a rating; compare a glaze across clays
   and cones, find its best passing tile, list untested glazes and
   defect rates, and get an approval recommendation from the tiles.
+- **Exhibitions and markets**: juried events with entry deadlines,
+  fees and capacity; makers enter finished pieces, the jury
+  accepts/rejects/waitlists (a full event waitlists, a withdrawal
+  promotes the waitlist), entry fees are invoiced once on
+  acceptance, and an accepted or checked-in piece cannot be sold,
+  consigned or entered into an overlapping event. Check-in/out,
+  awards and an acceptance/fees report included.
 - **Sales and consignment**: retail sales with capped discounts and
   the studio's cut, thirty-day refunds, and gallery/market
   consignment with commission splits, once-only settlement

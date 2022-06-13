@@ -31,6 +31,7 @@ src/kilnly/
   reclaim.py       reclaim clay batches and moisture gates
   maintenance.py   maintenance tasks and safety checks
   sales.py         consignment venues and retail sales
+  exhibitions.py   juried exhibitions/markets and entries
   tiles.py         glaze test tiles, assessment, approval reports
   render.py        human-readable record rendering
   parser.py        argparse construction
@@ -47,6 +48,7 @@ src/kilnly/
   handlers_reclaim.py reclaim CLI handlers
   handlers_maintenance.py maintenance/safety CLI handlers
   handlers_sales.py venue/consignment/sale CLI handlers
+  handlers_exhibitions.py exhibition/entry CLI handlers
   handlers_tiles.py test tile CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
