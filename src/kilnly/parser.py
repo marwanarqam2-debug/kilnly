@@ -906,6 +906,20 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("id", type=int)
     sub.add_argument("--award", required=True)
 
+    digest_cmd = commands.add_parser("digest", help="studio digest report")
+    digest_cmd.add_argument("--since", default="", help="ISO window start")
+    digest_cmd.add_argument("--until", default="", help="ISO window end")
+    digest_cmd.add_argument("--on", default="", help="ISO attention date")
+
+    data = commands.add_parser("data", help="export, backup and verify")
+    data_sub = data.add_subparsers(dest="subcommand", required=True)
+    sub = data_sub.add_parser("export", help="export all tables as JSON")
+    sub.add_argument("path", help="output JSON path (written 0600)")
+    sub = data_sub.add_parser("backup", help="back up the database")
+    sub.add_argument("path", help="backup path (written 0600)")
+    sub = data_sub.add_parser("verify", help="verify a backup is restorable")
+    sub.add_argument("path", help="backup path to check")
+
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)
