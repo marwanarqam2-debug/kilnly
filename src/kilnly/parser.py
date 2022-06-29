@@ -339,6 +339,51 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--kiln", default="")
     sub = firing_sub.add_parser("stats", help="kiln firing statistics")
     sub.add_argument("--kiln", required=True, help="kiln code or id")
+    sub = firing_sub.add_parser("add-reading", help="record a pyrometer reading")
+    sub.add_argument("ref", help="firing code or id")
+    sub.add_argument("--elapsed", type=int, required=True, help="minutes from start")
+    sub.add_argument("--temp", type=int, required=True, help="temperature C")
+    sub.add_argument(
+        "--zone",
+        default="middle",
+        choices=["top", "middle", "bottom", "door", "flue"],
+    )
+    sub.add_argument(
+        "--source",
+        default="pyrometer",
+        choices=["pyrometer", "controller", "manual"],
+    )
+    sub.add_argument("--note", default="")
+    sub = firing_sub.add_parser("readings", help="list pyrometer readings")
+    sub.add_argument("ref", help="firing code or id")
+    sub.add_argument(
+        "--zone",
+        default="",
+        choices=["", "top", "middle", "bottom", "door", "flue"],
+    )
+    sub = firing_sub.add_parser("curve", help="actual curve vs schedule")
+    sub.add_argument("ref", help="firing code or id")
+    sub = firing_sub.add_parser("add-cone-pack", help="place a cone pack on a shelf")
+    sub.add_argument("ref", help="firing code or id")
+    sub.add_argument("--shelf", type=int, required=True)
+    sub.add_argument("--cone", default="", help="target cone (default: schedule)")
+    sub.add_argument("--note", default="")
+    sub = firing_sub.add_parser("record-cone-pack", help="read a shelf's cone pack")
+    sub.add_argument("ref", help="firing code or id")
+    sub.add_argument("--shelf", type=int, required=True)
+    for slot in ("guide", "target", "guard"):
+        sub.add_argument(
+            f"--{slot}",
+            required=True,
+            choices=["standing", "tipping", "touching", "melted"],
+            help=f"{slot} cone state",
+        )
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = firing_sub.add_parser("cone-packs", help="list cone packs")
+    sub.add_argument("ref", help="firing code or id")
+    sub = firing_sub.add_parser("uniformity", help="shelf uniformity from cone packs")
+    sub.add_argument("ref", help="firing code or id")
 
     resource = commands.add_parser("resource", help="studio resources")
     resource_sub = resource.add_subparsers(dest="subcommand", required=True)

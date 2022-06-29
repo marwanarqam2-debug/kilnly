@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from . import firings, render
+from . import firings, pyro, render
 from .store import Store
 
 Result = tuple[Any, str]
@@ -67,5 +67,56 @@ def firing_handler(store: Store, actor: str, args: argparse.Namespace) -> Result
         return rows, render.listing(
             [render.firing_line(row) for row in rows], "no firings"
         )
+    if args.subcommand == "add-reading":
+        reading = pyro.add_reading(
+            store,
+            actor,
+            args.ref,
+            elapsed_minutes=args.elapsed,
+            temp_c=args.temp,
+            zone=args.zone,
+            source=args.source,
+            note=args.note,
+        )
+        return reading, render.reading_line(reading)
+    if args.subcommand == "readings":
+        rows = pyro.list_readings(store, args.ref, zone=args.zone)
+        return rows, render.listing(
+            [render.reading_line(row) for row in rows], "no readings recorded"
+        )
+    if args.subcommand == "curve":
+        report = pyro.curve_report(store, args.ref)
+        return report, render.curve_text(report)
+    if args.subcommand == "add-cone-pack":
+        pack = pyro.add_cone_pack(
+            store,
+            actor,
+            args.ref,
+            shelf_no=args.shelf,
+            target_cone=args.cone,
+            note=args.note,
+        )
+        return pack, render.cone_pack_line(pack)
+    if args.subcommand == "record-cone-pack":
+        pack = pyro.record_cone_pack(
+            store,
+            actor,
+            args.ref,
+            shelf_no=args.shelf,
+            guide_state=args.guide,
+            target_state=args.target,
+            guard_state=args.guard,
+            on=args.on or None,
+            note=args.note,
+        )
+        return pack, render.cone_pack_line(pack)
+    if args.subcommand == "cone-packs":
+        rows = pyro.list_cone_packs(store, args.ref)
+        return rows, render.listing(
+            [render.cone_pack_line(row) for row in rows], "no cone packs placed"
+        )
+    if args.subcommand == "uniformity":
+        report = pyro.uniformity_report(store, args.ref)
+        return report, render.uniformity_text(report)
     stats = firings.kiln_stats(store, args.kiln)
     return stats, render.kiln_stats_text(stats)

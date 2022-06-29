@@ -1124,3 +1124,81 @@ def verify_line(verdict: dict[str, Any]) -> str:
         f" schema v{verdict['schema_version']},"
         f" {verdict['tables']} tables, {verdict['rows']} rows"
     )
+
+
+def reading_line(reading: dict[str, Any]) -> str:
+    parts = [
+        f"firing {reading['firing_code']}",
+        f"{reading['elapsed_minutes']}min",
+        f"{reading['zone']} {reading['temp_c']}C",
+        str(reading["source"]),
+    ]
+    if reading.get("expected_c") is not None:
+        parts.append(
+            f"expected {reading['expected_c']}C"
+            f" ({int(reading['deviation_c']):+d}C)"
+        )
+    if reading["note"]:
+        parts.append(str(reading["note"]))
+    return " | ".join(parts)
+
+
+def curve_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"firing {report['firing_code']} ({report['firing_status']})"
+        f" curve vs schedule {report['schedule_code']}"
+        f" to cone {report['target_cone']}: {report['verdict']}"
+    ]
+    if report["peak_c"] is not None:
+        lines.append(
+            f"  observed peak {report['peak_c']}C at the"
+            f" {report['peak_zone']} (schedule peak"
+            f" {report['schedule_peak_c']}C over"
+            f" {report['schedule_duration_minutes']}min), mean deviation"
+            f" {report['mean_deviation_c']:+}C, zone spread"
+            f" {report['zone_spread_c']}C"
+        )
+    for zone in sorted(report["zones"]):
+        stats = report["zones"][zone]
+        lines.append(
+            f"  {zone}: {stats['readings']} readings, peak"
+            f" {stats['peak_c']}C at {stats['peak_at_minutes']}min,"
+            f" mean deviation {stats['mean_deviation_c']:+}C, worst"
+            f" {stats['max_abs_deviation_c']}C, fastest"
+            f" {stats['fastest_rate_c_per_hour']}C/hour,"
+            f" {stats['stalls']} stalls"
+        )
+    if not report["readings"]:
+        lines.append("  no readings recorded for this firing")
+    return "\n".join(lines)
+
+
+def cone_pack_line(pack: dict[str, Any]) -> str:
+    parts = [
+        f"firing {pack['firing_code']} shelf {pack['shelf_no']}",
+        f"cones {pack['guide_cone']}/{pack['target_cone']}"
+        f"/{pack['guard_cone']}",
+        f"{pack['guide_state']}/{pack['target_state']}"
+        f"/{pack['guard_state']}",
+        str(pack["verdict"]),
+    ]
+    if pack["recorded_on"]:
+        parts.append(f"read {pack['recorded_on']}")
+    if pack["note"]:
+        parts.append(str(pack["note"]))
+    return " | ".join(parts)
+
+
+def uniformity_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"firing {report['firing_code']} uniformity: {report['verdict']}"
+        f" ({report['recorded']} packs read)"
+    ]
+    lines.extend(f"  {cone_pack_line(pack)}" for pack in report["packs"])
+    if report["hottest_shelf"] is not None:
+        lines.append(
+            f"  hottest shelf {report['hottest_shelf']}, coldest shelf"
+            f" {report['coldest_shelf']}, spread {report['spread']}"
+        )
+    lines.append(f"  {report['recommendation']}")
+    return "\n".join(lines)
