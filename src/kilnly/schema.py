@@ -753,6 +753,48 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v16: pyrometer readings and per-shelf witness cone packs.
+    [
+        """
+        CREATE TABLE firing_readings (
+            id INTEGER PRIMARY KEY,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            elapsed_minutes INTEGER NOT NULL CHECK (elapsed_minutes >= 0),
+            temp_c INTEGER NOT NULL CHECK (temp_c BETWEEN 0 AND 1600),
+            zone TEXT NOT NULL DEFAULT 'middle'
+                CHECK (zone IN ('top', 'middle', 'bottom', 'door',
+                                'flue')),
+            source TEXT NOT NULL DEFAULT 'pyrometer'
+                CHECK (source IN ('pyrometer', 'controller', 'manual')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (firing_id, zone, elapsed_minutes)
+        )
+        """,
+        """
+        CREATE TABLE cone_packs (
+            id INTEGER PRIMARY KEY,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            shelf_no INTEGER NOT NULL CHECK (shelf_no >= 1),
+            guide_cone TEXT NOT NULL,
+            target_cone TEXT NOT NULL,
+            guard_cone TEXT NOT NULL,
+            guide_state TEXT NOT NULL DEFAULT 'unrecorded'
+                CHECK (guide_state IN ('unrecorded', 'standing',
+                                       'tipping', 'touching', 'melted')),
+            target_state TEXT NOT NULL DEFAULT 'unrecorded'
+                CHECK (target_state IN ('unrecorded', 'standing',
+                                        'tipping', 'touching', 'melted')),
+            guard_state TEXT NOT NULL DEFAULT 'unrecorded'
+                CHECK (guard_state IN ('unrecorded', 'standing',
+                                       'tipping', 'touching', 'melted')),
+            recorded_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (firing_id, shelf_no)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -798,5 +840,7 @@ TABLES = frozenset(
         "tile_defects",
         "exhibitions",
         "exhibition_entries",
+        "firing_readings",
+        "cone_packs",
     }
 )
