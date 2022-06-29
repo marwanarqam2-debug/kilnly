@@ -110,6 +110,14 @@ Add `--json` before the command for machine-readable output.
   consignment with commission splits, once-only settlement
   invoicing, rotation and payout reports.
 
+- **Studio digest and data safety**: one report over a date window
+  (ware by state, firings and faults, retail/consignment/commission
+  revenue, booking utilisation, outstanding invoices) plus what
+  needs attention (overdue maintenance and safety, low stock,
+  expiring rentals and passes); JSON export of every table and
+  SQLite-API backups, both written 0600, and restore verification
+  that refuses corrupt or newer-schema files.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

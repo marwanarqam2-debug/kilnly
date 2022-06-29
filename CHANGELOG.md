@@ -6,6 +6,24 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.16.0] - 2023-12-24
+
+### Added
+
+- Studio digest over a date window aggregating every module: ware
+  by lifecycle state and movement, firings and faults,
+  retail/consignment revenue, commissions delivered and open,
+  booking minutes and utilisation against studio hours, tiles
+  assessed, exhibition entries and outstanding invoice balance —
+  plus an attention list (overdue maintenance, safety compliance,
+  low stock, expiring shelf rentals and passes).
+- JSON export of all tables to a 0600 file with schema/package
+  versions, attributed in the audit trail before the snapshot.
+- Database backup through the SQLite online backup API, written
+  0600 and integrity-checked, and restore verification that opens
+  a candidate read-only and refuses missing, corrupt or
+  newer-schema files before anyone restores over a working studio.
+
 ## [0.15.0] - 2023-12-24
 
 ### Added
