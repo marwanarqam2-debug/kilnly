@@ -110,6 +110,11 @@ Add `--json` before the command for machine-readable output.
   consignment with commission splits, once-only settlement
   invoicing, rotation and payout reports.
 
+- **Pyrometer log and cone packs**: temperature readings per zone
+  during a firing, checked for physical plausibility, replayed
+  against the schedule's prescribed curve (deviation, stalls,
+  hot/cold/uneven verdicts); witness cone packs on each shelf with
+  guide/target/guard cones and a uniformity report across shelves.
 - **Studio digest and data safety**: one report over a date window
   (ware by state, firings and faults, retail/consignment/commission
   revenue, booking utilisation, outstanding invoices) plus what

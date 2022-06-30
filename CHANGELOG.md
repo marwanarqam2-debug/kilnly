@@ -6,6 +6,25 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.17.0] - 2023-12-24
+
+### Added
+
+- Pyrometer readings per firing and zone (top/middle/bottom/door/
+  flue) with plausibility rules: no reading beyond the kiln's rated
+  cone, none implying a physically impossible rate of change from
+  its neighbours, and none after the firing ends.
+- Curve report replaying the schedule's ramp/hold segments to the
+  prescribed temperature at each reading: per-zone peak, mean and
+  worst deviation, fastest ramp, stall detection (cooling while the
+  schedule climbs), and an on-schedule / running-hot / running-cold
+  / uneven verdict.
+- Witness cone packs per shelf with derived guide/target/guard
+  cones, ordered bending states that must be physically consistent,
+  per-shelf under/nearly/on/over verdicts, and a uniformity report
+  naming the hottest and coldest shelves with a loading
+  recommendation.
+
 ## [0.16.0] - 2023-12-24
 
 ### Added

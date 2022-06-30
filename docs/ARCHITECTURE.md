@@ -35,6 +35,7 @@ src/kilnly/
   dataops.py       JSON export, backup, restore verification
   exhibitions.py   juried exhibitions/markets and entries
   tiles.py         glaze test tiles, assessment, approval reports
+  pyro.py          pyrometer readings, curve deviation, cone packs
   render.py        human-readable record rendering
   parser.py        argparse construction
   handlers_core.py CLI handlers returning (data, text)
