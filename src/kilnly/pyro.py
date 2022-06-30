@@ -34,6 +34,7 @@ from typing import Any
 from . import firings, kilns, schedules
 from .errors import (
     CompatibilityError,
+    KilnlyError,
     TransitionError,
     ValidationError,
     conflict_or_validation,
@@ -172,7 +173,8 @@ def add_reading(
             " for this firing",
         ) from exc
     row = store.one("SELECT * FROM firing_readings WHERE id = ?", (reading_id,))
-    assert row is not None
+    if row is None:  # pragma: no cover - the row was just inserted
+        raise KilnlyError("reading vanished after insert")
     return {**row, "firing_code": firing["code"]}
 
 
@@ -264,9 +266,7 @@ def curve_report(store: Store, ref: str | int) -> dict[str, Any]:
             verdict = "running_cold"
         else:
             verdict = "on_schedule"
-    peak_reading = (
-        max(enriched, key=lambda r: int(r["temp_c"])) if enriched else None
-    )
+    peak_reading = max(enriched, key=lambda r: int(r["temp_c"])) if enriched else None
     return {
         "firing_code": firing["code"],
         "firing_status": firing["status"],
@@ -328,8 +328,7 @@ def add_cone_pack(
             kiln = kilns.get_kiln(store, int(firing["kiln_id"]))
             if not 1 <= shelf_no <= int(kiln["shelf_count"]):
                 raise ValidationError(
-                    f"shelf must be 1-{kiln['shelf_count']} for kiln"
-                    f" {kiln['code']}"
+                    f"shelf must be 1-{kiln['shelf_count']} for kiln" f" {kiln['code']}"
                 )
             schedule = schedules.get_schedule(store, int(firing["schedule_id"]))
             target = target_cone.strip() or str(schedule["target_cone"])
@@ -358,7 +357,8 @@ def add_cone_pack(
             exc, f"shelf {shelf_no} already has a cone pack in this firing"
         ) from exc
     row = store.one("SELECT * FROM cone_packs WHERE id = ?", (pack_id,))
-    assert row is not None
+    if row is None:  # pragma: no cover - the row was just written
+        raise KilnlyError("cone pack vanished after write")
     return _decorate_pack(store, row)
 
 
@@ -431,7 +431,8 @@ def record_cone_pack(
         )
         pack_id = int(pack["id"])
     row = store.one("SELECT * FROM cone_packs WHERE id = ?", (pack_id,))
-    assert row is not None
+    if row is None:  # pragma: no cover - the row was just written
+        raise KilnlyError("cone pack vanished after write")
     return _decorate_pack(store, row)
 
 

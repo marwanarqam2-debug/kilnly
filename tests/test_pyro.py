@@ -63,9 +63,7 @@ class PyroTests(unittest.TestCase):
             pyro.add_reading(self.store, ACTOR, "F1", elapsed_minutes=70, temp_c=900)
         # Hotter than the kiln's rated cone allows is a sensor fault.
         with self.assertRaises(CompatibilityError):
-            pyro.add_reading(
-                self.store, ACTOR, "F1", elapsed_minutes=600, temp_c=1400
-            )
+            pyro.add_reading(self.store, ACTOR, "F1", elapsed_minutes=600, temp_c=1400)
         with self.assertRaises(ValidationError):
             pyro.add_reading(self.store, ACTOR, "F1", elapsed_minutes=-5, temp_c=100)
         with self.assertRaises(ValidationError):
@@ -85,9 +83,7 @@ class PyroTests(unittest.TestCase):
             self.store, ACTOR, "F1", witness_cone="6", finished_on="2026-03-14"
         )
         with self.assertRaises(TransitionError):
-            pyro.add_reading(
-                self.store, ACTOR, "F1", elapsed_minutes=800, temp_c=500
-            )
+            pyro.add_reading(self.store, ACTOR, "F1", elapsed_minutes=800, temp_c=500)
 
     def test_curve_verdicts(self):
         report = pyro.curve_report(self.store, "F1")
@@ -279,17 +275,21 @@ class PyroTests(unittest.TestCase):
             self.assertEqual(
                 cli.main(
                     base
-                    + ["firing", "add-reading", "F1", "--elapsed", "60", "--temp", "110"]
+                    + [
+                        "firing",
+                        "add-reading",
+                        "F1",
+                        "--elapsed",
+                        "60",
+                        "--temp",
+                        "110",
+                    ]
                 ),
                 0,
             )
+            self.assertEqual(cli.main(base + ["--json", "firing", "curve", "F1"]), 0)
             self.assertEqual(
-                cli.main(base + ["--json", "firing", "curve", "F1"]), 0
-            )
-            self.assertEqual(
-                cli.main(
-                    base + ["firing", "add-cone-pack", "F1", "--shelf", "1"]
-                ),
+                cli.main(base + ["firing", "add-cone-pack", "F1", "--shelf", "1"]),
                 0,
             )
             self.assertEqual(cli.main(base + ["firing", "uniformity", "F1"]), 0)

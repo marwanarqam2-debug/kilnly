@@ -1135,8 +1135,7 @@ def reading_line(reading: dict[str, Any]) -> str:
     ]
     if reading.get("expected_c") is not None:
         parts.append(
-            f"expected {reading['expected_c']}C"
-            f" ({int(reading['deviation_c']):+d}C)"
+            f"expected {reading['expected_c']}C" f" ({int(reading['deviation_c']):+d}C)"
         )
     if reading["note"]:
         parts.append(str(reading["note"]))
@@ -1176,10 +1175,8 @@ def curve_text(report: dict[str, Any]) -> str:
 def cone_pack_line(pack: dict[str, Any]) -> str:
     parts = [
         f"firing {pack['firing_code']} shelf {pack['shelf_no']}",
-        f"cones {pack['guide_cone']}/{pack['target_cone']}"
-        f"/{pack['guard_cone']}",
-        f"{pack['guide_state']}/{pack['target_state']}"
-        f"/{pack['guard_state']}",
+        f"cones {pack['guide_cone']}/{pack['target_cone']}" f"/{pack['guard_cone']}",
+        f"{pack['guide_state']}/{pack['target_state']}" f"/{pack['guard_state']}",
         str(pack["verdict"]),
     ]
     if pack["recorded_on"]:
