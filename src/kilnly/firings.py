@@ -34,7 +34,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import kilns, loads, pieces, schedules
+from . import furniture, kilns, loads, pieces, schedules
 from .errors import (
     ConflictError,
     NotFoundError,
@@ -280,6 +280,7 @@ def complete_firing(
         store.conn.execute(
             "UPDATE loads SET status = 'fired' WHERE id = ?", (load["id"],)
         )
+        furniture.record_load_fired(store, int(load["id"]), on=finished)
     result = get_firing(store, firing["id"])
     result["advanced"] = advanced
     result["skipped"] = skipped

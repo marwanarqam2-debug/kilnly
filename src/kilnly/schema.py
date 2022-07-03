@@ -795,6 +795,56 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v17: kiln furniture and its assignment to loads.
+    [
+        """
+        CREATE TABLE furniture (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL DEFAULT 'shelf'
+                CHECK (kind IN ('shelf', 'post', 'stilt', 'cookie',
+                                'saggar', 'setter')),
+            material TEXT NOT NULL DEFAULT 'cordierite'
+                CHECK (material IN ('cordierite', 'silicon_carbide',
+                                    'alumina', 'mullite')),
+            kiln_id INTEGER REFERENCES kilns(id),
+            diameter_mm INTEGER NOT NULL DEFAULT 0
+                CHECK (diameter_mm >= 0),
+            height_mm INTEGER NOT NULL DEFAULT 15
+                CHECK (height_mm > 0),
+            max_cone TEXT NOT NULL DEFAULT '10',
+            max_cone_rank INTEGER NOT NULL,
+            condition TEXT NOT NULL DEFAULT 'good'
+                CHECK (condition IN ('good', 'warped', 'cracked',
+                                     'glaze_drip')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            wash_coats INTEGER NOT NULL DEFAULT 0 CHECK (wash_coats >= 0),
+            firings_since_wash INTEGER NOT NULL DEFAULT 0
+                CHECK (firings_since_wash >= 0),
+            wash_interval_firings INTEGER NOT NULL DEFAULT 10
+                CHECK (wash_interval_firings > 0),
+            last_washed_on TEXT,
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            purchased_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE furniture_uses (
+            id INTEGER PRIMARY KEY,
+            furniture_id INTEGER NOT NULL REFERENCES furniture(id),
+            load_id INTEGER NOT NULL REFERENCES loads(id),
+            shelf_no INTEGER NOT NULL CHECK (shelf_no >= 1),
+            assigned_on TEXT NOT NULL,
+            returned_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX furniture_uses_live"
+        " ON furniture_uses (furniture_id) WHERE returned_on IS NULL",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -842,5 +892,7 @@ TABLES = frozenset(
         "exhibition_entries",
         "firing_readings",
         "cone_packs",
+        "furniture",
+        "furniture_uses",
     }
 )
