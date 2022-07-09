@@ -951,6 +951,63 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("id", type=int)
     sub.add_argument("--award", required=True)
 
+    furniture_cmd = commands.add_parser("furniture", help="kiln furniture")
+    furn_sub = furniture_cmd.add_subparsers(dest="subcommand", required=True)
+    add = furn_sub.add_parser("add", help="register kiln furniture")
+    add.add_argument("code")
+    add.add_argument(
+        "--kind",
+        default="shelf",
+        choices=["shelf", "post", "stilt", "cookie", "saggar", "setter"],
+    )
+    add.add_argument(
+        "--material",
+        default="cordierite",
+        choices=["cordierite", "silicon_carbide", "alumina", "mullite"],
+    )
+    add.add_argument("--kiln", default="", help="dedicated kiln code or id")
+    add.add_argument("--diameter", type=int, default=0, help="mm (boards)")
+    add.add_argument("--height", type=int, default=15, help="thickness/post mm")
+    add.add_argument("--max-cone", default="10")
+    add.add_argument("--wash-interval", type=int, default=10, help="firings")
+    add.add_argument("--cost", default="", help="dollars")
+    add.add_argument("--on", default="", help="ISO purchased date")
+    sub = furn_sub.add_parser("show", help="show one item")
+    sub.add_argument("ref", help="furniture code or id")
+    listing = furn_sub.add_parser("list", help="list furniture")
+    listing.add_argument("--kind", default="")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--condition", default="")
+    listing.add_argument("--kiln", default="")
+    sub = furn_sub.add_parser("wash", help="apply a kiln-wash coat")
+    sub.add_argument("ref", help="furniture code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = furn_sub.add_parser("condition", help="record condition/damage")
+    sub.add_argument("ref", help="furniture code or id")
+    sub.add_argument(
+        "--condition",
+        required=True,
+        choices=["good", "warped", "cracked", "glaze_drip"],
+    )
+    sub.add_argument("--note", default="")
+    sub = furn_sub.add_parser("retire", help="retire furniture")
+    sub.add_argument("ref", help="furniture code or id")
+    sub = furn_sub.add_parser("assign", help="assign to a load shelf")
+    sub.add_argument("ref", help="furniture code or id")
+    sub.add_argument("--load", required=True, help="load code or id")
+    sub.add_argument("--shelf", type=int, default=1)
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = furn_sub.add_parser("return", help="return to the rack")
+    sub.add_argument("ref", help="furniture code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = furn_sub.add_parser("load", help="furniture assigned to a load")
+    sub.add_argument("--load", required=True, help="load code or id")
+    sub = furn_sub.add_parser("stack", help="stack height report for a load")
+    sub.add_argument("--load", required=True, help="load code or id")
+    furn_sub.add_parser("wash-due", help="furniture due a rewash")
+    furn_sub.add_parser("summary", help="furniture summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

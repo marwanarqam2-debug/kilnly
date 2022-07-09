@@ -23,6 +23,7 @@ from . import (
     handlers_digest,
     handlers_exhibitions,
     handlers_firings,
+    handlers_furniture,
     handlers_glazes,
     handlers_kilns,
     handlers_loads,
@@ -67,6 +68,7 @@ HANDLERS: dict[str, Handler] = {
     "tile": handlers_tiles.tile_handler,
     "exhibition": handlers_exhibitions.exhibition_handler,
     "entry": handlers_exhibitions.entry_handler,
+    "furniture": handlers_furniture.furniture_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -164,6 +166,12 @@ READ_ONLY = {
     ("exhibition", "report"),
     ("entry", "show"),
     ("entry", "list"),
+    ("furniture", "show"),
+    ("furniture", "list"),
+    ("furniture", "load"),
+    ("furniture", "stack"),
+    ("furniture", "wash-due"),
+    ("furniture", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

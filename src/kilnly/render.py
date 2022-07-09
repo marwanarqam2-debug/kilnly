@@ -1199,3 +1199,85 @@ def uniformity_text(report: dict[str, Any]) -> str:
         )
     lines.append(f"  {report['recommendation']}")
     return "\n".join(lines)
+
+
+def furniture_line(item: dict[str, Any]) -> str:
+    parts = [
+        f"#{item['id']} {item['code']}",
+        str(item["kind"]),
+        str(item["material"]),
+        f"cone {item['max_cone']}",
+        str(item["condition"]),
+        str(item["status"]),
+        f"wash {item['firings_since_wash']}/"
+        f"{item['wash_interval_firings']} firings"
+        f" ({item['wash_coats']} coats)",
+    ]
+    if item["diameter_mm"]:
+        parts.append(f"{item['diameter_mm']}mm across")
+    parts.append(f"{item['height_mm']}mm")
+    if item["kiln_code"]:
+        parts.append(f"for kiln {item['kiln_code']}")
+    if item["assigned_load_code"]:
+        parts.append(
+            f"in load {item['assigned_load_code']}"
+            f" shelf {item['assigned_shelf_no']}"
+        )
+    if item["wash_due"]:
+        parts.append("WASH DUE")
+    if item["cost_cents"]:
+        parts.append(format_money(int(item["cost_cents"])))
+    return " | ".join(parts)
+
+
+def furniture_use_line(use: dict[str, Any]) -> str:
+    parts = [
+        f"{use['furniture_code']}",
+        f"load {use['load_code']} shelf {use['shelf_no']}",
+        f"assigned {use['assigned_on']}",
+    ]
+    if use.get("kind"):
+        parts.insert(1, str(use["kind"]))
+    if use["returned_on"]:
+        parts.append(f"returned {use['returned_on']}")
+    if use["note"]:
+        parts.append(str(use["note"]))
+    return " | ".join(parts)
+
+
+def stack_text(report: dict[str, Any]) -> str:
+    verdict = "fits" if report["fits"] else "TOO TALL"
+    lines = [
+        f"load {report['load_code']} stack in kiln {report['kiln_code']}:"
+        f" {report['stack_height_mm']}mm of"
+        f" {report['chamber_height_mm']}mm chamber"
+        f" (clearance {report['clearance_mm']}mm) — {verdict}"
+    ]
+    for layer in report["layers"]:
+        if layer["pieces"] or layer["furniture"]:
+            lines.append(
+                f"  shelf {layer['shelf_no']}: {layer['pieces']} pieces,"
+                f" board {layer['board_mm']}mm + posts"
+                f" {layer['post_mm']}mm + tallest piece"
+                f" {layer['tallest_piece_mm']}mm"
+                f" = {layer['layer_mm']}mm"
+                f" ({', '.join(layer['furniture']) or 'no furniture'})"
+            )
+    lines.extend(f"  warning: {warning}" for warning in report["warnings"])
+    return "\n".join(lines)
+
+
+def furniture_summary_text(summary: dict[str, Any]) -> str:
+    kinds = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_kind"].items())) or "none"
+    )
+    conditions = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_condition"].items()))
+        or "none"
+    )
+    return (
+        f"kiln furniture: {summary['items']} items ({kinds});"
+        f" condition {conditions}; {summary['assigned']} assigned,"
+        f" {summary['wash_due']} due a rewash, replacement value"
+        f" {format_money(int(summary['replacement_value_cents']))}"
+    )

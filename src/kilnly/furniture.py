@@ -68,8 +68,7 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     return {
         **row,
         "kiln_code": kiln_code,
-        "wash_due": int(row["firings_since_wash"])
-        >= int(row["wash_interval_firings"]),
+        "wash_due": int(row["firings_since_wash"]) >= int(row["wash_interval_firings"]),
         "assigned_load_code": live["load_code"] if live else None,
         "assigned_shelf_no": live["shelf_no"] if live else None,
     }
@@ -105,14 +104,10 @@ def add_furniture(
     if cost_cents < 0:
         raise ValidationError("cost must not be negative")
     purchased = (
-        parse_date(purchased_on, "purchased date").isoformat()
-        if purchased_on
-        else None
+        parse_date(purchased_on, "purchased date").isoformat() if purchased_on else None
     )
     try:
-        with store.write(
-            actor, "furniture.add", "furniture", detail={"code": code}
-        ):
+        with store.write(actor, "furniture.add", "furniture", detail={"code": code}):
             kiln_id = None
             if kiln_ref is not None and str(kiln_ref) != "":
                 kiln_id = int(kilns.get_kiln(store, kiln_ref)["id"])
@@ -298,12 +293,9 @@ def assign_furniture(
             schedule = schedules.get_schedule(store, int(load["schedule_id"]))
             if not 1 <= shelf_no <= int(kiln["shelf_count"]):
                 raise ValidationError(
-                    f"shelf must be 1-{kiln['shelf_count']} for kiln"
-                    f" {kiln['code']}"
+                    f"shelf must be 1-{kiln['shelf_count']} for kiln" f" {kiln['code']}"
                 )
-            if item["kiln_id"] is not None and int(item["kiln_id"]) != int(
-                kiln["id"]
-            ):
+            if item["kiln_id"] is not None and int(item["kiln_id"]) != int(kiln["id"]):
                 raise CompatibilityError(
                     f"furniture {item['code']} belongs to kiln"
                     f" {item['kiln_code']}, not {kiln['code']}"
@@ -333,8 +325,7 @@ def assign_furniture(
             melting = schedule["kind"] in MELTING_KINDS
             if item["condition"] == "cracked":
                 raise CompatibilityError(
-                    f"furniture {item['code']} is cracked and never goes"
-                    " in a kiln"
+                    f"furniture {item['code']} is cracked and never goes" " in a kiln"
                 )
             if melting and item["condition"] == "warped":
                 raise CompatibilityError(
@@ -357,8 +348,14 @@ def assign_furniture(
                 "INSERT INTO furniture_uses (furniture_id, load_id,"
                 " shelf_no, assigned_on, note, created_at)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (item["id"], load["id"], shelf_no, when.isoformat(),
-                 note.strip(), now_iso()),
+                (
+                    item["id"],
+                    load["id"],
+                    shelf_no,
+                    when.isoformat(),
+                    note.strip(),
+                    now_iso(),
+                ),
             )
             use_id = int(cursor.lastrowid or 0)
     except sqlite3.IntegrityError as exc:
@@ -425,8 +422,7 @@ def record_load_fired(
     """
     when = parse_date(on, "fired date") if on else date.today()
     uses = store.all(
-        "SELECT * FROM furniture_uses WHERE load_id = ?"
-        " AND returned_on IS NULL",
+        "SELECT * FROM furniture_uses WHERE load_id = ?" " AND returned_on IS NULL",
         (load_id,),
     )
     for use in uses:
@@ -489,9 +485,7 @@ def stack_report(store: Store, load_ref: str | int) -> dict[str, Any]:
             if int(gear_item["firings_since_wash"]) >= int(
                 gear_item["wash_interval_firings"]
             ):
-                warnings.append(
-                    f"{gear_item['furniture_code']} is due a rewash"
-                )
+                warnings.append(f"{gear_item['furniture_code']} is due a rewash")
         layers.append(
             {
                 "shelf_no": shelf_no,
