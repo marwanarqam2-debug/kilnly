@@ -6,6 +6,25 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.18.0] - 2023-12-24
+
+### Added
+
+- Kiln furniture register (shelves, posts, stilts, cookies,
+  saggars, setters) by material, cone rating, condition and
+  optional dedicated kiln, with kiln-wash coats and a
+  firings-since-wash counter against a per-item wash interval.
+- Assignment to a shelf of a planned/ready load with physical
+  gates: cracked furniture never fires; warped, glaze-dripped or
+  wash-overdue furniture is refused for melting (glaze) schedules
+  but may serve bisque; cone rating, board diameter, post height
+  and dedicated-kiln mismatches are refused. Completing a firing
+  counts against the wash interval and racks the furniture; a
+  failed firing leaves the stack standing.
+- Stack-height report per load against chamber height with
+  missing-board/post and wash-due warnings, a wash-due list, and
+  an inventory summary with replacement value.
+
 ## [0.17.0] - 2023-12-24
 
 ### Added

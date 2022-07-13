@@ -110,6 +110,11 @@ Add `--json` before the command for machine-readable output.
   consignment with commission splits, once-only settlement
   invoicing, rotation and payout reports.
 
+- **Kiln furniture**: shelves, posts, stilts, cookies and saggars
+  tracked by condition and kiln-wash cycle; assignment to load
+  shelves refuses cracked, warped, glaze-dripped or wash-overdue
+  gear for glaze firings, and a stack report checks the load
+  against chamber height.
 - **Pyrometer log and cone packs**: temperature readings per zone
   during a firing, checked for physical plausibility, replayed
   against the schedule's prescribed curve (deviation, stalls,
