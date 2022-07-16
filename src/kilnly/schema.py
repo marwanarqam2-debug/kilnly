@@ -845,6 +845,70 @@ MIGRATIONS: list[list[str]] = [
         "CREATE UNIQUE INDEX furniture_uses_live"
         " ON furniture_uses (furniture_id) WHERE returned_on IS NULL",
     ],
+    # v18: membership plans, memberships, freezes and dues charges.
+    [
+        """
+        CREATE TABLE membership_plans (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+            included_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (included_minutes >= 0),
+            shelf_discount_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (shelf_discount_tenths BETWEEN 0 AND 900),
+            firing_discount_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (firing_discount_tenths BETWEEN 0 AND 900),
+            guest_passes INTEGER NOT NULL DEFAULT 0
+                CHECK (guest_passes >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE memberships (
+            id INTEGER PRIMARY KEY,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            plan_id INTEGER NOT NULL REFERENCES membership_plans(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'frozen', 'ended')),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX memberships_live_member"
+        " ON memberships (member_id) WHERE status != 'ended'",
+        """
+        CREATE TABLE membership_freezes (
+            id INTEGER PRIMARY KEY,
+            membership_id INTEGER NOT NULL REFERENCES memberships(id),
+            from_on TEXT NOT NULL,
+            planned_until_on TEXT NOT NULL,
+            actual_until_on TEXT,
+            reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (planned_until_on > from_on)
+        )
+        """,
+        """
+        CREATE TABLE membership_charges (
+            id INTEGER PRIMARY KEY,
+            membership_id INTEGER NOT NULL REFERENCES memberships(id),
+            period TEXT NOT NULL,
+            active_days INTEGER NOT NULL CHECK (active_days >= 0),
+            days_in_month INTEGER NOT NULL CHECK (days_in_month > 0),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'due'
+                CHECK (status IN ('due', 'invoiced', 'waived')),
+            invoice_id INTEGER REFERENCES invoices(id),
+            waive_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (membership_id, period)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -894,5 +958,9 @@ TABLES = frozenset(
         "cone_packs",
         "furniture",
         "furniture_uses",
+        "membership_plans",
+        "memberships",
+        "membership_freezes",
+        "membership_charges",
     }
 )
