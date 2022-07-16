@@ -1281,3 +1281,120 @@ def furniture_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['wash_due']} due a rewash, replacement value"
         f" {format_money(int(summary['replacement_value_cents']))}"
     )
+
+
+def plan_line(plan: dict[str, Any]) -> str:
+    parts = [
+        f"#{plan['id']} {plan['code']}",
+        str(plan["name"]),
+        f"{format_money(int(plan['monthly_cents']))}/month",
+        str(plan["status"]),
+        f"{plan['live_memberships']} live",
+    ]
+    if plan["included_minutes"]:
+        parts.append(f"{plan['included_minutes']} included minutes")
+    if plan["shelf_discount_tenths"]:
+        parts.append(f"shelf -{format_tenths(int(plan['shelf_discount_tenths']))}")
+    if plan["firing_discount_tenths"]:
+        parts.append(f"firing -{format_tenths(int(plan['firing_discount_tenths']))}")
+    if plan["guest_passes"]:
+        parts.append(f"{plan['guest_passes']} guest passes/month")
+    return " | ".join(parts)
+
+
+def membership_line(membership: dict[str, Any]) -> str:
+    parts = [
+        f"#{membership['id']}",
+        f"member {membership['member_code']}",
+        f"plan {membership['plan_code']}"
+        f" ({format_money(int(membership['monthly_cents']))}/month)",
+        str(membership["status"]),
+        f"since {membership['starts_on']}",
+    ]
+    if membership["ends_on"]:
+        parts.append(f"ended {membership['ends_on']}")
+    for freeze in membership["freezes"]:
+        if freeze["actual_until_on"] is None:
+            parts.append(
+                f"frozen {freeze['from_on']} to" f" {freeze['planned_until_on']}"
+            )
+    return " | ".join(parts)
+
+
+def charge_line(charge: dict[str, Any]) -> str:
+    parts = [
+        f"#{charge['id']}",
+        f"member {charge['member_code']}",
+        f"{charge['plan_code']} dues {charge['period']}",
+        f"{charge['active_days']}/{charge['days_in_month']} days",
+        format_money(int(charge["amount_cents"])),
+        str(charge["status"]),
+    ]
+    if charge["invoice_id"]:
+        parts.append(
+            f"invoice #{charge['invoice_id']}"
+            f" ({charge['invoice_status']}, balance"
+            f" {format_money(int(charge['invoice_balance_cents'] or 0))})"
+        )
+    if charge["waive_note"]:
+        parts.append(str(charge["waive_note"]))
+    return " | ".join(parts)
+
+
+def generate_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"dues {result['period']}: {result['created_count']} charges"
+        f" totalling {format_money(int(result['total_cents']))},"
+        f" {result['skipped']} skipped"
+    ]
+    lines.extend(f"  {charge_line(c)}" for c in result["created"])
+    return "\n".join(lines)
+
+
+def arrears_line(row: dict[str, Any]) -> str:
+    return (
+        f"member {row['member_code']}:"
+        f" {format_money(int(row['owed_cents']))} owed over"
+        f" {row['charges']} charges, oldest {row['oldest_period']}"
+    )
+
+
+def statement_text(statement: dict[str, Any]) -> str:
+    if statement["membership"] is None:
+        return f"member {statement['member_code']} has no live membership"
+    lines = [membership_line(statement["membership"])]
+    lines.extend(f"  {charge_line(c)}" for c in statement["charges"])
+    lines.append(
+        f"  due {format_money(int(statement['due_cents']))},"
+        f" invoiced {format_money(int(statement['invoiced_cents']))},"
+        f" waived {format_money(int(statement['waived_cents']))}"
+    )
+    return "\n".join(lines)
+
+
+def entitlements_text(result: dict[str, Any]) -> str:
+    return (
+        f"member {result['member_code']} on {result['plan_code']}"
+        f" ({result['membership_status']}) in {result['period']}:"
+        f" {result['booked_minutes']} of {result['included_minutes']}"
+        f" included minutes used over {result['bookings']} bookings,"
+        f" {result['remaining_minutes']} remaining,"
+        f" {result['overage_minutes']} overage;"
+        f" {result['guest_passes']} guest passes,"
+        f" shelf -{format_tenths(int(result['shelf_discount_tenths']))},"
+        f" firing -{format_tenths(int(result['firing_discount_tenths']))}"
+    )
+
+
+def membership_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"memberships: {summary['memberships']} ({by_status}) on"
+        f" {summary['plans']} plans, recurring"
+        f" {format_money(int(summary['monthly_recurring_cents']))}/month;"
+        f" {summary['due_charges']} due charges"
+        f" ({format_money(int(summary['due_cents']))}),"
+        f" {summary['members_in_arrears']} members in arrears"
+    )
