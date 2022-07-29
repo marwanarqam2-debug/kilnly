@@ -6,6 +6,24 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.19.0] - 2023-12-24
+
+### Added
+
+- Membership plans (monthly price, included booking minutes,
+  shelf/firing discount rates, guest passes) and memberships with
+  one live plan per member, bounded freezes (at most 92 days),
+  plan changes and ending.
+- Monthly dues charges per period, prorated by live unfrozen days
+  so mid-month joins, freezes and early endings price honestly; a
+  fully frozen month records a zero waived charge. Charges are
+  generated once per period (individually or for everyone),
+  invoiced exactly once through the billing core, and waived only
+  with a reason.
+- Arrears report (uninvoiced dues plus overdue dues invoices),
+  member statements, entitlements against actual booked minutes,
+  and a summary with monthly recurring revenue.
+
 ## [0.18.0] - 2023-12-24
 
 ### Added

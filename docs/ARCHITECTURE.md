@@ -37,6 +37,7 @@ src/kilnly/
   tiles.py         glaze test tiles, assessment, approval reports
   pyro.py          pyrometer readings, curve deviation, cone packs
   furniture.py     kiln furniture, wash cycles, stack reports
+  memberships.py   membership plans, freezes, prorated dues
   render.py        human-readable record rendering
   parser.py        argparse construction
   handlers_core.py CLI handlers returning (data, text)
@@ -56,6 +57,7 @@ src/kilnly/
   handlers_exhibitions.py exhibition/entry CLI handlers
   handlers_tiles.py test tile CLI handlers
   handlers_furniture.py kiln furniture CLI handlers
+  handlers_memberships.py plan and membership CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -110,6 +110,10 @@ Add `--json` before the command for machine-readable output.
   consignment with commission splits, once-only settlement
   invoicing, rotation and payout reports.
 
+- **Memberships and dues**: monthly plans with included minutes,
+  discounts and guest passes; one live membership per member,
+  bounded freezes, dues prorated by live unfrozen days and
+  invoiced once per period, arrears and entitlement reports.
 - **Kiln furniture**: shelves, posts, stilts, cookies and saggars
   tracked by condition and kiln-wash cycle; assignment to load
   shelves refuses cracked, warped, glaze-dripped or wash-overdue
