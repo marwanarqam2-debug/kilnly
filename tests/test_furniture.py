@@ -278,5 +278,64 @@ class FurnitureTests(unittest.TestCase):
             self.assertEqual(cli.main(base + ["--json", "furniture", "summary"]), 0)
 
 
+class FurnitureCliCoverageTests(unittest.TestCase):
+    def test_cli_assign_stack_return_retire(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "studio.db")
+            base = ["--db", db, "--actor", "desk"]
+            self.assertEqual(cli.main(base + ["init"]), 0)
+            from kilnly.store import Store
+
+            with Store(db) as store:
+                seed_member(store)
+                seed_clay(store)
+                seed_glaze(store)
+                seed_kiln(store)
+                seed_schedule(store)
+                seed_glazed_piece(store, code="P1")
+                loads.add_load(
+                    store,
+                    ACTOR,
+                    code="G1",
+                    kiln_ref="K1",
+                    schedule_ref="GLAZE6",
+                )
+                loads.add_piece(store, ACTOR, "G1", piece_ref="P1", on="2026-03-12")
+            self.assertEqual(
+                cli.main(base + ["furniture", "add", "SH1", "--diameter", "450"]),
+                0,
+            )
+            self.assertEqual(
+                cli.main(
+                    base
+                    + [
+                        "furniture",
+                        "assign",
+                        "SH1",
+                        "--load",
+                        "G1",
+                        "--shelf",
+                        "1",
+                        "--on",
+                        "2026-03-12",
+                    ]
+                ),
+                0,
+            )
+            self.assertEqual(cli.main(base + ["furniture", "load", "--load", "G1"]), 0)
+            self.assertEqual(cli.main(base + ["furniture", "stack", "--load", "G1"]), 0)
+            self.assertEqual(
+                cli.main(base + ["furniture", "return", "SH1", "--on", "2026-03-13"]),
+                0,
+            )
+            self.assertEqual(
+                cli.main(
+                    base + ["furniture", "condition", "SH1", "--condition", "warped"]
+                ),
+                0,
+            )
+            self.assertEqual(cli.main(base + ["furniture", "retire", "SH1"]), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

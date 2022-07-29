@@ -175,7 +175,7 @@ class MembershipTests(unittest.TestCase):
 
     def test_end_and_change_plan(self):
         membership = self._enrol(on="2026-03-01")
-        charge = memberships.generate_charge(
+        memberships.generate_charge(
             self.store, ACTOR, membership["id"], period="2026-03"
         )
         # A due charge drops so dues regenerate at the new rate.
@@ -339,6 +339,169 @@ class MembershipTests(unittest.TestCase):
             )
             self.assertEqual(cli.main(base + ["--json", "membership", "summary"]), 0)
             self.assertEqual(cli.main(base + ["membership", "arrears"]), 0)
+
+
+class MembershipCliCoverageTests(unittest.TestCase):
+    """Exercise the remaining membership CLI paths end to end."""
+
+    def test_full_cli_lifecycle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "studio.db")
+            base = ["--db", db, "--actor", "desk"]
+            self.assertEqual(cli.main(base + ["init"]), 0)
+            self.assertEqual(
+                cli.main(
+                    base
+                    + [
+                        "member",
+                        "add",
+                        "M1",
+                        "--name",
+                        "Maya",
+                        "--joined",
+                        "2026-01-05",
+                    ]
+                ),
+                0,
+            )
+            for code, monthly in (("STUDIO", "90.00"), ("LIGHT", "45.00")):
+                self.assertEqual(
+                    cli.main(
+                        base
+                        + ["plan", "add", code, "--name", code, "--monthly", monthly]
+                    ),
+                    0,
+                )
+            self.assertEqual(cli.main(base + ["plan", "show", "STUDIO"]), 0)
+            self.assertEqual(
+                cli.main(
+                    base
+                    + [
+                        "membership",
+                        "enrol",
+                        "--member",
+                        "M1",
+                        "--plan",
+                        "STUDIO",
+                        "--on",
+                        "2026-03-01",
+                    ]
+                ),
+                0,
+            )
+            self.assertEqual(cli.main(base + ["membership", "list"]), 0)
+            self.assertEqual(cli.main(base + ["membership", "show", "1"]), 0)
+            self.assertEqual(
+                cli.main(base + ["membership", "show", "--member", "M1"]),
+                0,
+            )
+            self.assertEqual(
+                cli.main(base + ["membership", "charge", "1", "--period", "2026-03"]),
+                0,
+            )
+            self.assertEqual(cli.main(base + ["membership", "invoice-charge", "1"]), 0)
+            self.assertEqual(
+                cli.main(base + ["membership", "charge", "1", "--period", "2026-04"]),
+                0,
+            )
+            self.assertEqual(
+                cli.main(
+                    base + ["membership", "waive-charge", "2", "--note", "goodwill"]
+                ),
+                0,
+            )
+            self.assertEqual(
+                cli.main(
+                    base
+                    + [
+                        "membership",
+                        "freeze",
+                        "1",
+                        "--on",
+                        "2026-05-01",
+                        "--until",
+                        "2026-05-20",
+                        "--reason",
+                        "travel",
+                    ]
+                ),
+                0,
+            )
+            self.assertEqual(
+                cli.main(base + ["membership", "unfreeze", "1", "--on", "2026-05-20"]),
+                0,
+            )
+            self.assertEqual(
+                cli.main(
+                    base
+                    + [
+                        "membership",
+                        "change-plan",
+                        "1",
+                        "--plan",
+                        "LIGHT",
+                        "--on",
+                        "2026-06-01",
+                    ]
+                ),
+                0,
+            )
+            self.assertEqual(
+                cli.main(
+                    base
+                    + [
+                        "membership",
+                        "entitlements",
+                        "--member",
+                        "M1",
+                        "--period",
+                        "2026-06",
+                    ]
+                ),
+                0,
+            )
+            self.assertEqual(
+                cli.main(base + ["membership", "end", "1", "--on", "2026-06-30"]),
+                0,
+            )
+            self.assertEqual(cli.main(base + ["plan", "retire", "LIGHT"]), 0)
+
+    def test_arrears_counts_overdue_dues_invoice(self):
+        store = make_store()
+        try:
+            seed_member(store)
+            memberships.add_plan(
+                store,
+                ACTOR,
+                code="STUDIO",
+                name="Studio",
+                monthly_cents=9000,
+            )
+            membership = memberships.enrol(
+                store,
+                ACTOR,
+                member_ref="M1",
+                plan_ref="STUDIO",
+                starts_on="2026-03-01",
+            )
+            charge = memberships.generate_charge(
+                store, ACTOR, membership["id"], period="2026-03"
+            )
+            invoiced = memberships.invoice_charge(store, ACTOR, charge["id"])
+            billing.issue_invoice(
+                store,
+                ACTOR,
+                invoiced["invoice_id"],
+                issued_on="2026-03-01",
+                terms_days=14,
+            )
+            # Not yet due: no arrears. Past due: the balance is owed.
+            self.assertEqual(memberships.arrears_report(store, on="2026-03-10"), [])
+            arrears = memberships.arrears_report(store, on="2026-04-01")
+            self.assertEqual(arrears[0]["owed_cents"], 9000)
+            self.assertEqual(arrears[0]["oldest_period"], "2026-03")
+        finally:
+            store.close()
 
 
 if __name__ == "__main__":
