@@ -909,6 +909,48 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v19: glaze buckets and their append-only events.
+    [
+        """
+        CREATE TABLE glaze_buckets (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'contaminated', 'retired')),
+            capacity_ml INTEGER NOT NULL CHECK (capacity_ml > 0),
+            volume_ml INTEGER NOT NULL
+                CHECK (volume_ml >= 0 AND volume_ml <= capacity_ml),
+            target_sg_milli INTEGER NOT NULL
+                CHECK (target_sg_milli BETWEEN 1000 AND 2000),
+            sg_milli INTEGER NOT NULL
+                CHECK (sg_milli BETWEEN 1000 AND 2000),
+            sieve_interval_days INTEGER NOT NULL DEFAULT 14
+                CHECK (sieve_interval_days >= 1),
+            mixed_on TEXT NOT NULL,
+            last_sieved_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE bucket_events (
+            id INTEGER PRIMARY KEY,
+            bucket_id INTEGER NOT NULL REFERENCES glaze_buckets(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('mix', 'sieve', 'water', 'flocculant',
+                                'dip', 'top_up', 'contaminate', 'clear',
+                                'retire')),
+            volume_delta_ml INTEGER NOT NULL DEFAULT 0,
+            sg_milli INTEGER
+                CHECK (sg_milli IS NULL OR sg_milli BETWEEN 1000 AND 2000),
+            piece_id INTEGER REFERENCES pieces(id),
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -962,5 +1004,7 @@ TABLES = frozenset(
         "memberships",
         "membership_freezes",
         "membership_charges",
+        "glaze_buckets",
+        "bucket_events",
     }
 )
