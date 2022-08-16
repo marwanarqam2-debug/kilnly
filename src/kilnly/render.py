@@ -1398,3 +1398,61 @@ def membership_summary_text(summary: dict[str, Any]) -> str:
         f" ({format_money(int(summary['due_cents']))}),"
         f" {summary['members_in_arrears']} members in arrears"
     )
+
+
+def bucket_line(bucket: dict[str, Any]) -> str:
+    parts = [
+        f"#{bucket['id']} {bucket['code']}",
+        f"glaze {bucket['glaze_code']}",
+        str(bucket["status"]),
+        f"{bucket['volume_ml']}/{bucket['capacity_ml']} ml"
+        f" ({bucket['fill_percent']}%)",
+        f"gravity {bucket['sg']} target {bucket['target_sg']}"
+        f" ({bucket['sg_verdict']})",
+        f"sieve due {bucket['sieve_due_on']}",
+        f"{bucket['dip_count']} dips",
+    ]
+    if bucket["sieve_overdue"]:
+        parts.append("SIEVE OVERDUE")
+    if bucket["low"] and bucket["status"] == "active":
+        parts.append("LOW")
+    return " | ".join(parts)
+
+
+def bucket_text(bucket: dict[str, Any]) -> str:
+    lines = [bucket_line(bucket)]
+    for event in bucket["events"]:
+        delta = int(event["volume_delta_ml"])
+        signed = f"{delta:+d} ml" if delta else "no volume change"
+        lines.append(
+            f"  {event['on_date']} {event['kind']}: {signed}"
+            + (f", gravity {event['sg_milli'] / 1000:.3f}" if event["sg_milli"] else "")
+            + (f" — {event['note']}" if event["note"] else "")
+        )
+    return "\n".join(lines)
+
+
+def dip_line(bucket: dict[str, Any]) -> str:
+    return (
+        f"dipped {bucket['dipped_piece_code']} ({bucket['coats']} coat(s),"
+        f" about {bucket['dip_volume_ml']} ml) | {bucket_line(bucket)}"
+    )
+
+
+def bucket_attention_line(row: dict[str, Any]) -> str:
+    return f"bucket {row['bucket_code']} ({row['glaze_code']}): " + "; ".join(
+        row["reasons"]
+    )
+
+
+def bucket_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"glaze buckets: {summary['buckets']} ({by_status}) covering"
+        f" {summary['glazes_with_buckets']} glazes,"
+        f" {summary['active_volume_ml']} ml in active buckets,"
+        f" {summary['total_dips']} dips recorded,"
+        f" {summary['needing_attention']} needing attention"
+    )
