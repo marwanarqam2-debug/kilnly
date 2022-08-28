@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.20.0] - 2023-12-24
+
+### Added
+
+- Glaze buckets: mixed batches of an active glaze with capacity, volume, target and measured specific gravity (integer thousandths), and a sieve interval; a bucket is mixed only from an active glaze and never fills past capacity.
+- Sieving with optional gravity re-measurement, water thinning and flocculant adjustments that must move gravity in the physically possible direction, and top-ups whose gravity blends by volume-weighted average.
+- Dipping bisque-fired ware draws volume by piece surface and coats, refusing sieve-overdue, too-thick/too-thin, contaminated or retired buckets, clay-incompatible glazes, and non-food-safe glaze on food ware. Contamination takes a bucket out of service until cleared with a note or retired; every change is an append-only bucket event, with attention and summary reports.
+
 ## [0.19.0] - 2023-12-24
 
 ### Added

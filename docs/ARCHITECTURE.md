@@ -58,6 +58,8 @@ src/kilnly/
   handlers_tiles.py test tile CLI handlers
   handlers_furniture.py kiln furniture CLI handlers
   handlers_memberships.py plan and membership CLI handlers
+  buckets.py       glaze buckets, gravity, sieving, dips
+  handlers_buckets.py bucket CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

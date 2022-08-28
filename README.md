@@ -132,6 +132,8 @@ Add `--json` before the command for machine-readable output.
   SQLite-API backups, both written 0600, and restore verification
   that refuses corrupt or newer-schema files.
 
+- **Glaze buckets**: the wet glaze standing in the studio — mixed batches of an active glaze with volume, target and measured specific gravity, sieve intervals, water/flocculant adjustments that must move gravity the way physics allows, top-ups that blend gravity by volume, dips that draw volume by piece surface and coats and refuse overdue, off-gravity, contaminated or incompatible buckets, and an attention list.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
