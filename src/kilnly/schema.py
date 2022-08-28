@@ -951,6 +951,46 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v20: ware cost sheets.
+    [
+        """
+        CREATE TABLE cost_sheets (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'final')),
+            labour_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (labour_minutes >= 0),
+            labour_rate_cents_per_hour INTEGER NOT NULL DEFAULT 0
+                CHECK (labour_rate_cents_per_hour >= 0),
+            glaze_cost_cents_per_litre INTEGER NOT NULL DEFAULT 0
+                CHECK (glaze_cost_cents_per_litre >= 0),
+            glaze_volume_ml INTEGER NOT NULL DEFAULT 0
+                CHECK (glaze_volume_ml >= 0),
+            wastage_tenths INTEGER NOT NULL DEFAULT 100
+                CHECK (wastage_tenths BETWEEN 0 AND 1000),
+            clay_cents INTEGER NOT NULL CHECK (clay_cents >= 0),
+            glaze_cents INTEGER NOT NULL CHECK (glaze_cents >= 0),
+            firing_cents INTEGER NOT NULL CHECK (firing_cents >= 0),
+            labour_cents INTEGER NOT NULL CHECK (labour_cents >= 0),
+            other_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (other_cents >= 0),
+            other_note TEXT NOT NULL DEFAULT '',
+            overhead_tenths INTEGER NOT NULL DEFAULT 150
+                CHECK (overhead_tenths BETWEEN 0 AND 1000),
+            overhead_cents INTEGER NOT NULL CHECK (overhead_cents >= 0),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            markup_tenths INTEGER NOT NULL DEFAULT 1000
+                CHECK (markup_tenths BETWEEN 0 AND 5000),
+            suggested_cents INTEGER NOT NULL CHECK (suggested_cents >= 0),
+            costed_on TEXT NOT NULL,
+            finalised_at TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX cost_sheets_one_draft"
+        " ON cost_sheets (piece_id) WHERE status = 'draft'",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1006,5 +1046,6 @@ TABLES = frozenset(
         "membership_charges",
         "glaze_buckets",
         "bucket_events",
+        "cost_sheets",
     }
 )
