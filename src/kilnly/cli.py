@@ -21,6 +21,7 @@ from . import (
     handlers_buckets,
     handlers_commissions,
     handlers_core,
+    handlers_costing,
     handlers_digest,
     handlers_exhibitions,
     handlers_firings,
@@ -74,6 +75,7 @@ HANDLERS: dict[str, Handler] = {
     "plan": handlers_memberships.plan_handler,
     "membership": handlers_memberships.membership_handler,
     "bucket": handlers_buckets.bucket_handler,
+    "costing": handlers_costing.costing_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -190,6 +192,11 @@ READ_ONLY = {
     ("bucket", "list"),
     ("bucket", "attention"),
     ("bucket", "summary"),
+    ("costing", "show"),
+    ("costing", "list"),
+    ("costing", "underpriced"),
+    ("costing", "margins"),
+    ("costing", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

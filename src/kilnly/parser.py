@@ -1133,6 +1133,37 @@ def build_parser() -> argparse.ArgumentParser:
     sub = bucket_sub.add_parser("summary", help="bucket summary")
     sub.add_argument("--on", default="", help="ISO report date")
 
+    costing_cmd = commands.add_parser("costing", help="ware costing and pricing")
+    cost_sub = costing_cmd.add_subparsers(dest="subcommand", required=True)
+    add = cost_sub.add_parser("add", help="draft a cost sheet for a piece")
+    add.add_argument("--piece", required=True)
+    add.add_argument("--labour-minutes", type=int, default=0)
+    add.add_argument("--labour-rate", default="0", help="dollars per hour")
+    add.add_argument("--glaze-cost", default="0", help="dollars per litre")
+    add.add_argument("--coats", type=int, default=2)
+    add.add_argument("--wastage", type=float, default=10.0, help="percent")
+    add.add_argument("--other", default="0", help="dollars")
+    add.add_argument("--other-note", default="")
+    add.add_argument("--overhead", type=float, default=15.0, help="percent")
+    add.add_argument("--markup", type=float, default=100.0, help="percent")
+    add.add_argument("--on", default="", help="ISO costing date")
+    sub = cost_sub.add_parser("show", help="show one cost sheet")
+    sub.add_argument("id", type=int)
+    listing = cost_sub.add_parser("list", help="list cost sheets")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--piece", default="")
+    listing.add_argument("--member", default="")
+    for action, help_text in (
+        ("finalise", "lock a draft cost sheet"),
+        ("discard", "discard a draft cost sheet"),
+        ("apply-price", "set the piece price from a final sheet"),
+    ):
+        sub = cost_sub.add_parser(action, help=help_text)
+        sub.add_argument("id", type=int)
+    cost_sub.add_parser("underpriced", help="finished ware priced too low")
+    cost_sub.add_parser("margins", help="sold ware margin against cost")
+    cost_sub.add_parser("summary", help="costing summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

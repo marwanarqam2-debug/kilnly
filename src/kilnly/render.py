@@ -1456,3 +1456,75 @@ def bucket_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['total_dips']} dips recorded,"
         f" {summary['needing_attention']} needing attention"
     )
+
+
+def cost_sheet_line(sheet: dict[str, Any]) -> str:
+    return (
+        f"#{sheet['id']} piece {sheet['piece_code']} ({sheet['form']},"
+        f" {sheet['member_code']}) | {sheet['status']} | cost"
+        f" {format_money(int(sheet['total_cents']))} | suggested"
+        f" {format_money(int(sheet['suggested_cents']))} | shelf price"
+        f" {format_money(int(sheet['piece_price_cents']))}"
+    )
+
+
+def cost_sheet_text(sheet: dict[str, Any]) -> str:
+    lines = [
+        cost_sheet_line(sheet),
+        f"  clay {format_money(int(sheet['clay_cents']))}"
+        f" (wastage {format_tenths(int(sheet['wastage_tenths']))})",
+        f"  glaze {format_money(int(sheet['glaze_cents']))}"
+        f" ({sheet['glaze_volume_ml']} ml, {sheet['glaze_volume_source']})",
+        f"  firing {format_money(int(sheet['firing_cents']))}",
+        f"  labour {format_money(int(sheet['labour_cents']))}"
+        f" ({sheet['labour_minutes']} minutes)",
+    ]
+    if sheet["other_cents"]:
+        lines.append(
+            f"  other {format_money(int(sheet['other_cents']))}"
+            f" ({sheet['other_note']})"
+        )
+    lines.append(
+        f"  overhead {format_money(int(sheet['overhead_cents']))}"
+        f" ({format_tenths(int(sheet['overhead_tenths']))}), markup"
+        f" {format_tenths(int(sheet['markup_tenths']))}"
+    )
+    return "\n".join(lines)
+
+
+def underpriced_line(row: dict[str, Any]) -> str:
+    if row["suggested_cents"] is None:
+        return (
+            f"piece {row['piece_code']} ({row['form']}, {row['member_code']}):"
+            f" priced {format_money(int(row['price_cents']))}, {row['reason']}"
+        )
+    return (
+        f"piece {row['piece_code']} ({row['form']}, {row['member_code']}):"
+        f" priced {format_money(int(row['price_cents']))} against suggested"
+        f" {format_money(int(row['suggested_cents']))}, short"
+        f" {format_money(int(row['shortfall_cents']))}"
+    )
+
+
+def margin_line(row: dict[str, Any]) -> str:
+    flag = " BELOW COST" if row["below_cost"] else ""
+    return (
+        f"piece {row['piece_code']} ({row['form']}, {row['member_code']}):"
+        f" fetched {format_money(int(row['fetched_cents']))}, cost"
+        f" {format_money(int(row['cost_cents']))}, margin"
+        f" {format_money(int(row['margin_cents']))}"
+        f" ({format_tenths(int(row['margin_tenths']))}){flag}"
+    )
+
+
+def costing_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"cost sheets: {summary['sheets']} ({summary['final_sheets']} final,"
+        f" {summary['draft_sheets']} draft) over"
+        f" {summary['pieces_costed']} pieces, average cost"
+        f" {format_money(int(summary['average_total_cents']))}, average"
+        f" suggested {format_money(int(summary['average_suggested_cents']))};"
+        f" {summary['underpriced_finished']} finished pieces underpriced,"
+        f" {summary['sold_below_cost']} sold below cost, total margin"
+        f" {format_money(int(summary['total_margin_cents']))}"
+    )
