@@ -134,6 +134,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Glaze buckets**: the wet glaze standing in the studio — mixed batches of an active glaze with volume, target and measured specific gravity, sieve intervals, water/flocculant adjustments that must move gravity the way physics allows, top-ups that blend gravity by volume, dips that draw volume by piece surface and coats and refuse overdue, off-gravity, contaminated or incompatible buckets, and an attention list.
 
+- **Ware costing and pricing**: cost sheets built from the records already kept — clay by recorded weight and body price plus wastage, glaze by actually dipped volume (or surface estimate) at a cost per litre, firing fees actually charged in loads, labour minutes at an hourly rate, and a noted 'other' line — with overhead, markup and a suggested price rounded to a clean price point. Final sheets are immutable snapshots that can set an unsold piece's shelf price; reports list underpriced finished ware and margins on sold ware against cost.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

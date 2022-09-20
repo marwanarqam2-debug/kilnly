@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.21.0] - 2023-12-24
+
+### Added
+
+- Ware costing: cost sheets built from existing records — clay by recorded weight at the body price plus wastage, glaze by actually dipped bucket volume or a surface estimate at a cost per litre, firing fees actually charged in kiln loads, labour minutes at an hourly rate, and a noted other-cost line.
+- Overhead and markup percentages with a suggested price rounded up to a clean price point; one draft per piece, final sheets immutable, re-costing by superseding sheet, and explicit application of the suggested price to unsold ware.
+- Underpriced report for finished ware priced below its final sheet or lacking one, margin report comparing sold prices against cost, and a costing summary.
+
 ## [0.20.0] - 2023-12-24
 
 ### Added
