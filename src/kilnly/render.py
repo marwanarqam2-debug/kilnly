@@ -1528,3 +1528,69 @@ def costing_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['sold_below_cost']} sold below cost, total margin"
         f" {format_money(int(summary['total_margin_cents']))}"
     )
+
+
+def gift_card_line(card: dict[str, Any]) -> str:
+    parts = [
+        f"#{card['id']} {card['code']}",
+        str(card["status"]),
+        f"balance {format_money(int(card['balance_cents']))}"
+        f" of {format_money(int(card['initial_cents']))}",
+        f"issued {card['issued_on']}",
+        f"expires {card['expires_on']}",
+    ]
+    if card["recipient"]:
+        parts.append(f"for {card['recipient']}")
+    if card["purchaser_code"]:
+        parts.append(f"bought by {card['purchaser_code']}")
+    if card["invoice_id"]:
+        parts.append(f"invoice #{card['invoice_id']}")
+    if card["past_expiry"]:
+        parts.append("PAST EXPIRY (sweep pending)")
+    return " | ".join(parts)
+
+
+def gift_card_text(card: dict[str, Any]) -> str:
+    lines = [gift_card_line(card)]
+    for event in card["events"]:
+        amount = int(event["amount_cents"])
+        lines.append(
+            f"  {event['on_date']} {event['kind']}:"
+            f" {format_money(amount) if amount >= 0 else '-' + format_money(-amount)}"
+            f" -> balance {format_money(int(event['balance_after_cents']))}"
+            + (f" (invoice #{event['invoice_id']})" if event["invoice_id"] else "")
+            + (f" — {event['note']}" if event["note"] else "")
+        )
+    return "\n".join(lines)
+
+
+def redeem_line(card: dict[str, Any]) -> str:
+    return (
+        f"redeemed {format_money(int(card['redeemed_now_cents']))} against"
+        f" invoice #{card['invoice_id_paid']} | {gift_card_line(card)}"
+    )
+
+
+def expire_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"expiry sweep {result['on']}: {result['expired_count']} cards"
+        f" expired, {format_money(int(result['released_cents']))} released"
+    ]
+    lines.extend(f"  {gift_card_line(c)}" for c in result["expired"])
+    return "\n".join(lines)
+
+
+def liability_text(report: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(report["by_status"].items())) or "none"
+    )
+    return (
+        f"gift cards: {report['cards']} ({by_status}), issued"
+        f" {format_money(int(report['issued_cents']))}, outstanding"
+        f" liability {format_money(int(report['outstanding_cents']))} on"
+        f" {report['active_cards']} active cards;"
+        f" {format_money(int(report['expiring_soon_cents']))} expires"
+        f" within 30 days ({report['expiring_soon_cards']} cards),"
+        f" {format_money(int(report['past_expiry_cents']))} past expiry"
+        f" awaiting sweep ({report['past_expiry_cards']} cards)"
+    )
