@@ -991,6 +991,57 @@ MIGRATIONS: list[list[str]] = [
         "CREATE UNIQUE INDEX cost_sheets_one_draft"
         " ON cost_sheets (piece_id) WHERE status = 'draft'",
     ],
+    # v21: gift cards; payments gain the gift_card method (table rebuild).
+    [
+        """
+        CREATE TABLE gift_cards (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            purchaser_member_id INTEGER REFERENCES members(id),
+            recipient TEXT NOT NULL DEFAULT '',
+            initial_cents INTEGER NOT NULL CHECK (initial_cents > 0),
+            balance_cents INTEGER NOT NULL
+                CHECK (balance_cents >= 0 AND balance_cents <= initial_cents),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'exhausted', 'expired', 'void')),
+            issued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            invoice_id INTEGER REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            CHECK (expires_on > issued_on)
+        )
+        """,
+        """
+        CREATE TABLE gift_card_events (
+            id INTEGER PRIMARY KEY,
+            card_id INTEGER NOT NULL REFERENCES gift_cards(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('issue', 'redeem', 'refund', 'void',
+                                'expire', 'transfer')),
+            amount_cents INTEGER NOT NULL,
+            balance_after_cents INTEGER NOT NULL
+                CHECK (balance_after_cents >= 0),
+            invoice_id INTEGER REFERENCES invoices(id),
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE payments_new (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL DEFAULT 'cash'
+                CHECK (method IN ('cash', 'card', 'transfer', 'gift_card')),
+            paid_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "INSERT INTO payments_new SELECT * FROM payments",
+        "DROP TABLE payments",
+        "ALTER TABLE payments_new RENAME TO payments",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1047,5 +1098,7 @@ TABLES = frozenset(
         "glaze_buckets",
         "bucket_events",
         "cost_sheets",
+        "gift_cards",
+        "gift_card_events",
     }
 )
