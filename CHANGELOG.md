@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.22.0] - 2023-12-24
+
+### Added
+
+- Gift cards: fixed-amount cards with expiry, optionally invoiced to the purchasing member exactly once through the billing core.
+- Redemption pays an issued invoice up to the lesser of card and invoice balance, recording the payment with the new gift_card method (payments table rebuilt in the migration); spent cards exhaust, refunds credit back capped at the issued amount, transfers reassign the recipient, and voiding a partly spent card is refused.
+- Expiry sweep releasing remaining liability with events, and a liability report (issued, outstanding, expiring within 30 days, past expiry awaiting sweep).
+
 ## [0.21.0] - 2023-12-24
 
 ### Added

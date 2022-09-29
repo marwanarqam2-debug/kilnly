@@ -62,6 +62,8 @@ src/kilnly/
   handlers_buckets.py bucket CLI handlers
   costing.py       ware cost sheets, pricing, margins
   handlers_costing.py costing CLI handlers
+  giftcards.py     gift cards, redemption, liability
+  handlers_giftcards.py gift-card CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
