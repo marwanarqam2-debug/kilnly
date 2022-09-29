@@ -1042,6 +1042,51 @@ MIGRATIONS: list[list[str]] = [
         "DROP TABLE payments",
         "ALTER TABLE payments_new RENAME TO payments",
     ],
+    # v22: chemical register and silica cleaning log.
+    [
+        """
+        CREATE TABLE chemical_register (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            material_id INTEGER REFERENCES materials(id),
+            hazard TEXT NOT NULL DEFAULT 'none'
+                CHECK (hazard IN ('silica', 'toxic', 'corrosive',
+                                  'flammable', 'oxidizer', 'none')),
+            storage_area TEXT NOT NULL DEFAULT 'chemical_store'
+                CHECK (storage_area IN ('kiln_room', 'glaze_room',
+                                        'studio', 'chemical_store')),
+            ppe TEXT NOT NULL DEFAULT '',
+            max_quantity_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (max_quantity_grams >= 0),
+            sds_filed_on TEXT,
+            sds_expires_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'quarantined', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (sds_expires_on IS NULL OR sds_filed_on IS NOT NULL),
+            CHECK (sds_expires_on IS NULL
+                   OR sds_expires_on > sds_filed_on)
+        )
+        """,
+        """
+        CREATE TABLE cleaning_logs (
+            id INTEGER PRIMARY KEY,
+            area TEXT NOT NULL
+                CHECK (area IN ('kiln_room', 'glaze_room', 'studio',
+                                'chemical_store')),
+            method TEXT NOT NULL
+                CHECK (method IN ('wet_wipe', 'wet_mop', 'hepa_vacuum',
+                                  'dry_sweep')),
+            minutes INTEGER NOT NULL DEFAULT 0 CHECK (minutes >= 0),
+            cleaned_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1100,5 +1145,7 @@ TABLES = frozenset(
         "cost_sheets",
         "gift_cards",
         "gift_card_events",
+        "chemical_register",
+        "cleaning_logs",
     }
 )

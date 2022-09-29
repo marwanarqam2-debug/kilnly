@@ -34,7 +34,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import furniture, kilns, loads, pieces, schedules
+from . import furniture, kilns, loads, pieces, safety, schedules
 from .errors import (
     ConflictError,
     NotFoundError,
@@ -117,6 +117,7 @@ def start_firing(
                     " ready load can be fired"
                 )
             kiln = kilns.require_active(store, int(load["kiln_id"]))
+            safety.require_ventilation_clearance(store, on=started)
             busy = store.one(
                 "SELECT code FROM firings WHERE kiln_id = ?"
                 " AND status IN ('firing', 'cooling')",
