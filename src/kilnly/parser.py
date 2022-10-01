@@ -743,6 +743,64 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--on", default="", help="ISO report date")
     sub = safety_sub.add_parser("summary", help="safety summary")
     sub.add_argument("--on", default="", help="ISO report date")
+    sub = safety_sub.add_parser("chemical-add", help="register a chemical")
+    sub.add_argument("code")
+    sub.add_argument("--name", required=True)
+    sub.add_argument(
+        "--hazard",
+        default="none",
+        choices=["silica", "toxic", "corrosive", "flammable", "oxidizer", "none"],
+    )
+    sub.add_argument(
+        "--area",
+        default="chemical_store",
+        choices=["kiln_room", "glaze_room", "studio", "chemical_store"],
+    )
+    sub.add_argument("--material", default="", help="linked material code or id")
+    sub.add_argument("--ppe", default="", help="protective equipment required")
+    sub.add_argument("--max-grams", type=int, default=0, help="holding limit")
+    sub.add_argument("--sds-filed", default="", help="ISO SDS filed date")
+    sub.add_argument("--sds-expires", default="", help="ISO SDS expiry date")
+    sub.add_argument("--notes", default="")
+    sub = safety_sub.add_parser("chemical-show", help="show one chemical")
+    sub.add_argument("ref", help="chemical code or id")
+    sub.add_argument("--on", default="", help="ISO report date")
+    listing = safety_sub.add_parser("chemical-list", help="list chemicals")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--hazard", default="")
+    listing.add_argument("--area", default="")
+    listing.add_argument("--on", default="", help="ISO report date")
+    for action in ("chemical-quarantine", "chemical-reactivate", "chemical-retire"):
+        sub = safety_sub.add_parser(action, help=f"{action} a chemical")
+        sub.add_argument("ref", help="chemical code or id")
+        sub.add_argument("--note", required=True)
+    sub = safety_sub.add_parser("chemical-sds", help="renew a chemical SDS")
+    sub.add_argument("ref", help="chemical code or id")
+    sub.add_argument("--filed", required=True, help="ISO filed date")
+    sub.add_argument("--expires", default="", help="ISO expiry date")
+    sub = safety_sub.add_parser("cleaning-record", help="log silica cleaning")
+    sub.add_argument(
+        "--area",
+        required=True,
+        choices=["kiln_room", "glaze_room", "studio", "chemical_store"],
+    )
+    sub.add_argument(
+        "--method",
+        default="wet_mop",
+        choices=["wet_wipe", "wet_mop", "hepa_vacuum", "dry_sweep"],
+    )
+    sub.add_argument("--minutes", type=int, default=0)
+    sub.add_argument("--notes", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    listing = safety_sub.add_parser("cleaning-list", help="cleaning log")
+    listing.add_argument("--area", default="")
+    listing.add_argument("--limit", type=int, default=50)
+    sub = safety_sub.add_parser("cleaning-status", help="cleaning due per area")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = safety_sub.add_parser("clearance", help="kiln-room ventilation clearance")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = safety_sub.add_parser("attention", help="safety attention report")
+    sub.add_argument("--on", default="", help="ISO report date")
 
     venue = commands.add_parser("venue", help="consignment venues")
     venue_sub = venue.add_subparsers(dest="subcommand", required=True)

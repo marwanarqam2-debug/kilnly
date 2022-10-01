@@ -1594,3 +1594,94 @@ def liability_text(report: dict[str, Any]) -> str:
         f" {format_money(int(report['past_expiry_cents']))} past expiry"
         f" awaiting sweep ({report['past_expiry_cards']} cards)"
     )
+
+
+def chemical_line(chemical: dict[str, Any]) -> str:
+    parts = [
+        f"#{chemical['id']} {chemical['code']}",
+        str(chemical["name"]),
+        f"{chemical['hazard']} hazard",
+        f"stored in {chemical['storage_area']}",
+        str(chemical["status"]),
+    ]
+    if chemical["ppe"]:
+        parts.append(f"PPE: {chemical['ppe']}")
+    if chemical["material_code"]:
+        parts.append(
+            f"material {chemical['material_code']}"
+            f" {chemical['stock_grams']}g in stock"
+        )
+    if chemical["max_quantity_grams"]:
+        parts.append(f"max {chemical['max_quantity_grams']}g")
+    if chemical["over_limit"]:
+        parts.append("OVER LIMIT")
+    if chemical["sds_filed_on"]:
+        parts.append(
+            f"SDS filed {chemical['sds_filed_on']}"
+            + (
+                f" expires {chemical['sds_expires_on']}"
+                if chemical["sds_expires_on"]
+                else ""
+            )
+            + f" ({chemical['sds_state']})"
+        )
+    if chemical["notes"]:
+        parts.append(str(chemical["notes"]))
+    return " | ".join(parts)
+
+
+def cleaning_line(row: dict[str, Any]) -> str:
+    line = (
+        f"{row['cleaned_on']} {row['area']}: {row['method']},"
+        f" next due {row['next_due_on']}"
+    )
+    if row["minutes"]:
+        line += f" ({row['minutes']} minutes)"
+    if row["notes"]:
+        line += f" — {row['notes']}"
+    return line
+
+
+def cleaning_status_line(row: dict[str, Any]) -> str:
+    if row["cleaned_on"] is None:
+        return f"{row['area']}: NEVER CLEANED (wet-cleaning overdue)"
+    state = "OVERDUE" if row["overdue"] else "ok"
+    line = (
+        f"{row['area']}: {row['method']} on {row['cleaned_on']},"
+        f" next due {row['next_due_on']} ({state}"
+    )
+    if row["days_overdue"]:
+        line += f", {row['days_overdue']} days"
+    return line + ")"
+
+
+def clearance_text(clearance: dict[str, Any]) -> str:
+    if clearance["state"] == "never_checked":
+        return (
+            "kiln-room ventilation: never checked"
+            " (firing not blocked, record a check)"
+        )
+    verdict = "CLEARED to fire" if clearance["cleared"] else "BLOCKED from firing"
+    return (
+        f"kiln-room ventilation: {clearance['state']}, {verdict}"
+        f" (checked {clearance['checked_on']},"
+        f" next due {clearance['next_due_on']})"
+    )
+
+
+def safety_attention_text(report: dict[str, Any]) -> str:
+    lines = [f"safety attention {report['on']}:", clearance_text(report["ventilation"])]
+    for row in report["cleaning_overdue"]:
+        lines.append(f"  cleaning: {cleaning_status_line(row)}")
+    for chemical in report["chemicals_quarantined"]:
+        lines.append(f"  quarantined: {chemical_line(chemical)}")
+    for chemical in report["chemicals_over_limit"]:
+        lines.append(f"  over limit: {chemical_line(chemical)}")
+    for chemical in report["sds_expired"]:
+        lines.append(f"  SDS expired: {chemical_line(chemical)}")
+    for chemical in report["sds_expiring"]:
+        lines.append(f"  SDS expiring: {chemical_line(chemical)}")
+    if len(lines) == 2 and report["ventilation"]["state"] == "cleared":
+        lines.append("  nothing needs attention")
+    lines.append(f"  {report['chemicals_registered']} chemicals registered")
+    return "\n".join(lines)
