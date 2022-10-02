@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.23.0] - 2023-12-24
+
+### Added
+
+- Chemical register: every glaze chemical with hazard class, storage area, required PPE, an optional linked material and holding limit, and its safety data sheet with review expiry. Toxic and corrosive chemicals must live in the chemical store, nothing flammable or oxidising in the kiln room, hazardous chemicals need PPE recorded and the worst need an SDS on file; quarantine, reactivation and retirement all need a note, and SDS renewal is tracked.
+- Silica cleaning log: wet-cleaning per area on its own interval (weekly in the kiln and glaze rooms), with dry sweeping refused where clay and glaze dust settles because it puts silica back in the air.
+- Ventilation clearance: the latest kiln-room ventilation check now gates firing — a failed or overdue check blocks starting a firing until a passing check is recorded — plus a safety attention report gathering clearance, overdue cleaning, quarantined or over-limit chemicals and expired/expiring SDS sheets.
+
 ## [0.22.0] - 2023-12-24
 
 ### Added

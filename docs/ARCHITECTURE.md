@@ -63,6 +63,7 @@ src/kilnly/
   costing.py       ware cost sheets, pricing, margins
   handlers_costing.py costing CLI handlers
   giftcards.py     gift cards, redemption, liability
+  safety.py        chemical register, cleaning log, ventilation gate
   handlers_giftcards.py gift-card CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
