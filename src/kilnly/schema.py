@@ -1087,6 +1087,32 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v23: booking waitlist and cancellation fees.
+    [
+        """
+        CREATE TABLE waitlist_entries (
+            id INTEGER PRIMARY KEY,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            resource_id INTEGER NOT NULL REFERENCES resources(id),
+            on_date TEXT NOT NULL,
+            start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 1439),
+            end_min INTEGER NOT NULL CHECK (end_min BETWEEN 1 AND 1440),
+            status TEXT NOT NULL DEFAULT 'waiting'
+                CHECK (status IN ('waiting', 'promoted', 'withdrawn',
+                                  'expired')),
+            purpose TEXT NOT NULL DEFAULT '',
+            promoted_booking_id INTEGER REFERENCES bookings(id),
+            joined_on TEXT NOT NULL,
+            resolved_on TEXT,
+            created_at TEXT NOT NULL,
+            CHECK (end_min > start_min)
+        )
+        """,
+        "ALTER TABLE bookings ADD COLUMN cancelled_on TEXT",
+        "ALTER TABLE bookings ADD COLUMN cancellation_fee_cents"
+        " INTEGER NOT NULL DEFAULT 0 CHECK (cancellation_fee_cents >= 0)",
+        "ALTER TABLE bookings ADD COLUMN cancellation_note" " TEXT NOT NULL DEFAULT ''",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1147,5 +1173,6 @@ TABLES = frozenset(
         "gift_card_events",
         "chemical_register",
         "cleaning_logs",
+        "waitlist_entries",
     }
 )
