@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.24.0] - 2023-12-24
+
+### Added
+
+- Booking waitlist: members queue for a taken wheel or bench (a free slot must be booked directly), with queue position, duplicate and double-booking refusal, withdrawal, and an expiry sweep for slots whose day has passed.
+- Cancellation policy: cancelling prices the notice given — free at 48 hours or more, 25% of the fee inside 48, 50% inside 24, the full fee inside 4 hours — recorded on the booking, waivable only with a note, and invoiced exactly once through the billing core, immediately or later.
+- Waitlist promotion on cancellation: the first waiting member who can actually take the freed slot (still active, not booked elsewhere then, resource in service) is promoted into a real booking in the same transaction; manual promotion and a waitlist/cancellation summary included.
+
 ## [0.23.0] - 2023-12-24
 
 ### Added
