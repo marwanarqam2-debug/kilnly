@@ -63,8 +63,20 @@ def booking_handler(store: Store, actor: str, args: argparse.Namespace) -> Resul
             [render.booking_line(row) for row in rows], "no bookings"
         )
     if args.subcommand == "cancel":
-        booking = bookings.cancel_booking(store, actor, args.booking_id)
-        return booking, render.booking_line(booking)
+        booking = bookings.cancel_booking(
+            store,
+            actor,
+            args.booking_id,
+            on=args.on or None,
+            at=args.at,
+            waive_fee=args.waive_fee,
+            note=args.note,
+            invoice_fee=args.invoice_fee,
+        )
+        return booking, render.cancellation_line(booking)
+    if args.subcommand == "cancellation-invoice":
+        invoice = bookings.invoice_cancellation_fee(store, actor, args.booking_id)
+        return invoice, render.invoice_text(invoice)
     if args.subcommand == "complete":
         booking = bookings.complete_booking(
             store, actor, args.booking_id, on=args.on or None
@@ -115,3 +127,48 @@ def pass_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
         )
     invoice = bookings.invoice_pass(store, actor, args.ref)
     return invoice, render.invoice_text(invoice)
+
+
+def waitlist_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
+    if args.subcommand == "join":
+        entry = bookings.join_waitlist(
+            store,
+            actor,
+            member_ref=args.member,
+            resource_ref=args.resource,
+            on=args.on,
+            start=args.start,
+            end=args.end,
+            purpose=args.purpose,
+            joined_on=args.joined or None,
+        )
+        return entry, render.waitlist_line(entry)
+    if args.subcommand == "show":
+        entry = bookings.get_waitlist_entry(store, args.entry_id)
+        return entry, render.waitlist_line(entry)
+    if args.subcommand == "list":
+        rows = bookings.list_waitlist(
+            store,
+            status=args.status,
+            member_ref=args.member,
+            resource_ref=args.resource,
+            on=args.on,
+        )
+        return rows, render.listing(
+            [render.waitlist_line(row) for row in rows], "no waitlist entries"
+        )
+    if args.subcommand == "withdraw":
+        entry = bookings.withdraw_waitlist(
+            store, actor, args.entry_id, on=args.on or None
+        )
+        return entry, render.waitlist_line(entry)
+    if args.subcommand == "promote":
+        entry = bookings.promote_waitlist(
+            store, actor, args.entry_id, on=args.on or None
+        )
+        return entry, render.waitlist_line(entry)
+    if args.subcommand == "expire":
+        result = bookings.expire_waitlist(store, actor, on=args.on or None)
+        return result, render.waitlist_expire_text(result)
+    summary = bookings.waitlist_summary(store, on=args.on or None)
+    return summary, render.waitlist_summary_text(summary)

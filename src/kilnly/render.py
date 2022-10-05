@@ -1685,3 +1685,69 @@ def safety_attention_text(report: dict[str, Any]) -> str:
         lines.append("  nothing needs attention")
     lines.append(f"  {report['chemicals_registered']} chemicals registered")
     return "\n".join(lines)
+
+
+def cancellation_line(booking: dict[str, Any]) -> str:
+    line = booking_line(booking)
+    fee = int(booking.get("cancellation_fee_cents") or 0)
+    if booking.get("fee_waived"):
+        line += " | cancellation fee waived"
+    elif fee:
+        line += (
+            f" | cancellation fee {format_money(fee)}"
+            f" ({booking.get('cancellation_percent')}% of fee,"
+            f" {booking.get('notice_minutes')} minutes notice)"
+        )
+    else:
+        line += " | no cancellation fee"
+    if booking.get("cancellation_note"):
+        line += f" — {booking['cancellation_note']}"
+    promoted = booking.get("promoted_booking")
+    if promoted:
+        line += (
+            f" | waitlist promoted: {promoted['member_code']}"
+            f" booking #{promoted['id']}"
+        )
+    invoice = booking.get("cancellation_invoice")
+    if invoice:
+        line += f" | fee invoiced as invoice #{invoice['id']}"
+    return line
+
+
+def waitlist_line(entry: dict[str, Any]) -> str:
+    parts = [
+        f"#{entry['id']}",
+        str(entry["resource_code"]),
+        str(entry["member_code"]),
+        f"{entry['on_date']} {entry['start']}-{entry['end']}",
+        str(entry["status"]),
+    ]
+    if entry["position"] is not None:
+        parts.append(f"position {entry['position']}")
+    if entry["promoted_booking_id"]:
+        parts.append(f"booking #{entry['promoted_booking_id']}")
+    if entry["purpose"]:
+        parts.append(str(entry["purpose"]))
+    return " | ".join(parts)
+
+
+def waitlist_expire_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"waitlist sweep {result['on']}: {result['expired_count']}" " entries expired"
+    ]
+    lines.extend(f"  {waitlist_line(e)}" for e in result["expired"])
+    return "\n".join(lines)
+
+
+def waitlist_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"waitlist: {summary['entries']} entries ({by_status}),"
+        f" {summary['waiting']} waiting"
+        f" ({summary['waiting_past']} for days already past),"
+        f" {summary['promoted']} promoted;"
+        f" {summary['cancellations']} cancellations charged"
+        f" {format_money(int(summary['cancellation_fees_cents']))} in fees"
+    )

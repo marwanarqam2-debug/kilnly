@@ -414,9 +414,22 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--start", required=True, help="HH:MM")
     add.add_argument("--end", required=True, help="HH:MM")
     add.add_argument("--purpose", default="")
-    for action in ("show", "cancel", "invoice"):
+    for action in ("show", "invoice"):
         sub = booking_sub.add_parser(action, help=f"{action} a booking")
         sub.add_argument("booking_id", type=int)
+    sub = booking_sub.add_parser("cancel", help="cancel a booking")
+    sub.add_argument("booking_id", type=int)
+    sub.add_argument("--on", default="", help="ISO cancellation date")
+    sub.add_argument("--at", default="", help="HH:MM cancellation time")
+    sub.add_argument("--waive-fee", action="store_true")
+    sub.add_argument("--note", default="")
+    sub.add_argument(
+        "--invoice-fee", action="store_true", help="invoice the fee at once"
+    )
+    sub = booking_sub.add_parser(
+        "cancellation-invoice", help="invoice a cancellation fee once"
+    )
+    sub.add_argument("booking_id", type=int)
     for action in ("complete", "no-show"):
         sub = booking_sub.add_parser(action, help=f"mark a booking {action}")
         sub.add_argument("booking_id", type=int)
@@ -429,6 +442,32 @@ def build_parser() -> argparse.ArgumentParser:
     sub = booking_sub.add_parser("availability", help="free slots on a day")
     sub.add_argument("--resource", required=True)
     sub.add_argument("--on", required=True, help="ISO date")
+
+    waitlist = commands.add_parser("waitlist", help="booking waitlist")
+    wait_sub = waitlist.add_subparsers(dest="subcommand", required=True)
+    add = wait_sub.add_parser("join", help="queue for a taken slot")
+    add.add_argument("--member", required=True)
+    add.add_argument("--resource", required=True)
+    add.add_argument("--on", required=True, help="ISO date of the slot")
+    add.add_argument("--start", required=True, help="HH:MM")
+    add.add_argument("--end", required=True, help="HH:MM")
+    add.add_argument("--purpose", default="")
+    add.add_argument("--joined", default="", help="ISO joined date")
+    sub = wait_sub.add_parser("show", help="show one waitlist entry")
+    sub.add_argument("entry_id", type=int)
+    listing = wait_sub.add_parser("list", help="list waitlist entries")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--member", default="")
+    listing.add_argument("--resource", default="")
+    listing.add_argument("--on", default="")
+    for action in ("withdraw", "promote"):
+        sub = wait_sub.add_parser(action, help=f"{action} a waitlist entry")
+        sub.add_argument("entry_id", type=int)
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = wait_sub.add_parser("expire", help="expire entries for past days")
+    sub.add_argument("--on", default="", help="ISO sweep date")
+    sub = wait_sub.add_parser("summary", help="waitlist and cancellation summary")
+    sub.add_argument("--on", default="", help="ISO report date")
 
     studio_pass = commands.add_parser("pass", help="open-studio passes")
     pass_sub = studio_pass.add_subparsers(dest="subcommand", required=True)
