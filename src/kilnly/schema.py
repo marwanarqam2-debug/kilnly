@@ -1113,6 +1113,88 @@ MIGRATIONS: list[list[str]] = [
         " INTEGER NOT NULL DEFAULT 0 CHECK (cancellation_fee_cents >= 0)",
         "ALTER TABLE bookings ADD COLUMN cancellation_note" " TEXT NOT NULL DEFAULT ''",
     ],
+    # v24: supplier deliveries, material lots, stocktake sessions.
+    [
+        """
+        CREATE TABLE supplier_deliveries (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            supplier TEXT NOT NULL,
+            reference TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'received', 'rejected')),
+            expected_on TEXT,
+            received_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE material_lots (
+            id INTEGER PRIMARY KEY,
+            material_id INTEGER NOT NULL REFERENCES materials(id),
+            lot_code TEXT NOT NULL,
+            received_on TEXT NOT NULL,
+            expires_on TEXT,
+            grams_received INTEGER NOT NULL CHECK (grams_received > 0),
+            unit_cost_cents_per_kg INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cost_cents_per_kg >= 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'written_off')),
+            writeoff_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (material_id, lot_code),
+            CHECK (expires_on IS NULL OR expires_on > received_on)
+        )
+        """,
+        """
+        CREATE TABLE delivery_lines (
+            id INTEGER PRIMARY KEY,
+            delivery_id INTEGER NOT NULL
+                REFERENCES supplier_deliveries(id),
+            material_id INTEGER NOT NULL REFERENCES materials(id),
+            lot_code TEXT NOT NULL,
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            damaged_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (damaged_grams >= 0 AND damaged_grams <= grams),
+            unit_cost_cents_per_kg INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cost_cents_per_kg >= 0),
+            expires_on TEXT,
+            lot_id INTEGER REFERENCES material_lots(id),
+            movement_id INTEGER REFERENCES material_movements(id),
+            created_at TEXT NOT NULL,
+            UNIQUE (delivery_id, material_id, lot_code)
+        )
+        """,
+        "ALTER TABLE material_movements ADD COLUMN lot_id"
+        " INTEGER REFERENCES material_lots(id)",
+        """
+        CREATE TABLE stocktake_sessions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'cancelled')),
+            started_on TEXT NOT NULL,
+            closed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE stocktake_lines (
+            id INTEGER PRIMARY KEY,
+            session_id INTEGER NOT NULL REFERENCES stocktake_sessions(id),
+            material_id INTEGER NOT NULL REFERENCES materials(id),
+            expected_grams INTEGER NOT NULL CHECK (expected_grams >= 0),
+            counted_grams INTEGER NOT NULL CHECK (counted_grams >= 0),
+            reason TEXT NOT NULL DEFAULT '',
+            counted_on TEXT NOT NULL,
+            movement_id INTEGER REFERENCES material_movements(id),
+            created_at TEXT NOT NULL,
+            UNIQUE (session_id, material_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1174,5 +1256,10 @@ TABLES = frozenset(
         "chemical_register",
         "cleaning_logs",
         "waitlist_entries",
+        "supplier_deliveries",
+        "material_lots",
+        "delivery_lines",
+        "stocktake_sessions",
+        "stocktake_lines",
     }
 )
