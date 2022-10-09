@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from . import materials, render
+from . import materials, receiving, render
 from .store import Store
 from .values import parse_money
 
@@ -81,7 +81,7 @@ def material_handler(store: Store, actor: str, args: argparse.Namespace) -> Resu
         )
         return batch, render.glaze_batch_text(batch)
     if args.subcommand == "reorder":
-        rows = materials.reorder_report(store)
+        rows = receiving.reorder_with_lots(store, on=args.on or None)
         return rows, render.listing(
             [render.reorder_line(row) for row in rows], "nothing to reorder"
         )

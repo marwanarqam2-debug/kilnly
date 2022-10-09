@@ -632,12 +632,20 @@ def glaze_batch_text(batch: dict[str, Any]) -> str:
 
 
 def reorder_line(row: dict[str, Any]) -> str:
-    return (
+    line = (
         f"{row['code']} {row['name']}: {row['stock_grams']}g left"
         f" (reorder at {row['reorder_grams']}g),"
         f" order {row['suggested_grams']}g"
         f" ~{format_money(int(row['estimated_cost_cents']))}"
     )
+    if row.get("expired_lot_grams"):
+        line += (
+            f"; {row['expired_lot_grams']}g in expired lots,"
+            f" only {row['usable_grams']}g usable"
+        )
+    if row.get("expiring_lot_grams"):
+        line += f"; {row['expiring_lot_grams']}g expiring soon"
+    return line
 
 
 def stock_summary_text(summary: dict[str, Any]) -> str:
@@ -1750,4 +1758,102 @@ def waitlist_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['promoted']} promoted;"
         f" {summary['cancellations']} cancellations charged"
         f" {format_money(int(summary['cancellation_fees_cents']))} in fees"
+    )
+
+
+def delivery_line(delivery: dict[str, Any]) -> str:
+    parts = [
+        f"#{delivery['id']} {delivery['code']}",
+        str(delivery["supplier"]),
+        str(delivery["status"]),
+        f"{delivery['line_count']} lines",
+        f"{delivery['stocked_grams']}g stocked",
+        format_money(int(delivery["total_cost_cents"])),
+    ]
+    if delivery["reference"]:
+        parts.append(f"ref {delivery['reference']}")
+    if delivery["damaged_grams"]:
+        parts.append(f"{delivery['damaged_grams']}g damaged")
+    if delivery["received_on"]:
+        parts.append(f"received {delivery['received_on']}")
+    elif delivery["expected_on"]:
+        parts.append(f"expected {delivery['expected_on']}")
+    return " | ".join(parts)
+
+
+def delivery_text(delivery: dict[str, Any]) -> str:
+    lines = [delivery_line(delivery)]
+    for line in delivery["lines"]:
+        text = f"  {line['material_code']} lot {line['lot_code']}:" f" {line['grams']}g"
+        if line["damaged_grams"]:
+            text += f" ({line['damaged_grams']}g damaged, not stocked)"
+        text += (
+            f" at {format_money(int(line['unit_cost_cents_per_kg']))}/kg"
+            f" = {format_money(int(line['line_cost_cents']))}"
+        )
+        if line["expires_on"]:
+            text += f", expires {line['expires_on']}"
+        lines.append(text)
+    return "\n".join(lines)
+
+
+def lot_line(lot: dict[str, Any]) -> str:
+    parts = [
+        f"#{lot['id']} {lot['material_code']} lot {lot['lot_code']}",
+        f"{lot['remaining_grams']}g of {lot['grams_received']}g left",
+        str(lot["state"]),
+        f"received {lot['received_on']}",
+    ]
+    if lot["expires_on"]:
+        parts.append(f"expires {lot['expires_on']}")
+    if lot.get("days_left") is not None:
+        parts.append(f"{lot['days_left']} days left")
+    if lot["remaining_value_cents"]:
+        parts.append(f"value {format_money(int(lot['remaining_value_cents']))}")
+    if lot["writeoff_note"]:
+        parts.append(str(lot["writeoff_note"]))
+    return " | ".join(parts)
+
+
+def stocktake_line(session: dict[str, Any]) -> str:
+    parts = [
+        f"#{session['id']} {session['code']}",
+        str(session["status"]),
+        f"started {session['started_on']}",
+        f"{session['counted_materials']} counted",
+        f"{session['variance_lines']} variances",
+        f"net {session['net_variance_grams']:+d}g"
+        f" ({format_money(int(session['net_variance_value_cents']))})",
+    ]
+    if session["closed_on"]:
+        parts.append(f"closed {session['closed_on']}")
+    return " | ".join(parts)
+
+
+def stocktake_text(session: dict[str, Any]) -> str:
+    lines = [stocktake_line(session)]
+    for line in session["lines"]:
+        text = (
+            f"  {line['material_code']}: counted {line['counted_grams']}g"
+            f" against {line['expected_grams']}g expected"
+            f" ({line['variance_grams']:+d}g,"
+            f" {format_money(int(line['variance_value_cents']))})"
+        )
+        if line["reason"]:
+            text += f" — {line['reason']}"
+        lines.append(text)
+    return "\n".join(lines)
+
+
+def receiving_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"deliveries: {summary['deliveries']}"
+        f" ({summary['draft_deliveries']} draft,"
+        f" {summary['received_deliveries']} received for"
+        f" {format_money(int(summary['received_cost_cents']))},"
+        f" {summary['damaged_grams']}g damaged);"
+        f" lots: {summary['lots']} ({summary['lots_expiring']} expiring,"
+        f" {summary['lots_expired']} expired worth"
+        f" {format_money(int(summary['expired_value_cents']))});"
+        f" open stocktake: {summary['open_stocktake'] or 'none'}"
     )
