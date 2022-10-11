@@ -64,6 +64,8 @@ src/kilnly/
   handlers_costing.py costing CLI handlers
   giftcards.py     gift cards, redemption, liability
   safety.py        chemical register, cleaning log, ventilation gate
+  receiving.py     deliveries, material lots, stocktake sessions
+  handlers_receiving.py delivery/lot/stocktake CLI handlers
   handlers_giftcards.py gift-card CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```

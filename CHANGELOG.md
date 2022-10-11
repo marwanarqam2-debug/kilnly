@@ -6,6 +6,15 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.25.0] - 2023-12-24
+
+### Added
+
+- Supplier deliveries: a delivery is drafted against a supplier with lot lines per material (lot code, grams, damaged grams, unit cost, expiry) and received in one transaction — damaged grams are recorded but never stocked, a lot expired on arrival refuses the whole delivery, and every stocked line posts a purchase movement and becomes a material lot.
+- Material lots with first-in-first-out remaining quantities replayed from the movement ledger (pre-lot stock included), expiry states, an expiring-lots report, and lot write-off posting a waste movement pinned to that lot.
+- Stocktake sessions: many materials counted under one code with expected snapshots, a reason required for every variance, recounts replacing lines, one open session at a time, and closing posting one adjustment per variance to bring the ledger to the counted quantities.
+- The reorder report now annotates expired and expiring lot grams and reports usable stock, since grams in an expired lot are not stock however the ledger counts them.
+
 ## [0.24.0] - 2023-12-24
 
 ### Added
