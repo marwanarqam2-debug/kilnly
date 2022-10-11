@@ -1195,6 +1195,86 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v25: external firing service jobs and their events.
+    [
+        """
+        CREATE TABLE external_firing_jobs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER REFERENCES members(id),
+            customer_name TEXT NOT NULL DEFAULT '',
+            contact TEXT NOT NULL DEFAULT '',
+            firing_type TEXT NOT NULL DEFAULT 'bisque'
+                CHECK (firing_type IN ('bisque', 'glaze', 'luster')),
+            target_cone TEXT NOT NULL,
+            target_cone_rank INTEGER NOT NULL,
+            clay_name TEXT NOT NULL DEFAULT '',
+            clay_cone_min TEXT,
+            clay_cone_max TEXT,
+            clay_cone_min_rank INTEGER,
+            clay_cone_max_rank INTEGER,
+            glaze_name TEXT NOT NULL DEFAULT '',
+            glaze_food_safe INTEGER CHECK (glaze_food_safe IN (0, 1)),
+            food_ware INTEGER NOT NULL DEFAULT 0
+                CHECK (food_ware IN (0, 1)),
+            dryness TEXT NOT NULL DEFAULT 'bone_dry'
+                CHECK (dryness IN ('bone_dry', 'leather_hard', 'wet')),
+            piece_count INTEGER NOT NULL
+                CHECK (piece_count BETWEEN 1 AND 200),
+            total_weight_grams INTEGER NOT NULL
+                CHECK (total_weight_grams > 0),
+            footprint_mm2 INTEGER NOT NULL CHECK (footprint_mm2 > 0),
+            max_height_mm INTEGER NOT NULL CHECK (max_height_mm > 0),
+            max_diameter_mm INTEGER NOT NULL CHECK (max_diameter_mm > 0),
+            rush INTEGER NOT NULL DEFAULT 0 CHECK (rush IN (0, 1)),
+            price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+            compensation_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (compensation_cents >= 0),
+            damaged_pieces INTEGER NOT NULL DEFAULT 0
+                CHECK (damaged_pieces >= 0),
+            counter_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (counter_paid_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'received'
+                CHECK (status IN ('received', 'held', 'queued', 'loaded',
+                                  'fired', 'ready', 'collected',
+                                  'refused')),
+            hold_reason TEXT NOT NULL DEFAULT '',
+            load_id INTEGER REFERENCES loads(id),
+            shelf_no INTEGER CHECK (shelf_no IS NULL OR shelf_no >= 1),
+            kiln_id INTEGER REFERENCES kilns(id),
+            firing_id INTEGER REFERENCES firings(id),
+            received_on TEXT NOT NULL,
+            queued_on TEXT,
+            fired_on TEXT,
+            ready_on TEXT,
+            pickup_deadline_on TEXT,
+            collected_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (member_id IS NOT NULL OR customer_name != ''),
+            CHECK (damaged_pieces <= piece_count),
+            CHECK (clay_cone_min_rank IS NULL
+                   OR clay_cone_max_rank IS NULL
+                   OR clay_cone_min_rank <= clay_cone_max_rank)
+        )
+        """,
+        """
+        CREATE TABLE external_firing_events (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES external_firing_jobs(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('intake', 'hold', 'release', 'queue',
+                                'load', 'fired', 'ready', 'collect',
+                                'refuse', 'damage', 'payment')),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            amount_cents INTEGER NOT NULL DEFAULT 0,
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1261,5 +1341,7 @@ TABLES = frozenset(
         "delivery_lines",
         "stocktake_sessions",
         "stocktake_lines",
+        "external_firing_jobs",
+        "external_firing_events",
     }
 )

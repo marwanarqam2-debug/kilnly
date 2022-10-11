@@ -225,3 +225,48 @@ def member_balance(store: Store, member_ref: str | int) -> dict[str, Any]:
         "open_invoices": len(invoices),
         "balance_cents": sum(int(i["balance_cents"]) for i in invoices),
     }
+
+
+def charge_invoice(
+    store: Store, source_type: str, source_id: int
+) -> dict[str, Any] | None:
+    """The invoice carrying a sourced charge, if it was invoiced yet.
+
+    Domain modules use this to answer "was this event charged, and
+    has it been paid?" without each re-implementing the lookup; the
+    UNIQUE (source_type, source_id) constraint guarantees at most one.
+    """
+    row = store.one(
+        "SELECT invoice_id FROM invoice_lines"
+        " WHERE source_type = ? AND source_id = ?",
+        (source_type, source_id),
+    )
+    if row is None:
+        return None
+    return get_invoice(store, int(row["invoice_id"]))
+
+
+def charge_state(invoice: dict[str, Any] | None) -> str:
+    """not_invoiced / invoiced / paid / void for a sourced charge."""
+    if invoice is None:
+        return "not_invoiced"
+    if invoice["status"] == "paid":
+        return "paid"
+    if invoice["status"] == "void":
+        return "void"
+    return "invoiced"
+
+
+def charge_paid_cents(invoice: dict[str, Any] | None) -> int:
+    """Cents actually paid against a sourced charge's invoice.
+
+    Domain modules raise one invoice per chargeable job (its firing
+    fee and storage fee lines together), so the invoice's paid total
+    is what has been settled toward that job.
+    """
+    if invoice is None or invoice["status"] == "void":
+        return 0
+    total = int(invoice["total_cents"])
+    if total <= 0:
+        return 0
+    return int(invoice["paid_cents"])
