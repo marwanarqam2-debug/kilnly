@@ -1371,6 +1371,99 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("ref", help="stocktake code or id")
     sub.add_argument("--note", required=True)
 
+    external = commands.add_parser(
+        "external-firing", help="outside potters' firing service"
+    )
+    ext_sub = external.add_subparsers(dest="subcommand", required=True)
+    add = ext_sub.add_parser("add", help="intake outside ware")
+    add.add_argument("code")
+    add.add_argument("--member", default="", help="member code or id")
+    add.add_argument("--customer", default="", help="walk-in customer name")
+    add.add_argument("--contact", default="", help="phone or email")
+    add.add_argument("--type", default="bisque", choices=["bisque", "glaze", "luster"])
+    add.add_argument("--cone", required=True, help="target cone, e.g. 04 or 6")
+    add.add_argument("--clay", default="", help="declared clay name")
+    add.add_argument("--clay-cone-min", default="", help="declared clay cone min")
+    add.add_argument("--clay-cone-max", default="", help="declared clay cone max")
+    add.add_argument("--glaze", default="", help="declared glaze name")
+    add.add_argument("--food-safe", action="store_true", help="glaze is food-safe")
+    add.add_argument(
+        "--not-food-safe", action="store_true", help="glaze is not food-safe"
+    )
+    add.add_argument("--food-ware", action="store_true")
+    add.add_argument(
+        "--dryness",
+        default="bone_dry",
+        choices=["bone_dry", "leather_hard", "wet"],
+    )
+    add.add_argument("--pieces", type=int, required=True)
+    add.add_argument("--weight-grams", type=int, required=True)
+    add.add_argument("--footprint-mm2", type=int, required=True, help="shelf mm2")
+    add.add_argument("--height-mm", type=int, required=True, help="tallest piece")
+    add.add_argument("--diameter-mm", type=int, required=True, help="widest piece")
+    add.add_argument("--rush", action="store_true")
+    add.add_argument("--on", default="", help="ISO received date")
+    add.add_argument("--notes", default="")
+    sub = ext_sub.add_parser("show", help="show one job")
+    sub.add_argument("ref", help="job code or id")
+    sub.add_argument("--on", default="", help="ISO report date")
+    listing = ext_sub.add_parser("list", help="list jobs")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--type", default="")
+    for action, help_text in (
+        ("queue", "queue a received job"),
+        ("ready", "mark fired ware ready for pickup"),
+        ("collect", "hand settled ware back"),
+        ("invoice", "invoice a member's job once"),
+    ):
+        sub = ext_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="job code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    for action in ("hold", "refuse"):
+        sub = ext_sub.add_parser(action, help=f"{action} a job with a note")
+        sub.add_argument("ref", help="job code or id")
+        sub.add_argument("--note", required=True)
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = ext_sub.add_parser("release", help="re-assess a held job")
+    sub.add_argument("ref", help="job code or id")
+    sub.add_argument("--clay-cone-min", default="")
+    sub.add_argument("--clay-cone-max", default="")
+    sub.add_argument("--dryness", default="")
+    sub.add_argument("--food-safe", action="store_true")
+    sub.add_argument("--not-food-safe", action="store_true")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ext_sub.add_parser("assign-load", help="pack onto a planned load")
+    sub.add_argument("ref", help="job code or id")
+    sub.add_argument("--load", required=True, help="load code or id")
+    sub.add_argument("--shelf", type=int, default=1)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ext_sub.add_parser("standalone", help="fire alone in a kiln")
+    sub.add_argument("ref", help="job code or id")
+    sub.add_argument("--kiln", required=True, help="kiln code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ext_sub.add_parser("fired", help="record the firing")
+    sub.add_argument("ref", help="job code or id")
+    sub.add_argument("--firing", default="", help="completed firing code or id")
+    sub.add_argument("--on", default="", help="ISO fired date")
+    sub = ext_sub.add_parser("damage", help="record post-firing damage")
+    sub.add_argument("ref", help="job code or id")
+    sub.add_argument("--kind", required=True, help="fault kind, e.g. bloating")
+    sub.add_argument("--pieces", type=int, required=True, help="pieces affected")
+    sub.add_argument("--compensation", default="", help="dollars credited")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ext_sub.add_parser("pay", help="take a counter payment")
+    sub.add_argument("ref", help="job code or id")
+    sub.add_argument("--amount", required=True, help="dollars")
+    sub.add_argument("--on", default="", help="ISO date")
+    for action, help_text in (
+        ("queue-report", "waiting work in firing order"),
+        ("overdue", "ready ware past its pickup deadline"),
+        ("summary", "external firing revenue summary"),
+    ):
+        sub = ext_sub.add_parser(action, help=help_text)
+        sub.add_argument("--on", default="", help="ISO report date")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

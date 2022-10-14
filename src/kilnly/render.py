@@ -1857,3 +1857,113 @@ def receiving_summary_text(summary: dict[str, Any]) -> str:
         f" {format_money(int(summary['expired_value_cents']))});"
         f" open stocktake: {summary['open_stocktake'] or 'none'}"
     )
+
+
+def external_line(job: dict[str, Any]) -> str:
+    parts = [
+        f"#{job['id']} {job['code']}",
+        str(job["customer"]),
+        f"{job['firing_type']} to cone {job['target_cone']}",
+        str(job["status"]),
+        f"{job['piece_count']} pieces",
+        f"{job['footprint_mm2']}mm2 shelf",
+        format_money(int(job["price_cents"])),
+    ]
+    if job["rush"]:
+        parts.append("rush")
+    if job["load_code"]:
+        parts.append(f"load {job['load_code']} shelf {job['shelf_no']}")
+    elif job["kiln_code"] and job["status"] in ("loaded", "fired", "ready"):
+        parts.append(f"kiln {job['kiln_code']}")
+    if job["hold_reason"] and job["status"] in ("held", "refused"):
+        parts.append(str(job["hold_reason"]))
+    if job["status"] == "ready":
+        parts.append(f"pick up by {job['pickup_deadline_on']}")
+        if job["days_late"]:
+            parts.append(
+                f"{job['days_late']} days late, storage"
+                f" {format_money(int(job['storage_fee_cents']))}"
+            )
+        parts.append(f"balance {format_money(int(job['balance_cents']))}")
+    if job["damaged_pieces"]:
+        parts.append(f"{job['damaged_pieces']} damaged")
+    return " | ".join(parts)
+
+
+def external_text(job: dict[str, Any]) -> str:
+    lines = [external_line(job)]
+    clay = job["clay_name"] or "undeclared clay"
+    if job["clay_cone_min"]:
+        clay += f" cone {job['clay_cone_min']}-{job['clay_cone_max']}"
+    lines.append(
+        f"  {clay}; {job['dryness']}; {job['total_weight_grams']}g;"
+        f" largest {job['max_diameter_mm']}x{job['max_height_mm']}mm"
+        f"; received {job['received_on']}"
+    )
+    if job["glaze_name"] or job["food_ware"]:
+        safe = {1: "food-safe", 0: "not food-safe", None: "food-safety undeclared"}
+        lines.append(
+            f"  glaze {job['glaze_name'] or 'unnamed'}"
+            f" ({safe[job['glaze_food_safe']]})"
+            + ("; food ware" if job["food_ware"] else "")
+        )
+    if job["compensation_cents"]:
+        lines.append(
+            f"  compensation {format_money(int(job['compensation_cents']))}"
+            f" for {job['damaged_pieces']} damaged pieces"
+        )
+    if job["invoice_id"]:
+        lines.append(f"  invoice #{job['invoice_id']} ({job['invoice_state']})")
+    for event in job["events"]:
+        text = f"  {event['on_date']} {event['kind']}"
+        if event["to_status"]:
+            text += f" -> {event['to_status']}"
+        if event["note"]:
+            text += f": {event['note']}"
+        if event["amount_cents"]:
+            text += f" ({format_money(int(event['amount_cents']))})"
+        lines.append(text)
+    return "\n".join(lines)
+
+
+def external_queue_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"{row['position']}. {row['code']}",
+        str(row["customer"]),
+        f"{row['firing_type']} cone {row['target_cone']}",
+        f"{row['piece_count']} pieces",
+        f"waiting {row['waiting_days']}d",
+        str(row["status"]),
+        format_money(int(row["price_cents"])),
+    ]
+    if row["rush"]:
+        parts.append("rush")
+    if row["hold_reason"]:
+        parts.append(str(row["hold_reason"]))
+    return " | ".join(parts)
+
+
+def external_overdue_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['customer']} | ready {row['ready_on']}"
+        f" | deadline {row['pickup_deadline_on']}"
+        f" | {row['days_late']} days late"
+        f" | storage {format_money(int(row['storage_fee_cents']))}"
+        f" | balance {format_money(int(row['balance_cents']))}"
+    )
+
+
+def external_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"external firing: {summary['jobs']} jobs ({by_status});"
+        f" collected {summary['collected_jobs']} for"
+        f" {format_money(int(summary['collected_revenue_cents']))};"
+        f" outstanding {format_money(int(summary['outstanding_cents']))};"
+        f" storage accrued {format_money(int(summary['storage_accrued_cents']))};"
+        f" compensation {format_money(int(summary['compensation_cents']))}"
+        f" on {summary['damaged_pieces']} damaged pieces;"
+        f" {summary['overdue_pickups']} overdue pickups"
+    )

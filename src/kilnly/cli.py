@@ -24,6 +24,7 @@ from . import (
     handlers_costing,
     handlers_digest,
     handlers_exhibitions,
+    handlers_external,
     handlers_firings,
     handlers_furniture,
     handlers_giftcards,
@@ -83,6 +84,7 @@ HANDLERS: dict[str, Handler] = {
     "delivery": handlers_receiving.delivery_handler,
     "lot": handlers_receiving.lot_handler,
     "stocktake": handlers_receiving.stocktake_handler,
+    "external-firing": handlers_external.external_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -223,6 +225,11 @@ READ_ONLY = {
     ("lot", "expiring"),
     ("stocktake", "show"),
     ("stocktake", "list"),
+    ("external-firing", "show"),
+    ("external-firing", "list"),
+    ("external-firing", "queue-report"),
+    ("external-firing", "overdue"),
+    ("external-firing", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
