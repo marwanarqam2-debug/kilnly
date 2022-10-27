@@ -141,6 +141,15 @@ Add `--json` before the command for machine-readable output.
 - **Chemical register and silica controls**: glaze chemicals registered by hazard with storage rules (toxic/corrosive in the chemical store, nothing flammable in the kiln room), required PPE, holding limits against real material stock and safety-data-sheet expiry; a wet-cleaning log that refuses dry sweeping where silica dust settles; and a ventilation gate that blocks firing while the kiln-room check is failed or overdue, gathered into a safety attention report.
 - **Gift cards and studio credit**: cards issued for a fixed amount with an expiry, optionally invoiced to the purchasing member exactly once; redemption pays a real issued invoice (never above card or invoice balance) and records the payment as `gift_card`; refunds credit back up to the issued amount, voiding is refused once a card is partly spent, expiry is an explicit sweep releasing liability, and a liability report shows outstanding and soon-expiring card money. Every movement is an append-only event with the balance after it.
 
+- **External firing service**: outside potters' ware assessed at
+  intake (unknown clay, damp ware and undeclared glaze food-safety
+  held; known cone/food-safety incompatibilities refused), priced
+  by shelf footprint, cone and rush, queued rush-first, packed onto
+  real kiln loads sharing shelf space or fired standalone, with a
+  pickup window, daily storage fees past it, damage compensation
+  linked to the firing log, and once-only member invoicing or
+  counter settlement before collection.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

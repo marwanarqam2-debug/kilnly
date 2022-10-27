@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.26.0] - 2023-12-24
+
+### Added
+
+- External firing service: outside potters drop off ware for bisque, glaze or luster firing. Intake is an assessment of the declared clay cone range, glaze food-safety and dryness — unknown clay, damp bisque ware and undeclared food-safety are held until answered or dried, while known incompatibilities (glaze cone outside the clay's range, bisque hotter than the clay matures, non-food-safe glaze on food ware) are refused outright.
+- Shelf-space pricing by footprint, piece count, firing type, cone heat, weight and rush; a rush-first queue; packing onto a real planned kiln load of the same kind and cone sharing shelf space with members' pieces, or standalone whole-kiln firing, with kiln fit rules.
+- Firing linked to the completed firing log, a fourteen-day pickup window after which storage accrues daily by footprint, post-firing damage recorded against the firing with compensation capped at the price, members invoiced exactly once (fee plus storage lines) and walk-ins settled at the counter before ware is collected. Queue, overdue-pickup and revenue reports included.
+
 ## [0.25.0] - 2023-12-24
 
 ### Added

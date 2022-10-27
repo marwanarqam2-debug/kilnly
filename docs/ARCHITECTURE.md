@@ -67,6 +67,8 @@ src/kilnly/
   receiving.py     deliveries, material lots, stocktake sessions
   handlers_receiving.py delivery/lot/stocktake CLI handlers
   handlers_giftcards.py gift-card CLI handlers
+  external_firing.py outside potters' firing service jobs
+  handlers_external.py external-firing CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
