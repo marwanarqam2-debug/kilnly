@@ -69,6 +69,8 @@ src/kilnly/
   handlers_giftcards.py gift-card CLI handlers
   external_firing.py outside potters' firing service jobs
   handlers_external.py external-firing CLI handlers
+  shipping.py packing checklists, postage, tracking, claims
+  handlers_shipping.py shipment CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

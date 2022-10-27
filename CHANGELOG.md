@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.27.0] - 2023-12-24
+
+### Added
+
+- Packing and shipping for sold and commission ware: shipments to a named recipient with carrier, service and zone, linked only to finished or sold pieces with one live shipment per piece.
+- A packing checklist generated from the ware in the box — fragility by form and wall thickness drives bubble wrap, void fill, fragile labels, double-boxing, moisture barriers, corner protectors for plates/tiles and dividers for shared boxes — checked off by name before the parcel can be packed.
+- Parcel pricing from billable weight (scale versus dimensional), service and zone, with insured value capped at what the ware sold for and an insurance premium; shipping invoiced exactly once and dispatch gated on settlement. Tracking scans, signed delivery, returns restocking sold ware to finished, transit-damage claims capped at the insured value with approve/pay/deny, and in-transit, overdue and claims reports.
+
 ## [0.26.0] - 2023-12-24
 
 ### Added

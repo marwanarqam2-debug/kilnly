@@ -150,6 +150,14 @@ Add `--json` before the command for machine-readable output.
   linked to the firing log, and once-only member invoicing or
   counter settlement before collection.
 
+- **Packing and shipping**: sold/commission ware shipped with a
+  fragility-derived packing checklist checked off by name, postage
+  from billable (scale vs dimensional) weight by service and zone,
+  insurance capped at the sale price, once-only shipping invoicing
+  with dispatch gated on settlement, tracking scans, signed
+  delivery, returns restocking ware, and damage claims capped at
+  the insured value.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
