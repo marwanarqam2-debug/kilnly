@@ -1371,6 +1371,107 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("ref", help="stocktake code or id")
     sub.add_argument("--note", required=True)
 
+    shipment = commands.add_parser("shipment", help="packing and shipping ware")
+    ship_sub = shipment.add_subparsers(dest="subcommand", required=True)
+    add = ship_sub.add_parser("add", help="draft a shipment")
+    add.add_argument("code")
+    add.add_argument("--member", required=True, help="paying member code or id")
+    add.add_argument("--recipient", required=True)
+    add.add_argument("--address", default="")
+    add.add_argument("--city", default="")
+    add.add_argument("--postcode", default="")
+    add.add_argument("--country", default="")
+    add.add_argument(
+        "--zone",
+        default="domestic",
+        choices=["domestic", "regional", "international"],
+    )
+    add.add_argument(
+        "--carrier",
+        default="post",
+        choices=["post", "courier", "freight", "pickup"],
+    )
+    add.add_argument(
+        "--service",
+        default="standard",
+        choices=["standard", "express", "overnight"],
+    )
+    add.add_argument("--commission", default="", help="commission code or id")
+    add.add_argument("--on", default="", help="ISO created date")
+    add.add_argument("--notes", default="")
+    sub = ship_sub.add_parser("show", help="show one shipment")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--on", default="", help="ISO report date")
+    listing = ship_sub.add_parser("list", help="list shipments")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--carrier", default="")
+    for action in ("add-piece", "remove-piece"):
+        sub = ship_sub.add_parser(action, help=f"{action} on a draft")
+        sub.add_argument("ref", help="shipment code or id")
+        sub.add_argument("--piece", required=True, help="piece code or id")
+    sub = ship_sub.add_parser("parcel", help="weigh, measure and price parcel")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--weight-grams", type=int, required=True)
+    sub.add_argument("--length-mm", type=int, required=True)
+    sub.add_argument("--width-mm", type=int, required=True)
+    sub.add_argument("--height-mm", type=int, required=True)
+    sub.add_argument("--insured", default="", help="insured value in dollars")
+    sub = ship_sub.add_parser("check", help="check off a packing material")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--material", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    for action, help_text in (
+        ("pack", "mark packed (checklist complete)"),
+        ("invoice", "invoice shipping once"),
+        ("dispatch", "hand settled parcel to carrier"),
+    ):
+        sub = ship_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="shipment code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("label", help="label with a tracking code")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--tracking", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("pay", help="take a counter payment")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--amount", required=True, help="dollars")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("tracking", help="record a carrier scan")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--location", required=True)
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("deliver", help="record signed delivery")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--signed-by", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("return", help="parcel came back; restock ware")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--reason", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("damage", help="open a transit damage claim")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--claim", required=True, help="claim in dollars")
+    sub.add_argument("--note", required=True)
+    sub.add_argument("--ruined", default="", help="ruined piece code or id")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("claim", help="approve, pay or deny a claim")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--outcome", required=True, choices=["approved", "paid", "denied"])
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = ship_sub.add_parser("cancel", help="cancel before dispatch")
+    sub.add_argument("ref", help="shipment code or id")
+    sub.add_argument("--note", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    for action, help_text in (
+        ("in-transit", "parcels on the road"),
+        ("overdue", "parcels past expected delivery"),
+        ("summary", "shipping summary"),
+    ):
+        sub = ship_sub.add_parser(action, help=help_text)
+        sub.add_argument("--on", default="", help="ISO report date")
+    ship_sub.add_parser("claims", help="damage claims report")
+
     external = commands.add_parser(
         "external-firing", help="outside potters' firing service"
     )

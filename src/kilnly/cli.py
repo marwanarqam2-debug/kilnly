@@ -39,6 +39,7 @@ from . import (
     handlers_reclaim,
     handlers_sales,
     handlers_shelves,
+    handlers_shipping,
     handlers_tiles,
 )
 from .errors import KilnlyError, ValidationError
@@ -85,6 +86,7 @@ HANDLERS: dict[str, Handler] = {
     "lot": handlers_receiving.lot_handler,
     "stocktake": handlers_receiving.stocktake_handler,
     "external-firing": handlers_external.external_handler,
+    "shipment": handlers_shipping.shipment_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -230,6 +232,12 @@ READ_ONLY = {
     ("external-firing", "queue-report"),
     ("external-firing", "overdue"),
     ("external-firing", "summary"),
+    ("shipment", "show"),
+    ("shipment", "list"),
+    ("shipment", "in-transit"),
+    ("shipment", "overdue"),
+    ("shipment", "claims"),
+    ("shipment", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

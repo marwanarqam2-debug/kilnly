@@ -1967,3 +1967,120 @@ def external_summary_text(summary: dict[str, Any]) -> str:
         f" on {summary['damaged_pieces']} damaged pieces;"
         f" {summary['overdue_pickups']} overdue pickups"
     )
+
+
+def shipment_line(shipment: dict[str, Any]) -> str:
+    parts = [
+        f"#{shipment['id']} {shipment['code']}",
+        str(shipment["recipient"]),
+        f"{shipment['carrier']} {shipment['service']} {shipment['zone']}",
+        str(shipment["status"]),
+        f"{shipment['piece_count']} pieces",
+    ]
+    if shipment["total_cents"]:
+        parts.append(format_money(int(shipment["total_cents"])))
+    if shipment["tracking_code"]:
+        parts.append(f"tracking {shipment['tracking_code']}")
+    if shipment["expected_on"] and shipment["status"] in (
+        "dispatched",
+        "in_transit",
+    ):
+        parts.append(f"expected {shipment['expected_on']}")
+        if shipment["overdue_days"]:
+            parts.append(f"{shipment['overdue_days']} days overdue")
+    if shipment["delivered_on"]:
+        parts.append(
+            f"delivered {shipment['delivered_on']} signed {shipment['signed_by']}"
+        )
+    if shipment["claim_status"] != "none":
+        parts.append(
+            f"claim {shipment['claim_status']}"
+            f" {format_money(int(shipment['claim_cents']))}"
+        )
+    return " | ".join(parts)
+
+
+def shipment_text(shipment: dict[str, Any]) -> str:
+    lines = [shipment_line(shipment)]
+    destination = ", ".join(
+        str(shipment[field])
+        for field in ("address", "city", "postcode", "country")
+        if shipment[field]
+    )
+    if destination:
+        lines.append(f"  to {destination} (member {shipment['member_code']})")
+    for piece in shipment["pieces"]:
+        lines.append(
+            f"  {piece['piece_code']} {piece['form']} {piece['fragility']}"
+            f" fragility, value {format_money(int(piece['value_cents']))}"
+            + ("; restocked" if piece["restocked"] else "")
+        )
+    if shipment["packing"]:
+        checklist = ", ".join(
+            f"{'[x]' if item['checked_on'] else '[ ]'} {item['material']}"
+            for item in shipment["packing"]
+        )
+        lines.append(f"  packing: {checklist}")
+    if shipment["parcel_weight_grams"]:
+        lines.append(
+            f"  parcel {shipment['parcel_weight_grams']}g"
+            f" {shipment['length_mm']}x{shipment['width_mm']}"
+            f"x{shipment['height_mm']}mm; postage"
+            f" {format_money(int(shipment['postage_cents']))} + insurance"
+            f" {format_money(int(shipment['insurance_cents']))}"
+            f" (insured {format_money(int(shipment['insured_value_cents']))})"
+            f" + packing {format_money(int(shipment['packing_cents']))}"
+            f" = {format_money(int(shipment['total_cents']))}"
+            f"; balance {format_money(int(shipment['balance_cents']))}"
+        )
+    if shipment["invoice_id"]:
+        lines.append(
+            f"  invoice #{shipment['invoice_id']} ({shipment['invoice_state']})"
+        )
+    for event in shipment["events"]:
+        text = f"  {event['on_date']} {event['kind']}"
+        if event["location"]:
+            text += f" at {event['location']}"
+        if event["note"]:
+            text += f": {event['note']}"
+        lines.append(text)
+    return "\n".join(lines)
+
+
+def shipment_transit_line(row: dict[str, Any]) -> str:
+    parts = [
+        str(row["code"]),
+        str(row["recipient"]),
+        f"{row['carrier']} {row['service']}",
+        str(row["status"]),
+        f"dispatched {row['dispatched_on']}",
+        f"expected {row['expected_on']}",
+    ]
+    if row["overdue_days"]:
+        parts.append(f"{row['overdue_days']} days overdue")
+    if row["last_location"]:
+        parts.append(f"last at {row['last_location']}")
+    return " | ".join(parts)
+
+
+def shipment_claim_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['recipient']} | claim {row['claim_status']}"
+        f" {format_money(int(row['claim_cents']))} of insured"
+        f" {format_money(int(row['insured_value_cents']))}"
+        f" | {row['claim_note']}"
+    )
+
+
+def shipping_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"shipping: {summary['shipments']} shipments ({by_status});"
+        f" {summary['in_transit']} in transit, {summary['overdue']} overdue;"
+        f" charged {format_money(int(summary['shipping_charged_cents']))},"
+        f" settled {format_money(int(summary['shipping_settled_cents']))};"
+        f" {summary['open_claims']} open claims,"
+        f" {format_money(int(summary['claims_paid_cents']))} claims paid"
+    )
