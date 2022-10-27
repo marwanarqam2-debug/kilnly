@@ -1275,6 +1275,110 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v26: packing and shipping of sold/commission ware.
+    [
+        """
+        CREATE TABLE shipments (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            commission_id INTEGER REFERENCES commissions(id),
+            recipient TEXT NOT NULL,
+            address TEXT NOT NULL DEFAULT '',
+            city TEXT NOT NULL DEFAULT '',
+            postcode TEXT NOT NULL DEFAULT '',
+            country TEXT NOT NULL DEFAULT '',
+            zone TEXT NOT NULL DEFAULT 'domestic'
+                CHECK (zone IN ('domestic', 'regional', 'international')),
+            carrier TEXT NOT NULL DEFAULT 'post'
+                CHECK (carrier IN ('post', 'courier', 'freight', 'pickup')),
+            service TEXT NOT NULL DEFAULT 'standard'
+                CHECK (service IN ('standard', 'express', 'overnight')),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'packed', 'labelled',
+                                  'dispatched', 'in_transit', 'delivered',
+                                  'returned', 'damaged', 'cancelled')),
+            parcel_weight_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (parcel_weight_grams >= 0),
+            length_mm INTEGER NOT NULL DEFAULT 0 CHECK (length_mm >= 0),
+            width_mm INTEGER NOT NULL DEFAULT 0 CHECK (width_mm >= 0),
+            height_mm INTEGER NOT NULL DEFAULT 0 CHECK (height_mm >= 0),
+            insured_value_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (insured_value_cents >= 0),
+            postage_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (postage_cents >= 0),
+            insurance_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (insurance_cents >= 0),
+            packing_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (packing_cents >= 0),
+            counter_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (counter_paid_cents >= 0),
+            tracking_code TEXT UNIQUE,
+            expected_on TEXT,
+            dispatched_on TEXT,
+            delivered_on TEXT,
+            signed_by TEXT NOT NULL DEFAULT '',
+            returned_on TEXT,
+            return_reason TEXT NOT NULL DEFAULT '',
+            claim_status TEXT NOT NULL DEFAULT 'none'
+                CHECK (claim_status IN ('none', 'filed', 'approved',
+                                        'paid', 'denied')),
+            claim_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (claim_cents >= 0),
+            claim_note TEXT NOT NULL DEFAULT '',
+            created_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE shipment_pieces (
+            id INTEGER PRIMARY KEY,
+            shipment_id INTEGER NOT NULL REFERENCES shipments(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            value_cents INTEGER NOT NULL CHECK (value_cents >= 0),
+            fragility TEXT NOT NULL DEFAULT 'medium'
+                CHECK (fragility IN ('low', 'medium', 'high')),
+            restocked INTEGER NOT NULL DEFAULT 0
+                CHECK (restocked IN (0, 1)),
+            created_at TEXT NOT NULL,
+            UNIQUE (shipment_id, piece_id)
+        )
+        """,
+        """
+        CREATE TABLE shipment_packing (
+            id INTEGER PRIMARY KEY,
+            shipment_id INTEGER NOT NULL REFERENCES shipments(id),
+            material TEXT NOT NULL
+                CHECK (material IN ('bubble_wrap', 'void_fill',
+                                    'double_box', 'fragile_label',
+                                    'corner_protectors',
+                                    'moisture_barrier', 'divider')),
+            checked_on TEXT,
+            checked_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (shipment_id, material)
+        )
+        """,
+        """
+        CREATE TABLE shipment_events (
+            id INTEGER PRIMARY KEY,
+            shipment_id INTEGER NOT NULL REFERENCES shipments(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('created', 'packed', 'labelled',
+                                'dispatched', 'tracking', 'delivered',
+                                'returned', 'damaged', 'claim',
+                                'restock', 'cancelled', 'payment')),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            amount_cents INTEGER NOT NULL DEFAULT 0,
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1343,5 +1447,9 @@ TABLES = frozenset(
         "stocktake_lines",
         "external_firing_jobs",
         "external_firing_events",
+        "shipments",
+        "shipment_pieces",
+        "shipment_packing",
+        "shipment_events",
     }
 )
