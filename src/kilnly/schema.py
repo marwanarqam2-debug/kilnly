@@ -1379,6 +1379,91 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v27: ware repair and restoration jobs.
+    [
+        """
+        CREATE TABLE repair_jobs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER REFERENCES members(id),
+            customer_name TEXT NOT NULL DEFAULT '',
+            contact TEXT NOT NULL DEFAULT '',
+            piece_id INTEGER REFERENCES pieces(id),
+            description TEXT NOT NULL,
+            damage_type TEXT NOT NULL
+                CHECK (damage_type IN ('chip', 'crack', 'break', 'shatter',
+                                       'glaze_crawl', 'pinholing',
+                                       'crazing', 'underfired')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'moderate', 'severe')),
+            food_ware INTEGER NOT NULL DEFAULT 0
+                CHECK (food_ware IN (0, 1)),
+            clay_cone_max TEXT,
+            clay_cone_max_rank INTEGER,
+            method TEXT
+                CHECK (method IN ('kintsugi', 'epoxy', 'refire', 'reglaze')),
+            food_safe_after INTEGER CHECK (food_safe_after IN (0, 1)),
+            food_waiver INTEGER NOT NULL DEFAULT 0
+                CHECK (food_waiver IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'assessed'
+                CHECK (status IN ('assessed', 'quoted', 'approved',
+                                  'in_repair', 'curing', 'quality_check',
+                                  'ready', 'collected', 'declined',
+                                  'abandoned')),
+            quote_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (quote_cents >= 0),
+            deposit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_cents >= 0),
+            counter_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (counter_paid_cents >= 0),
+            rework_count INTEGER NOT NULL DEFAULT 0
+                CHECK (rework_count >= 0),
+            warranty_claims INTEGER NOT NULL DEFAULT 0
+                CHECK (warranty_claims >= 0),
+            in_warranty INTEGER NOT NULL DEFAULT 0
+                CHECK (in_warranty IN (0, 1)),
+            assessed_on TEXT NOT NULL,
+            promised_on TEXT,
+            cure_until_on TEXT,
+            ready_on TEXT,
+            collected_on TEXT,
+            warranty_until_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (member_id IS NOT NULL OR customer_name != '')
+        )
+        """,
+        """
+        CREATE TABLE repair_materials (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES repair_jobs(id),
+            material TEXT NOT NULL,
+            grams INTEGER NOT NULL DEFAULT 0 CHECK (grams >= 0),
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            billable INTEGER NOT NULL DEFAULT 0 CHECK (billable IN (0, 1)),
+            used_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE repair_events (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES repair_jobs(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('assessed', 'quoted', 'approved', 'started',
+                                'curing', 'quality_check', 'qc_pass',
+                                'qc_fail', 'ready', 'collected', 'declined',
+                                'abandoned', 'material', 'payment',
+                                'warranty_claim')),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            amount_cents INTEGER NOT NULL DEFAULT 0,
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1451,5 +1536,8 @@ TABLES = frozenset(
         "shipment_pieces",
         "shipment_packing",
         "shipment_events",
+        "repair_jobs",
+        "repair_materials",
+        "repair_events",
     }
 )
