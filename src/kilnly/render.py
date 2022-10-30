@@ -2084,3 +2084,129 @@ def shipping_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['open_claims']} open claims,"
         f" {format_money(int(summary['claims_paid_cents']))} claims paid"
     )
+
+
+def repair_line(job: dict[str, Any]) -> str:
+    parts = [
+        f"#{job['id']} {job['code']}",
+        str(job["customer"]),
+        f"{job['damage_type']} ({job['severity']})",
+        str(job["status"]),
+    ]
+    if job["method"]:
+        parts.append(str(job["method"]))
+    if job["quote_cents"]:
+        parts.append(f"quote {format_money(int(job['quote_cents']))}")
+    if job["promised_on"] and job["status"] in (
+        "quoted",
+        "approved",
+        "in_repair",
+        "curing",
+        "quality_check",
+        "ready",
+    ):
+        parts.append(f"promised {job['promised_on']}")
+        if job["overdue_days"]:
+            parts.append(f"{job['overdue_days']} days overdue")
+    if job["rework_count"]:
+        parts.append(f"rework x{job['rework_count']}")
+    if job["status"] == "ready":
+        parts.append(f"balance {format_money(int(job['balance_cents']))}")
+    if job["status"] == "collected" and job["warranty_until_on"]:
+        parts.append(f"warranty until {job['warranty_until_on']}")
+    if job["in_warranty"]:
+        parts.append("warranty work")
+    return " | ".join(parts)
+
+
+def repair_text(job: dict[str, Any]) -> str:
+    lines = [repair_line(job), f"  {job['description']}"]
+    if job["piece_code"]:
+        lines.append(f"  studio piece {job['piece_code']}")
+    if job["food_ware"]:
+        safe = job["food_safe_after"]
+        lines.append(
+            "  food ware"
+            + (
+                "; food-safe after repair"
+                if safe
+                else "; NOT food-safe after repair"
+                + (" (waiver recorded)" if job["food_waiver"] else "")
+                if safe is not None
+                else ""
+            )
+        )
+    for method, verdict in job.get("method_verdicts", {}).items():
+        if verdict["compatible"]:
+            lines.append(f"  {method}: possible")
+        else:
+            lines.append(f"  {method}: no — {'; '.join(verdict['reasons'])}")
+    for material in job["materials"]:
+        lines.append(
+            f"  material {material['material']} {material['grams']}g"
+            f" {format_money(int(material['cost_cents']))}"
+            + (" (billable)" if material["billable"] else "")
+        )
+    if job["deposit_invoice_id"]:
+        lines.append(
+            f"  deposit invoice #{job['deposit_invoice_id']}"
+            f" ({job['deposit_state']})"
+        )
+    if job["balance_invoice_id"]:
+        lines.append(
+            f"  balance invoice #{job['balance_invoice_id']}"
+            f" ({job['balance_state']})"
+        )
+    for event in job["events"]:
+        text = f"  {event['on_date']} {event['kind']}"
+        if event["note"]:
+            text += f": {event['note']}"
+        if event["amount_cents"]:
+            text += f" ({format_money(int(event['amount_cents']))})"
+        lines.append(text)
+    return "\n".join(lines)
+
+
+def repair_queue_line(row: dict[str, Any]) -> str:
+    parts = [
+        str(row["code"]),
+        str(row["customer"]),
+        f"{row['damage_type']} ({row['severity']})",
+        str(row["method"] or "unquoted"),
+        str(row["status"]),
+    ]
+    if row["promised_on"]:
+        parts.append(f"promised {row['promised_on']}")
+    if row["overdue_days"]:
+        parts.append(f"{row['overdue_days']} days overdue")
+    if row["rework_count"]:
+        parts.append(f"rework x{row['rework_count']}")
+    return " | ".join(parts)
+
+
+def repair_warranty_line(row: dict[str, Any]) -> str:
+    parts = [
+        str(row["code"]),
+        str(row["customer"]),
+        str(row["method"] or ""),
+        str(row["status"]),
+        f"warranty until {row['warranty_until_on']}",
+        f"{row['warranty_claims']} claims",
+    ]
+    if row["in_warranty"]:
+        parts.append("in warranty work now")
+    return " | ".join(parts)
+
+
+def repair_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"repairs: {summary['jobs']} jobs ({by_status});"
+        f" {summary['open_jobs']} open, {summary['overdue']} overdue;"
+        f" collected revenue {format_money(int(summary['revenue_cents']))};"
+        f" outstanding {format_money(int(summary['outstanding_cents']))};"
+        f" rework x{summary['rework_total']} on {summary['jobs_reworked']} jobs;"
+        f" {summary['warranty_claims']} warranty claims"
+    )

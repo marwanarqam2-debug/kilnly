@@ -1371,6 +1371,104 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("ref", help="stocktake code or id")
     sub.add_argument("--note", required=True)
 
+    repair = commands.add_parser("repair", help="ware repair and restoration")
+    rep_sub = repair.add_subparsers(dest="subcommand", required=True)
+    add = rep_sub.add_parser("add", help="assess broken or flawed ware")
+    add.add_argument("code")
+    add.add_argument("--member", default="", help="member code or id")
+    add.add_argument("--customer", default="", help="walk-in customer name")
+    add.add_argument("--contact", default="", help="phone or email")
+    add.add_argument("--piece", default="", help="studio piece code or id")
+    add.add_argument("--description", required=True)
+    add.add_argument(
+        "--damage",
+        required=True,
+        choices=[
+            "chip",
+            "crack",
+            "break",
+            "shatter",
+            "glaze_crawl",
+            "pinholing",
+            "crazing",
+            "underfired",
+        ],
+    )
+    add.add_argument(
+        "--severity",
+        default="minor",
+        choices=["minor", "moderate", "severe"],
+    )
+    add.add_argument("--food-ware", action="store_true")
+    add.add_argument("--clay-cone-max", default="", help="declared clay top cone")
+    add.add_argument("--on", default="", help="ISO assessed date")
+    add.add_argument("--notes", default="")
+    sub = rep_sub.add_parser("show", help="show one repair job")
+    sub.add_argument("ref", help="repair code or id")
+    sub.add_argument("--on", default="", help="ISO report date")
+    listing = rep_sub.add_parser("list", help="list repair jobs")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--method", default="")
+    sub = rep_sub.add_parser("quote", help="quote a compatible method")
+    sub.add_argument("ref", help="repair code or id")
+    sub.add_argument(
+        "--method",
+        required=True,
+        choices=["kintsugi", "epoxy", "refire", "reglaze"],
+    )
+    sub.add_argument("--on", default="", help="ISO quote date")
+    sub = rep_sub.add_parser("approve", help="accept quote; invoice deposit")
+    sub.add_argument("ref", help="repair code or id")
+    sub.add_argument(
+        "--food-waiver",
+        action="store_true",
+        help="customer accepts ware is not food-safe after repair",
+    )
+    sub.add_argument("--on", default="", help="ISO date")
+    for action, help_text in (
+        ("start", "start bench work (deposit settled)"),
+        ("cure", "begin curing"),
+        ("collect", "hand settled repair back; warranty starts"),
+        ("abandon", "ready ware uncollected 90 days"),
+    ):
+        sub = rep_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="repair code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = rep_sub.add_parser("decline", help="decline before approval")
+    sub.add_argument("ref", help="repair code or id")
+    sub.add_argument("--note", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = rep_sub.add_parser("pay", help="take a counter payment")
+    sub.add_argument("ref", help="repair code or id")
+    sub.add_argument("--amount", required=True, help="dollars")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = rep_sub.add_parser("material", help="record material used")
+    sub.add_argument("ref", help="repair code or id")
+    sub.add_argument("--material", required=True)
+    sub.add_argument("--grams", type=int, default=0)
+    sub.add_argument("--cost", default="", help="dollars")
+    sub.add_argument("--billable", action="store_true")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = rep_sub.add_parser("qc", help="quality-check cured work")
+    sub.add_argument("ref", help="repair code or id")
+    qc_group = sub.add_mutually_exclusive_group(required=True)
+    qc_group.add_argument("--pass", dest="passed", action="store_true")
+    qc_group.add_argument("--fail", dest="passed", action="store_false")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = rep_sub.add_parser("warranty", help="open a warranty claim")
+    sub.add_argument("ref", help="repair code or id")
+    sub.add_argument("--note", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    for action, help_text in (
+        ("queue", "workshop queue by promise date"),
+        ("overdue", "repairs past their promise"),
+        ("warranty-report", "repairs under warranty and claims"),
+        ("summary", "repair summary"),
+    ):
+        sub = rep_sub.add_parser(action, help=help_text)
+        sub.add_argument("--on", default="", help="ISO report date")
+
     shipment = commands.add_parser("shipment", help="packing and shipping ware")
     ship_sub = shipment.add_subparsers(dest="subcommand", required=True)
     add = ship_sub.add_parser("add", help="draft a shipment")

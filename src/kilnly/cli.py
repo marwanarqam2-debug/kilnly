@@ -37,6 +37,7 @@ from . import (
     handlers_pieces,
     handlers_receiving,
     handlers_reclaim,
+    handlers_repairs,
     handlers_sales,
     handlers_shelves,
     handlers_shipping,
@@ -87,6 +88,7 @@ HANDLERS: dict[str, Handler] = {
     "stocktake": handlers_receiving.stocktake_handler,
     "external-firing": handlers_external.external_handler,
     "shipment": handlers_shipping.shipment_handler,
+    "repair": handlers_repairs.repair_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -238,6 +240,12 @@ READ_ONLY = {
     ("shipment", "overdue"),
     ("shipment", "claims"),
     ("shipment", "summary"),
+    ("repair", "show"),
+    ("repair", "list"),
+    ("repair", "queue"),
+    ("repair", "overdue"),
+    ("repair", "warranty-report"),
+    ("repair", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
