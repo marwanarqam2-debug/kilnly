@@ -158,6 +158,14 @@ Add `--json` before the command for machine-readable output.
   delivery, returns restocking ware, and damage claims capped at
   the insured value.
 
+- **Ware repair and restoration**: kintsugi, epoxy, refire and
+  reglaze with a method-compatibility matrix (structure vs glaze
+  faults, declared clay cone for kiln methods, food-safety waiver
+  for resin seams on food ware), quotes with a once-only deposit
+  gate before bench work, material usage, curing by method, a
+  quality-check rework loop, a 180-day warranty with free claim
+  rework, and abandonment of uncollected repairs.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

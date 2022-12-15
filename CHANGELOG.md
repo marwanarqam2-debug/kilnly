@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.28.0] - 2023-12-24
+
+### Added
+
+- Ware repair and restoration: intake assessment of chips, cracks, breaks, shatters and glaze faults, with a method-compatibility matrix — kintsugi/epoxy for structure (epoxy refused for severe shatters), refire/reglaze only for glaze faults with a declared clay top cone, and resin methods on food ware requiring the customer's recorded waiver since the seam is not food-safe.
+- Quotes by method and severity with a promise date; half as a deposit invoiced exactly once on approval (walk-ins at the counter), bench work gated on the deposit actually being paid, material usage with billable extras, method-specific curing, and a quality-check loop where failures become counted rework and a fourth attempt needs a manager's note. Balance invoiced once at ready.
+- Collection gated on settlement and starting a 180-day warranty; warranty claims reopen the job as free work, ready ware uncollected for ninety days is abandoned, and a repaired studio piece returns to finished minus its food-ware flag when the method took that away. Workshop queue, overdue and warranty reports included.
+
 ## [0.27.0] - 2023-12-24
 
 ### Added

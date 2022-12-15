@@ -71,6 +71,8 @@ src/kilnly/
   handlers_external.py external-firing CLI handlers
   shipping.py packing checklists, postage, tracking, claims
   handlers_shipping.py shipment CLI handlers
+  repairs.py ware repair methods, curing, warranty
+  handlers_repairs.py repair CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
