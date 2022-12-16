@@ -2210,3 +2210,88 @@ def repair_summary_text(summary: dict[str, Any]) -> str:
         f" rework x{summary['rework_total']} on {summary['jobs_reworked']} jobs;"
         f" {summary['warranty_claims']} warranty claims"
     )
+
+
+def quality_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"piece {row['piece_code']}",
+        str(row["grade"]),
+        f"{row['points']} flaw points",
+        str(row["disposition"]),
+    ]
+    if row["base_price_cents"]:
+        parts.append(
+            f"{format_money(int(row['base_price_cents']))} ->"
+            f" {format_money(int(row['adjusted_price_cents']))}"
+        )
+    if not row["food_safe_after"]:
+        parts.append("not food ware")
+    if row["refireable"] and row["disposition"] == "pending":
+        parts.append("refireable")
+    return " | ".join(parts)
+
+
+def quality_text(row: dict[str, Any]) -> str:
+    lines = [quality_line(row)]
+    lines.append(
+        f"  inspected {row['inspected_on']} by {row['inspector']}"
+        f" | {row['form']} | clay {row['clay_code']}"
+        + (f" | glaze {row['glaze_code']}" if row["glaze_code"] else "")
+        + f" | piece {row['piece_status']}"
+    )
+    for flaw in row["flaws"]:
+        lines.append(
+            f"  flaw {flaw['kind']} ({flaw['severity']}, {flaw['location']})"
+            f" {flaw['points']} points" + (f": {flaw['note']}" if flaw["note"] else "")
+        )
+    if not row["flaws"]:
+        lines.append("  no flaws found")
+    for reason in row.get("reasons", []):
+        lines.append(f"  {reason}")
+    if row["markdown_cents"]:
+        lines.append(
+            f"  markdown {format_money(int(row['markdown_cents']))}"
+            + (" applied to shelf price" if row["price_applied"] else "")
+        )
+    if row["disposition_on"]:
+        lines.append(
+            f"  {row['disposition']} {row['disposition_on']}"
+            + (f": {row['disposition_note']}" if row["disposition_note"] else "")
+        )
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def quality_flaw_text(report: dict[str, Any]) -> str:
+    lines = [f"flaws across {report['inspections']} inspections:"]
+    for kind, bucket in sorted(
+        report["by_kind"].items(), key=lambda item: -int(item[1]["flaws"])
+    ):
+        lines.append(
+            f"  {kind}: {bucket['flaws']} flaws"
+            f" ({bucket['major']} major, {bucket['points']} points)"
+        )
+    for label, mapping in (("glaze", report["by_glaze"]), ("clay", report["by_clay"])):
+        for key, bucket in sorted(mapping.items()):
+            lines.append(
+                f"  {label} {key}: {bucket['flaws']} flaws on"
+                f" {bucket['inspections_with_flaws']} pieces"
+            )
+    return "\n".join(lines)
+
+
+def quality_summary_text(summary: dict[str, Any]) -> str:
+    by_grade = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_grade"].items())) or "none"
+    )
+    return (
+        f"quality: {summary['inspections']} inspections ({by_grade});"
+        f" {summary['pending_disposition']} awaiting disposition;"
+        f" markdowns {format_money(int(summary['markdown_cents']))};"
+        f" {summary['seconds_on_shelf']} seconds on shelf worth"
+        f" {format_money(int(summary['seconds_value_cents']))};"
+        f" {summary['uninspected_finished']} finished uninspected;"
+        f" {summary['food_ware_demoted']} demoted from food ware"
+    )

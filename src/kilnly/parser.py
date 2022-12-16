@@ -1663,6 +1663,43 @@ def build_parser() -> argparse.ArgumentParser:
         sub = ext_sub.add_parser(action, help=help_text)
         sub.add_argument("--on", default="", help="ISO report date")
 
+    quality = commands.add_parser("quality", help="finished-ware grading")
+    quality_sub = quality.add_subparsers(dest="subcommand", required=True)
+    add = quality_sub.add_parser("inspect", help="inspect and grade a piece")
+    add.add_argument("code", help="inspection code")
+    add.add_argument("--piece", required=True, help="piece code or id")
+    add.add_argument(
+        "--flaw",
+        action="append",
+        default=[],
+        help="kind:severity:location, repeatable",
+    )
+    add.add_argument("--inspector", default="")
+    add.add_argument("--base-price", default="", help="undiscounted dollars")
+    add.add_argument("--on", default="", help="ISO inspection date")
+    add.add_argument("--notes", default="")
+    sub = quality_sub.add_parser("show", help="show one inspection")
+    sub.add_argument("ref", help="inspection code or id")
+    listing = quality_sub.add_parser("list", help="list inspections")
+    listing.add_argument("--grade", default="")
+    listing.add_argument("--disposition", default="")
+    listing.add_argument("--piece", default="")
+    listing.add_argument("--all", action="store_true", help="include superseded")
+    sub = quality_sub.add_parser("piece", help="latest grade for a piece")
+    sub.add_argument("ref", help="piece code or id")
+    sub = quality_sub.add_parser("disposition", help="accept, refire or break")
+    sub.add_argument("ref", help="inspection code or id")
+    sub.add_argument("--action", required=True, choices=["accept", "refire", "break"])
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    for action, help_text in (
+        ("uninspected", "finished ware with no grade"),
+        ("seconds", "seconds and thirds on the shelf"),
+        ("flaws", "flaw report by kind, glaze and clay"),
+        ("summary", "grading summary"),
+    ):
+        quality_sub.add_parser(action, help=help_text)
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")
