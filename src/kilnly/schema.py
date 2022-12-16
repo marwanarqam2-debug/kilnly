@@ -1464,6 +1464,59 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v28: finished-ware quality inspections and flaws.
+    [
+        """
+        CREATE TABLE quality_inspections (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            inspector TEXT NOT NULL DEFAULT '',
+            inspected_on TEXT NOT NULL,
+            grade TEXT NOT NULL
+                CHECK (grade IN ('first', 'second', 'third', 'reject')),
+            points INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
+            base_price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (base_price_cents >= 0),
+            adjusted_price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (adjusted_price_cents >= 0),
+            price_applied INTEGER NOT NULL DEFAULT 0
+                CHECK (price_applied IN (0, 1)),
+            food_safe_after INTEGER NOT NULL DEFAULT 1
+                CHECK (food_safe_after IN (0, 1)),
+            refireable INTEGER NOT NULL DEFAULT 0
+                CHECK (refireable IN (0, 1)),
+            disposition TEXT NOT NULL DEFAULT 'pending'
+                CHECK (disposition IN ('pending', 'accepted', 'refire',
+                                       'broken', 'superseded')),
+            disposition_on TEXT,
+            disposition_note TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE quality_flaws (
+            id INTEGER PRIMARY KEY,
+            inspection_id INTEGER NOT NULL
+                REFERENCES quality_inspections(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('crazing', 'pinholing', 'crawling',
+                                'blistering', 'glaze_run',
+                                'colour_variation', 'kiln_mark',
+                                'stilt_mark', 'warping', 's_crack',
+                                'dunting', 'bloating', 'chip',
+                                'underfired', 'overfired')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'moderate', 'major')),
+            location TEXT NOT NULL DEFAULT 'outside'
+                CHECK (location IN ('inside', 'outside', 'rim', 'foot',
+                                    'base', 'handle', 'whole')),
+            points INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
+            note TEXT NOT NULL DEFAULT ''
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1539,5 +1592,7 @@ TABLES = frozenset(
         "repair_jobs",
         "repair_materials",
         "repair_events",
+        "quality_inspections",
+        "quality_flaws",
     }
 )

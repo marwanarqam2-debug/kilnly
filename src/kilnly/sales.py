@@ -27,7 +27,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import billing, exhibitions, members, pieces
+from . import billing, exhibitions, grading, members, pieces
 from .errors import (
     ConflictError,
     NotFoundError,
@@ -190,6 +190,7 @@ def consign_piece(
                 f" {exhibited['exhibition_code']}; it cannot be consigned"
             )
         asking = asking_cents or int(piece["price_cents"])
+        grading.require_saleable(store, piece, asking)
         if asking <= 0:
             raise ValidationError(
                 "consigning needs an asking price (set one at finish"
@@ -265,6 +266,9 @@ def sell_consigned(
             raise ValidationError("sale date is before the consignment date")
         venue = get_venue(store, int(consignment["venue_id"]))
         price = price_cents or int(consignment["asking_cents"])
+        grading.require_saleable(
+            store, pieces.get_piece(store, int(consignment["piece_id"])), price
+        )
         commission, payout = _split(price, int(venue["commission_tenths"]))
         store.conn.execute(
             "UPDATE consignments SET status = 'sold', sold_on = ?,"
@@ -473,6 +477,7 @@ def record_sale(
                 " from the studio shelf"
             )
         list_price = price_cents or int(piece["price_cents"])
+        grading.require_saleable(store, piece, list_price)
         if list_price <= 0:
             raise ValidationError(
                 "selling needs a price (set one at finish or pass --price)"
