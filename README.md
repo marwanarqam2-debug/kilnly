@@ -166,6 +166,14 @@ Add `--json` before the command for machine-readable output.
   quality-check rework loop, a 180-day warranty with free claim
   rework, and abandonment of uncollected repairs.
 
+- **Finished-ware quality grading**: inspections score every flaw
+  (kind, severity, location) and grade ware first, second, third or
+  reject; seconds/thirds are marked down 25%/50% on the shelf and
+  cannot be priced back up at sale or consignment, rejects do not
+  sell at all, food-contact glaze faults demote food ware, and
+  refireable faults go back to glazed at the restored base price.
+  Uninspected, seconds, flaw-by-glaze/clay and summary reports.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

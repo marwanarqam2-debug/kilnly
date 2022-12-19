@@ -73,6 +73,8 @@ src/kilnly/
   handlers_shipping.py shipment CLI handlers
   repairs.py ware repair methods, curing, warranty
   handlers_repairs.py repair CLI handlers
+  grading.py       finished-ware quality grading, sale gates
+  handlers_grading.py quality CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

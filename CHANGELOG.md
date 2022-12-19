@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.29.0] - 2023-12-24
+
+### Added
+
+- Finished-ware quality grading: inspections of glaze-fired and finished ware record each flaw (kind, severity, location), score it, and grade the piece first, second, third or reject — major structural damage rejects on its own, and food-contact glaze faults on the inside demote food ware permanently.
+- Grades move money and gate sales: seconds are marked down 25% and thirds 50% on the shelf price (base kept for re-inspection), retail and consignment refuse to price above the graded price, and rejects cannot sell or consign at all.
+- Dispositions accept saleable ware, send refireable glaze faults back to glazed at the restored base price, or break rejects with a note; re-inspection supersedes the previous verdict. Uninspected-finished, seconds-inventory, flaw-by-glaze/clay and summary reports included.
+
 ## [0.28.0] - 2023-12-24
 
 ### Added
