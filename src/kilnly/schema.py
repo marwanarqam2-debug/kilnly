@@ -1517,6 +1517,74 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v29: firing energy metering, meter readings, allocations.
+    [
+        """
+        CREATE TABLE firing_energy (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            firing_id INTEGER NOT NULL UNIQUE REFERENCES firings(id),
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            unit TEXT NOT NULL
+                CHECK (unit IN ('kwh', 'cubic_metre', 'kg')),
+            start_milliunits INTEGER NOT NULL
+                CHECK (start_milliunits >= 0),
+            end_milliunits INTEGER NOT NULL CHECK (end_milliunits >= 0),
+            used_milliunits INTEGER NOT NULL CHECK (used_milliunits > 0),
+            estimated_milliunits INTEGER
+                CHECK (estimated_milliunits IS NULL
+                       OR estimated_milliunits >= 0),
+            variance_tenths INTEGER,
+            verdict TEXT NOT NULL DEFAULT 'unestimated'
+                CHECK (verdict IN ('within', 'over', 'under',
+                                   'unestimated')),
+            rate_cents_per_unit INTEGER NOT NULL DEFAULT 0
+                CHECK (rate_cents_per_unit >= 0),
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'recorded'
+                CHECK (status IN ('recorded', 'allocated', 'invoiced')),
+            recorded_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (end_milliunits > start_milliunits)
+        )
+        """,
+        """
+        CREATE TABLE meter_readings (
+            id INTEGER PRIMARY KEY,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            unit TEXT NOT NULL
+                CHECK (unit IN ('kwh', 'cubic_metre', 'kg')),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('firing_start', 'firing_end',
+                                'replacement', 'amendment')),
+            reading_milliunits INTEGER NOT NULL
+                CHECK (reading_milliunits >= 0),
+            firing_id INTEGER REFERENCES firings(id),
+            read_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE energy_allocations (
+            id INTEGER PRIMARY KEY,
+            firing_energy_id INTEGER NOT NULL
+                REFERENCES firing_energy(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            basis_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (basis_fee_cents >= 0),
+            share_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (share_tenths >= 0),
+            allocated_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (allocated_cents >= 0),
+            invoice_id INTEGER REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            UNIQUE (firing_energy_id, piece_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1594,5 +1662,8 @@ TABLES = frozenset(
         "repair_events",
         "quality_inspections",
         "quality_flaws",
+        "firing_energy",
+        "meter_readings",
+        "energy_allocations",
     }
 )
