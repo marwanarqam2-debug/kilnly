@@ -1700,6 +1700,43 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         quality_sub.add_parser(action, help=help_text)
 
+    energy_cmd = commands.add_parser("energy", help="firing energy metering")
+    energy_sub = energy_cmd.add_subparsers(dest="subcommand", required=True)
+    add = energy_sub.add_parser("record", help="meter a finished firing")
+    add.add_argument("code", help="energy record code")
+    add.add_argument("--firing", required=True, help="firing code or id")
+    add.add_argument("--start", required=True, help="meter reading before")
+    add.add_argument("--end", required=True, help="meter reading after")
+    add.add_argument("--rate", default="", help="tariff dollars per unit")
+    add.add_argument("--meter-replaced", action="store_true")
+    add.add_argument("--on", default="", help="ISO recorded date")
+    add.add_argument("--notes", default="")
+    sub = energy_sub.add_parser("show", help="show one energy record")
+    sub.add_argument("ref", help="energy code or id")
+    listing = energy_sub.add_parser("list", help="list energy records")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kiln", default="")
+    listing.add_argument("--verdict", default="")
+    sub = energy_sub.add_parser("amend", help="correct the end reading")
+    sub.add_argument("ref", help="energy code or id")
+    sub.add_argument("--end", required=True, help="corrected end reading")
+    sub.add_argument("--note", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = energy_sub.add_parser("allocate", help="split cost over the load")
+    sub.add_argument("ref", help="energy code or id")
+    sub = energy_sub.add_parser("invoice", help="invoice owners once")
+    sub.add_argument("ref", help="energy code or id")
+    sub.add_argument("--on", default="", help="ISO invoice date")
+    sub = energy_sub.add_parser("readings", help="kiln meter readings")
+    sub.add_argument("--kiln", required=True, help="kiln code or id")
+    for action, help_text in (
+        ("unmetered", "finished firings with no meter record"),
+        ("variance", "actual vs estimate trend per kiln"),
+        ("members", "allocated energy cost per member"),
+        ("summary", "energy summary"),
+    ):
+        energy_sub.add_parser(action, help=help_text)
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

@@ -2295,3 +2295,111 @@ def quality_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['uninspected_finished']} finished uninspected;"
         f" {summary['food_ware_demoted']} demoted from food ware"
     )
+
+
+def _variance_text(row: dict[str, Any]) -> str:
+    if row["variance_tenths"] is None:
+        return "no estimate"
+    tenths = int(row["variance_tenths"])
+    sign = "+" if tenths > 0 else ""
+    return f"{sign}{tenths // 10}.{abs(tenths) % 10}% vs estimate ({row['verdict']})"
+
+
+def firing_energy_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"firing {row['firing_code']}",
+        f"kiln {row['kiln_code']}",
+        str(row["used"]),
+        _variance_text(row),
+        str(row["status"]),
+    ]
+    if row["cost_cents"]:
+        parts.append(format_money(int(row["cost_cents"])))
+    if row.get("invoice_ids"):
+        parts.append("invoices " + ", ".join(f"#{i}" for i in row["invoice_ids"]))
+    return " | ".join(parts)
+
+
+def firing_energy_text(row: dict[str, Any]) -> str:
+    lines = [firing_energy_line(row)]
+    lines.append(
+        f"  meter {row['start_milliunits'] / 1000:.3f} ->"
+        f" {row['end_milliunits'] / 1000:.3f} {row['unit']}"
+        f" | load {row['load_code']} | schedule {row['schedule_code']}"
+        f" | recorded {row['recorded_on']}"
+    )
+    if row["estimated_milliunits"]:
+        lines.append(
+            f"  estimated {row['estimated_milliunits'] / 1000:.3f}"
+            f" {row['unit']}, used {row['used']}"
+        )
+    if row["rate_cents_per_unit"]:
+        lines.append(
+            f"  tariff {format_money(int(row['rate_cents_per_unit']))}"
+            f"/{row['unit']} | cost {format_money(int(row['cost_cents']))}"
+        )
+    for allocation in row["allocations"]:
+        lines.append(
+            f"  {allocation['piece_code']} ({allocation['member_code']}):"
+            f" {format_money(int(allocation['allocated_cents']))}"
+            f" of {format_money(int(row['cost_cents']))}"
+            + (
+                f" | invoice #{allocation['invoice_id']}"
+                if allocation["invoice_id"]
+                else ""
+            )
+        )
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def meter_reading_line(row: dict[str, Any]) -> str:
+    parts = [
+        str(row["kiln_code"]),
+        str(row["kind"]),
+        str(row["reading"]),
+        str(row["read_on"]),
+    ]
+    if row["note"]:
+        parts.append(str(row["note"]))
+    return " | ".join(parts)
+
+
+def energy_variance_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"kiln {row['kiln_code']}",
+        f"{row['firings']} metered firings",
+        f"used {row['used_milliunits'] / 1000:.3f} {row['unit']}",
+        f"cost {format_money(int(row['cost_cents']))}",
+    ]
+    if row["average_variance_tenths"] is not None:
+        tenths = int(row["average_variance_tenths"])
+        parts.append(f"average variance {tenths // 10}.{abs(tenths) % 10}%")
+    if row["over"]:
+        parts.append(f"{row['over']} over estimate")
+    if row["ageing_warning"]:
+        parts.append("WARNING variance creeping up; elements ageing")
+    return " | ".join(parts)
+
+
+def energy_member_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['member_code']} | {row['pieces']} pieces | allocated"
+        f" {format_money(int(row['allocated_cents']))} | invoiced"
+        f" {format_money(int(row['invoiced_cents']))}"
+    )
+
+
+def energy_summary_text(summary: dict[str, Any]) -> str:
+    by_verdict = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_verdict"].items()))
+        or "none"
+    )
+    return (
+        f"energy: {summary['records']} metered firings ({by_verdict});"
+        f" total cost {format_money(int(summary['total_cost_cents']))},"
+        f" allocated {format_money(int(summary['allocated_cents']))};"
+        f" {summary['unmetered_firings']} finished firings unmetered"
+    )
