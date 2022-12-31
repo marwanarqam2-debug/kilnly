@@ -75,6 +75,8 @@ src/kilnly/
   handlers_repairs.py repair CLI handlers
   grading.py       finished-ware quality grading, sale gates
   handlers_grading.py quality CLI handlers
+  energy.py        firing energy metering, variance, allocation
+  handlers_energy.py energy CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

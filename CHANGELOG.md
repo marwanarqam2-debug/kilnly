@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.30.0] - 2023-12-24
+
+### Added
+
+- Firing energy metering: each finished firing (completed, failed or aborted) is metered once from the kiln's cumulative meter — kWh for electric, cubic metres of gas, kilograms of wood, all in integer milli-units — with meter continuity enforced and replaced meters requiring a note.
+- Actual use is priced at a tariff and compared with the schedule estimate; variance beyond 15% is flagged, and the per-kiln variance report warns when over-estimate creep suggests ageing elements. Mis-read meters can be amended before allocation, never after.
+- Energy cost is allocated across the load by each piece's firing-fee share in exact cents (largest remainder) and invoiced to owners exactly once; unmetered-firing and per-member totals reports included.
+
 ## [0.29.0] - 2023-12-24
 
 ### Added

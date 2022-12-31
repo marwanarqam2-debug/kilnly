@@ -174,6 +174,13 @@ Add `--json` before the command for machine-readable output.
   refireable faults go back to glazed at the restored base price.
   Uninspected, seconds, flaw-by-glaze/clay and summary reports.
 
+- **Firing energy metering**: finished firings are metered from the
+  kiln's cumulative meter (kWh/gas/wood in milli-units, continuity
+  enforced, replaced meters noted), priced at a tariff and compared
+  with the schedule estimate — variance past 15% flags, and creeping
+  over-estimate warns of ageing elements. Cost allocates over the
+  load by firing-fee share in exact cents and invoices owners once.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
