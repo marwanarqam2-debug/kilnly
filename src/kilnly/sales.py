@@ -68,6 +68,17 @@ def _live_consignment(store: Store, piece_id: int) -> dict[str, Any] | None:
     )
 
 
+def _live_set_code(store: Store, piece_id: int) -> str | None:
+    row = store.one(
+        "SELECT s.code AS code FROM ware_set_items i"
+        " JOIN ware_sets s ON s.id = i.set_id"
+        " WHERE i.piece_id = ? AND i.status = 'in_set'"
+        " AND s.status IN ('building', 'complete')",
+        (piece_id,),
+    )
+    return str(row["code"]) if row else None
+
+
 # ----------------------------------------------------------------- venues
 
 
@@ -188,6 +199,12 @@ def consign_piece(
             raise ConflictError(
                 f"piece {piece['code']} is {exhibited['status']} at"
                 f" {exhibited['exhibition_code']}; it cannot be consigned"
+            )
+        set_code = _live_set_code(store, int(piece["id"]))
+        if set_code is not None:
+            raise ConflictError(
+                f"piece {piece['code']} is in live set {set_code}; the"
+                " set sells whole or is broken up first"
             )
         asking = asking_cents or int(piece["price_cents"])
         grading.require_saleable(store, piece, asking)
@@ -448,6 +465,7 @@ def record_sale(
     discount: float = 0.0,
     method: str = "card",
     on: str | date | None = None,
+    via_set: bool = False,
 ) -> dict[str, Any]:
     """Sell a finished piece over the studio counter."""
     buyer = require_text(buyer, "buyer")
@@ -476,6 +494,13 @@ def record_sale(
                 f" {exhibited['exhibition_code']}; it cannot be sold"
                 " from the studio shelf"
             )
+        if not via_set:
+            set_code = _live_set_code(store, int(piece["id"]))
+            if set_code is not None:
+                raise ConflictError(
+                    f"piece {piece['code']} is in live set {set_code};"
+                    " the set sells whole or is broken up first"
+                )
         list_price = price_cents or int(piece["price_cents"])
         grading.require_saleable(store, piece, list_price)
         if list_price <= 0:

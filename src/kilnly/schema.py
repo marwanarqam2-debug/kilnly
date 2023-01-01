@@ -1585,6 +1585,58 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v30: matched ware sets with target composition.
+    [
+        """
+        CREATE TABLE ware_sets (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'building'
+                CHECK (status IN ('building', 'complete', 'sold',
+                                  'broken_up')),
+            bundle_discount_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (bundle_discount_tenths BETWEEN 0 AND 300),
+            allow_mixed INTEGER NOT NULL DEFAULT 0
+                CHECK (allow_mixed IN (0, 1)),
+            created_on TEXT NOT NULL,
+            sold_on TEXT,
+            buyer TEXT NOT NULL DEFAULT '',
+            sold_price_cents INTEGER
+                CHECK (sold_price_cents IS NULL OR sold_price_cents >= 0),
+            closed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE ware_set_targets (
+            id INTEGER PRIMARY KEY,
+            set_id INTEGER NOT NULL REFERENCES ware_sets(id),
+            form TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 100),
+            UNIQUE (set_id, form)
+        )
+        """,
+        """
+        CREATE TABLE ware_set_items (
+            id INTEGER PRIMARY KEY,
+            set_id INTEGER NOT NULL REFERENCES ware_sets(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            status TEXT NOT NULL DEFAULT 'in_set'
+                CHECK (status IN ('in_set', 'removed', 'sold')),
+            allocated_price_cents INTEGER
+                CHECK (allocated_price_cents IS NULL
+                       OR allocated_price_cents >= 0),
+            added_on TEXT NOT NULL,
+            removed_on TEXT,
+            remove_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (set_id, piece_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1665,5 +1717,8 @@ TABLES = frozenset(
         "firing_energy",
         "meter_readings",
         "energy_allocations",
+        "ware_sets",
+        "ware_set_targets",
+        "ware_set_items",
     }
 )
