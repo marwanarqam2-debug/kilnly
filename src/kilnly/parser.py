@@ -1737,6 +1737,53 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         energy_sub.add_parser(action, help=help_text)
 
+    ware_set = commands.add_parser("set", help="matched ware sets")
+    set_sub = ware_set.add_subparsers(dest="subcommand", required=True)
+    add = set_sub.add_parser("add", help="declare a set and its composition")
+    add.add_argument("code", help="set code")
+    add.add_argument("--name", required=True)
+    add.add_argument("--member", required=True, help="maker code or id")
+    add.add_argument(
+        "--target",
+        action="append",
+        required=True,
+        help="form:quantity, repeatable",
+    )
+    add.add_argument("--bundle-discount", default="", help="percent, max 30")
+    add.add_argument("--allow-mixed", action="store_true")
+    add.add_argument("--on", default="", help="ISO created date")
+    add.add_argument("--notes", default="")
+    sub = set_sub.add_parser("show", help="show one set")
+    sub.add_argument("ref", help="set code or id")
+    listing = set_sub.add_parser("list", help="list sets")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--member", default="")
+    for action, help_text in (
+        ("add-piece", "add a matching finished piece"),
+        ("remove-piece", "take a piece out of a live set"),
+    ):
+        sub = set_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="set code or id")
+        sub.add_argument("--piece", required=True, help="piece code or id")
+        sub.add_argument("--note", default="")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = set_sub.add_parser("replace", help="swap a piece for a matching one")
+    sub.add_argument("ref", help="set code or id")
+    sub.add_argument("--piece", required=True, help="piece leaving")
+    sub.add_argument("--replacement", required=True, help="piece joining")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = set_sub.add_parser("sell", help="sell a complete set whole")
+    sub.add_argument("ref", help="set code or id")
+    sub.add_argument("--buyer", required=True)
+    sub.add_argument("--method", default="card", choices=["cash", "card", "transfer"])
+    sub.add_argument("--on", default="", help="ISO sale date")
+    sub = set_sub.add_parser("break-up", help="dissolve a live set")
+    sub.add_argument("ref", help="set code or id")
+    sub.add_argument("--note", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    set_sub.add_parser("summary", help="sets summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

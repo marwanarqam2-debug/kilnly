@@ -2403,3 +2403,69 @@ def energy_summary_text(summary: dict[str, Any]) -> str:
         f" allocated {format_money(int(summary['allocated_cents']))};"
         f" {summary['unmetered_firings']} finished firings unmetered"
     )
+
+
+def set_line(row: dict[str, Any]) -> str:
+    composition = ", ".join(
+        f"{entry['have']}/{entry['target']} {entry['form']}"
+        for entry in row["composition"]
+    )
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["name"]),
+        str(row["member_code"]),
+        str(row["status"]),
+        composition,
+    ]
+    if row["set_price_cents"]:
+        parts.append(format_money(int(row["set_price_cents"])))
+    if row["allow_mixed"]:
+        parts.append("mixed")
+    if row["status"] == "sold" and row["buyer"]:
+        parts.append(f"sold to {row['buyer']}")
+    return " | ".join(parts)
+
+
+def set_text(row: dict[str, Any]) -> str:
+    lines = [set_line(row)]
+    if row["pieces_value_cents"]:
+        lines.append(
+            f"  pieces {format_money(int(row['pieces_value_cents']))}"
+            f" less bundle discount"
+            f" {format_money(int(row['bundle_discount_cents']))}"
+            f" = {format_money(int(row['set_price_cents']))}"
+        )
+    for item in row["items"]:
+        line = (
+            f"  {item['piece_code']} {item['form']}"
+            f" {item['clay_code']}/{item['glaze_code'] or 'unglazed'}"
+            f" {format_money(int(item['price_cents']))} ({item['status']})"
+        )
+        if item["allocated_price_cents"] is not None:
+            line += f" allocated {format_money(int(item['allocated_price_cents']))}"
+        lines.append(line)
+    missing = [
+        f"{entry['missing']} {entry['form']}"
+        for entry in row["composition"]
+        if entry["missing"]
+    ]
+    if missing and row["status"] in ("building", "complete"):
+        lines.append(f"  still needs {', '.join(missing)}")
+    if row.get("sale_ids"):
+        lines.append("  sales " + ", ".join(f"#{i}" for i in row["sale_ids"]))
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def sets_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"sets: {summary['sets']} ({by_status});"
+        f" {summary['pieces_in_sets']} pieces in live sets worth"
+        f" {format_money(int(summary['live_value_cents']))};"
+        f" sold {format_money(int(summary['sold_value_cents']))};"
+        f" {len(summary['incomplete'])} incomplete"
+    )

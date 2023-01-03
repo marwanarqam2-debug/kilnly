@@ -41,6 +41,7 @@ from . import (
     handlers_reclaim,
     handlers_repairs,
     handlers_sales,
+    handlers_sets,
     handlers_shelves,
     handlers_shipping,
     handlers_tiles,
@@ -93,6 +94,7 @@ HANDLERS: dict[str, Handler] = {
     "repair": handlers_repairs.repair_handler,
     "quality": handlers_grading.quality_handler,
     "energy": handlers_energy.energy_handler,
+    "set": handlers_sets.set_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -264,6 +266,9 @@ READ_ONLY = {
     ("energy", "variance"),
     ("energy", "members"),
     ("energy", "summary"),
+    ("set", "show"),
+    ("set", "list"),
+    ("set", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
