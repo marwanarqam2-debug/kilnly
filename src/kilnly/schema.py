@@ -1637,6 +1637,66 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v31: tool lending library.
+    [
+        """
+        CREATE TABLE studio_tools (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'other'
+                CHECK (kind IN ('banding_wheel', 'bat', 'rib', 'calipers',
+                                'extruder_die', 'trimming_tool',
+                                'glaze_tool', 'kiln_tool', 'other')),
+            condition TEXT NOT NULL DEFAULT 'good'
+                CHECK (condition IN ('good', 'fair', 'poor', 'damaged')),
+            status TEXT NOT NULL DEFAULT 'available'
+                CHECK (status IN ('available', 'on_loan', 'maintenance',
+                                  'lost', 'retired')),
+            replacement_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (replacement_cents >= 0),
+            loan_days INTEGER NOT NULL DEFAULT 7
+                CHECK (loan_days BETWEEN 1 AND 90),
+            daily_fine_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (daily_fine_cents >= 0),
+            acquired_on TEXT NOT NULL,
+            last_serviced_on TEXT,
+            service_interval_days INTEGER NOT NULL DEFAULT 0
+                CHECK (service_interval_days >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE tool_loans (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            tool_id INTEGER NOT NULL REFERENCES studio_tools(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'out'
+                CHECK (status IN ('out', 'returned', 'lost')),
+            checked_out_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            returned_on TEXT,
+            condition_out TEXT NOT NULL
+                CHECK (condition_out IN ('good', 'fair', 'poor', 'damaged')),
+            condition_in TEXT
+                CHECK (condition_in IN ('good', 'fair', 'poor', 'damaged')),
+            renewals INTEGER NOT NULL DEFAULT 0 CHECK (renewals >= 0),
+            overdue_days INTEGER NOT NULL DEFAULT 0
+                CHECK (overdue_days >= 0),
+            fine_cents INTEGER NOT NULL DEFAULT 0 CHECK (fine_cents >= 0),
+            damage_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (damage_cents >= 0),
+            charge_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (charge_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX tool_loans_live_tool"
+        " ON tool_loans (tool_id) WHERE status = 'out'",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1720,5 +1780,7 @@ TABLES = frozenset(
         "ware_sets",
         "ware_set_targets",
         "ware_set_items",
+        "studio_tools",
+        "tool_loans",
     }
 )
