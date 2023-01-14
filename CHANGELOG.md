@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.31.0] - 2023-12-24
+
+### Added
+
+- Matched ware sets: a set declares its target composition by form (six plates, six bowls) and only finished ware from its maker, in a form it still needs, matching the clay and glaze already in the set, can join — unless declared mixed. Graded rejects and consigned ware cannot join, and a piece sits in one live set at a time.
+- A piece in a live set cannot be sold or consigned alone; the set sells whole at its bundle-discounted price (discount capped at 30%) with the price allocated back across pieces in exact cents as ordinary retail sales, or is broken up with a note. Replacement swaps a piece for a matching one keeping the set complete; completeness is always derived from targets.
+
 ## [0.30.0] - 2023-12-24
 
 ### Added

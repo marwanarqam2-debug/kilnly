@@ -181,6 +181,13 @@ Add `--json` before the command for machine-readable output.
   over-estimate warns of ageing elements. Cost allocates over the
   load by firing-fee share in exact cents and invoices owners once.
 
+- **Matched ware sets**: dinner services and tea sets with a target
+  composition by form; only the maker's finished ware matching the
+  set's clay and glaze joins (rejects and consigned ware refused),
+  a live set's pieces cannot sell alone, and a complete set sells
+  whole at a capped bundle discount allocated in exact cents as
+  ordinary retail sales — or breaks up with a note.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

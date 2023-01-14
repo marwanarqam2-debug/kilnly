@@ -77,6 +77,8 @@ src/kilnly/
   handlers_grading.py quality CLI handlers
   energy.py        firing energy metering, variance, allocation
   handlers_energy.py energy CLI handlers
+  ware_sets.py     matched ware sets, composition, whole-set sale
+  handlers_sets.py set CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
