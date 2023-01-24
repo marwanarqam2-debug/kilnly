@@ -23,5 +23,7 @@ jobs:
           ruff format --check src tests
       - name: Type check
         run: mypy src
+      - name: Audit dependencies
+        run: pip-audit -r requirements-dev.txt
       - name: Test
         run: python -m pytest -q --cov=src/kilnly --cov-fail-under=90
