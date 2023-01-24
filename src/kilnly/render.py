@@ -2469,3 +2469,69 @@ def sets_summary_text(summary: dict[str, Any]) -> str:
         f" sold {format_money(int(summary['sold_value_cents']))};"
         f" {len(summary['incomplete'])} incomplete"
     )
+
+
+def tool_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["name"]),
+        str(row["kind"]),
+        str(row["condition"]),
+        str(row["status"]),
+        f"{row['loan_days']}d loans",
+    ]
+    if row["replacement_cents"]:
+        parts.append(f"replacement {format_money(int(row['replacement_cents']))}")
+    if row["daily_fine_cents"]:
+        parts.append(f"fine {format_money(int(row['daily_fine_cents']))}/day")
+    if row.get("borrower_code"):
+        parts.append(f"out to {row['borrower_code']} ({row['open_loan_code']})")
+    if row.get("service_due_on"):
+        parts.append(f"service due {row['service_due_on']}")
+    if row.get("days_overdue"):
+        parts.append(f"{row['days_overdue']}d overdue for service")
+    return " | ".join(parts)
+
+
+def tool_loan_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"{row['tool_code']} to {row['member_code']}",
+        str(row["status"]),
+        f"out {row['checked_out_on']} due {row['due_on']}",
+    ]
+    if row["returned_on"]:
+        parts.append(f"back {row['returned_on']} {row['condition_in']}")
+    if row["overdue_days"]:
+        parts.append(f"{row['overdue_days']}d overdue")
+    if row["charge_cents"]:
+        parts.append(
+            f"charge {format_money(int(row['charge_cents']))}"
+            f" ({row['charge_state']})"
+        )
+    if row.get("invoice_id"):
+        parts.append(f"invoice #{row['invoice_id']}")
+    return " | ".join(parts)
+
+
+def tool_overdue_line(row: dict[str, Any]) -> str:
+    return (
+        tool_loan_line(row)
+        + f" | {row['days_overdue']}d overdue"
+        + f" | fine so far {format_money(int(row['fine_so_far_cents']))}"
+    )
+
+
+def tools_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"tools: {summary['tools']} ({by_status}); {summary['out']} on loan,"
+        f" {summary['overdue']} overdue,"
+        f" {summary['maintenance_due']} due maintenance;"
+        f" charges {format_money(int(summary['charges_cents']))}"
+        f" ({format_money(int(summary['uninvoiced_charges_cents']))} uninvoiced);"
+        f" replacement value"
+        f" {format_money(int(summary['replacement_value_cents']))}"
+    )
