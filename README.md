@@ -188,6 +188,13 @@ Add `--json` before the command for machine-readable output.
   whole at a capped bundle discount allocated in exact cents as
   ordinary retail sales — or breaks up with a note.
 
+- **Tool lending library**: shared tools (banding wheels, bats,
+  ribs, calipers, extruder dies) checked out to members with due
+  dates, bounded renewals, overdue fines capped at replacement
+  value, damage charges by condition lost, lost-tool replacement,
+  maintenance and service intervals blocking checkout, and charges
+  invoiced exactly once.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

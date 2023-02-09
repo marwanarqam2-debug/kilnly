@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.32.0] - 2023-12-24
+
+### Added
+
+- Tool lending library: banding wheels, bats, ribs, calipers and extruder dies registered by kind, condition and replacement value, checked out to active members with a due date from the tool's loan period. Damaged, poor, in-maintenance and service-overdue tools cannot be lent; a member holding five tools or one overdue loan cannot take another.
+- Returns price the loan: overdue fines per day capped at replacement value, damage charges by condition steps lost, poor/damaged returns routed to maintenance, lost tools charged at full replacement, renewals bounded and refused once overdue, and every charge invoiced to the member exactly once. Overdue, maintenance-due and summary reports included.
+- CI now runs pip-audit on the pinned dev tools, and Dependabot watches pip and GitHub Actions weekly.
+
 ## [0.31.0] - 2023-12-24
 
 ### Added

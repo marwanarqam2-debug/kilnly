@@ -79,6 +79,8 @@ src/kilnly/
   handlers_energy.py energy CLI handlers
   ware_sets.py     matched ware sets, composition, whole-set sale
   handlers_sets.py set CLI handlers
+  tools.py         tool lending library, fines, damage, maintenance
+  handlers_tools.py tool CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
