@@ -1853,6 +1853,88 @@ def build_parser() -> argparse.ArgumentParser:
         sub = tool_sub.add_parser(action, help=help_text)
         sub.add_argument("--on", default="", help="ISO report date")
 
+    wholesale_cmd = commands.add_parser("wholesale", help="wholesale accounts")
+    ws_sub = wholesale_cmd.add_subparsers(dest="subcommand", required=True)
+    add = ws_sub.add_parser("account-add", help="open a trade account")
+    add.add_argument("code", help="account code")
+    add.add_argument("--name", required=True)
+    add.add_argument("--kind", default="retailer")
+    add.add_argument("--contact", default="")
+    add.add_argument("--email", default="")
+    add.add_argument("--base-discount", default="", help="percent off shelf")
+    add.add_argument("--credit-limit", default="", help="dollars")
+    add.add_argument("--terms-days", type=int, default=30)
+    add.add_argument("--min-pieces", type=int, default=12)
+    add.add_argument("--min-order", default="", help="minimum gross dollars")
+    add.add_argument("--opened", default="", help="ISO opened date")
+    add.add_argument("--notes", default="")
+    sub = ws_sub.add_parser("account-show", help="show one account")
+    sub.add_argument("ref", help="account code or id")
+    listing = ws_sub.add_parser("account-list", help="list accounts")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kind", default="")
+    for action in ("account-hold", "account-reactivate", "account-close"):
+        sub = ws_sub.add_parser(action, help=f"{action} an account")
+        sub.add_argument("ref", help="account code or id")
+        sub.add_argument("--note", default="")
+    add = ws_sub.add_parser("order-create", help="draft a wholesale order")
+    add.add_argument("code", help="order code")
+    add.add_argument("--account", required=True, help="account code or id")
+    add.add_argument("--on", default="", help="ISO placed date")
+    add.add_argument("--required", default="", help="ISO required date")
+    add.add_argument("--notes", default="")
+    sub = ws_sub.add_parser("order-show", help="show one order")
+    sub.add_argument("ref", help="order code or id")
+    listing = ws_sub.add_parser("order-list", help="list orders")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--account", default="")
+    for action, help_text in (
+        ("order-add-piece", "add finished ware to a draft"),
+        ("order-remove-piece", "remove ware from a draft"),
+    ):
+        sub = ws_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="order code or id")
+        sub.add_argument("--piece", required=True, help="piece code or id")
+        if action == "order-remove-piece":
+            sub.add_argument("--note", default="")
+    for action, help_text in (
+        ("order-confirm", "confirm and reserve the ware"),
+        ("order-fulfil", "sell the ware, raise the terms invoice"),
+    ):
+        sub = ws_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="order code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = ws_sub.add_parser("order-cancel", help="cancel a draft/confirmed order")
+    sub.add_argument("ref", help="order code or id")
+    sub.add_argument("--note", required=True)
+    sub = ws_sub.add_parser("order-return", help="return unsold ware")
+    sub.add_argument("ref", help="order code or id")
+    sub.add_argument("--piece", required=True, help="piece code or id")
+    sub.add_argument("--condition", default="saleable")
+    sub.add_argument("--on", default="", help="ISO return date")
+    sub.add_argument("--note", required=True)
+    sub = ws_sub.add_parser("invoice-show", help="show one wholesale invoice")
+    sub.add_argument("ref", help="invoice code or id")
+    listing = ws_sub.add_parser("invoice-list", help="list wholesale invoices")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--account", default="")
+    sub = ws_sub.add_parser("invoice-pay", help="pay a wholesale invoice")
+    sub.add_argument("ref", help="invoice code or id")
+    sub.add_argument("--amount", required=True, help="dollars")
+    sub.add_argument("--method", default="transfer")
+    sub.add_argument("--on", default="", help="ISO paid date")
+    sub = ws_sub.add_parser("statement", help="account statement")
+    sub.add_argument("ref", help="account code or id")
+    sub.add_argument("--on", default="", help="ISO statement date")
+    for action, help_text in (
+        ("overdue", "overdue wholesale invoices"),
+        ("makers", "maker payouts on retained ware"),
+        ("summary", "wholesale summary"),
+    ):
+        sub = ws_sub.add_parser(action, help=help_text)
+        if action != "makers":
+            sub.add_argument("--on", default="", help="ISO report date")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

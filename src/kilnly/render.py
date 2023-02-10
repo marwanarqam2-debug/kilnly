@@ -2535,3 +2535,114 @@ def tools_summary_text(summary: dict[str, Any]) -> str:
         f" replacement value"
         f" {format_money(int(summary['replacement_value_cents']))}"
     )
+
+
+def wholesale_account_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["name"]),
+        str(row["kind"]),
+        str(row["status"]),
+        f"base {format_tenths(int(row['base_discount_tenths']))} off",
+        f"net {row['terms_days']}",
+        f"min {row['min_pieces']} pieces",
+    ]
+    if row["credit_limit_cents"]:
+        parts.append(f"credit {format_money(int(row['credit_limit_cents']))}")
+    if row["balance_cents"]:
+        parts.append(f"balance {format_money(int(row['balance_cents']))}")
+    return " | ".join(parts)
+
+
+def wholesale_order_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["account_code"]),
+        str(row["status"]),
+        f"{row['piece_count']} pieces",
+        f"gross {format_money(int(row['gross_cents']))}",
+        f"{format_tenths(int(row['effective_discount_tenths']))} off",
+        f"net {format_money(int(row['total_cents']))}",
+    ]
+    if row["credit_cents"]:
+        parts.append(f"credits {format_money(int(row['credit_cents']))}")
+    return " | ".join(parts)
+
+
+def wholesale_order_text(row: dict[str, Any]) -> str:
+    lines = [wholesale_order_line(row)]
+    lines.append(
+        f"  placed {row['placed_on']}"
+        + (f" required {row['required_on']}" if row["required_on"] else "")
+        + (f" fulfilled {row['fulfilled_on']}" if row["fulfilled_on"] else "")
+    )
+    for item in row["items"]:
+        line = (
+            f"  {item['piece_code']} {item['form']} ({item['maker_code']}):"
+            f" {format_money(int(item['list_cents']))} ->"
+            f" {format_money(int(item['net_cents']))} ({item['status']})"
+        )
+        if item["credit_cents"]:
+            line += f" credit {format_money(int(item['credit_cents']))}"
+        lines.append(line)
+    if row.get("invoice"):
+        lines.append("  " + wholesale_invoice_line(row["invoice"]))
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def wholesale_invoice_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["account_code"]),
+        f"order {row['order_code']}",
+        str(row["status"]),
+        f"total {format_money(int(row['total_cents']))}",
+        f"paid {format_money(int(row['paid_cents']))}",
+        f"balance {format_money(int(row['balance_cents']))}",
+        f"due {row['due_on']}",
+    ]
+    if row["credit_cents"]:
+        parts.append(f"credits {format_money(int(row['credit_cents']))}")
+    if row.get("days_overdue"):
+        parts.append(f"{row['days_overdue']}d overdue")
+    return " | ".join(parts)
+
+
+def wholesale_statement_text(row: dict[str, Any]) -> str:
+    lines = [
+        f"{row['account_code']} {row['account_name']} ({row['status']})"
+        f" | net {row['terms_days']}"
+        f" | balance {format_money(int(row['balance_cents']))}"
+        f" | overdue {format_money(int(row['overdue_cents']))}"
+    ]
+    if row["credit_owed_cents"]:
+        lines[0] += f" | credit owed {format_money(int(row['credit_owed_cents']))}"
+    for invoice in row["invoices"]:
+        lines.append("  " + wholesale_invoice_line(invoice))
+    return "\n".join(lines)
+
+
+def wholesale_maker_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['maker_code']} | {row['pieces']} pieces"
+        f" | retained {format_money(int(row['retained_cents']))}"
+        f" | studio cut {format_money(int(row['studio_cut_cents']))}"
+        f" | payout {format_money(int(row['payout_cents']))}"
+    )
+
+
+def wholesale_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"wholesale: {summary['accounts']} accounts,"
+        f" {summary['orders']} orders ({by_status});"
+        f" net {format_money(int(summary['net_cents']))},"
+        f" credits {format_money(int(summary['credits_cents']))},"
+        f" balance {format_money(int(summary['balance_cents']))},"
+        f" overdue {format_money(int(summary['overdue_cents']))}"
+        f" on {summary['overdue_invoices']} invoices"
+    )

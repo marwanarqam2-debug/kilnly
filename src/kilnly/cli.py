@@ -46,6 +46,7 @@ from . import (
     handlers_shipping,
     handlers_tiles,
     handlers_tools,
+    handlers_wholesale,
 )
 from .errors import KilnlyError, ValidationError
 from .parser import build_parser
@@ -97,6 +98,7 @@ HANDLERS: dict[str, Handler] = {
     "energy": handlers_energy.energy_handler,
     "set": handlers_sets.set_handler,
     "tool": handlers_tools.tool_handler,
+    "wholesale": handlers_wholesale.wholesale_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -278,6 +280,16 @@ READ_ONLY = {
     ("tool", "overdue"),
     ("tool", "maintenance-due"),
     ("tool", "summary"),
+    ("wholesale", "account-show"),
+    ("wholesale", "account-list"),
+    ("wholesale", "order-show"),
+    ("wholesale", "order-list"),
+    ("wholesale", "invoice-show"),
+    ("wholesale", "invoice-list"),
+    ("wholesale", "statement"),
+    ("wholesale", "overdue"),
+    ("wholesale", "makers"),
+    ("wholesale", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
