@@ -1697,6 +1697,104 @@ MIGRATIONS: list[list[str]] = [
         "CREATE UNIQUE INDEX tool_loans_live_tool"
         " ON tool_loans (tool_id) WHERE status = 'out'",
     ],
+    # v32: wholesale accounts, orders, invoices and returns.
+    [
+        """
+        CREATE TABLE wholesale_accounts (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'retailer'
+                CHECK (kind IN ('cafe', 'restaurant', 'retailer',
+                                'gallery', 'hotel', 'other')),
+            contact TEXT NOT NULL DEFAULT '',
+            email TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'on_hold', 'closed')),
+            base_discount_tenths INTEGER NOT NULL DEFAULT 200
+                CHECK (base_discount_tenths BETWEEN 0 AND 600),
+            credit_limit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (credit_limit_cents >= 0),
+            terms_days INTEGER NOT NULL DEFAULT 30
+                CHECK (terms_days BETWEEN 0 AND 90),
+            min_pieces INTEGER NOT NULL DEFAULT 12
+                CHECK (min_pieces >= 1),
+            min_order_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (min_order_cents >= 0),
+            opened_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wholesale_orders (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            account_id INTEGER NOT NULL REFERENCES wholesale_accounts(id),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'confirmed', 'fulfilled',
+                                  'partially_returned', 'returned',
+                                  'cancelled')),
+            placed_on TEXT NOT NULL,
+            required_on TEXT,
+            confirmed_on TEXT,
+            fulfilled_on TEXT,
+            discount_tenths INTEGER
+                CHECK (discount_tenths IS NULL
+                       OR discount_tenths BETWEEN 0 AND 600),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wholesale_order_items (
+            id INTEGER PRIMARY KEY,
+            order_id INTEGER NOT NULL REFERENCES wholesale_orders(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            status TEXT NOT NULL DEFAULT 'selected'
+                CHECK (status IN ('selected', 'reserved', 'fulfilled',
+                                  'returned', 'removed', 'cancelled')),
+            list_cents INTEGER NOT NULL CHECK (list_cents > 0),
+            net_cents INTEGER
+                CHECK (net_cents IS NULL OR net_cents >= 0),
+            return_condition TEXT
+                CHECK (return_condition IN ('saleable', 'damaged')),
+            credit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (credit_cents >= 0),
+            returned_on TEXT,
+            return_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (order_id, piece_id)
+        )
+        """,
+        """
+        CREATE TABLE wholesale_invoices (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            account_id INTEGER NOT NULL REFERENCES wholesale_accounts(id),
+            order_id INTEGER NOT NULL UNIQUE REFERENCES wholesale_orders(id),
+            status TEXT NOT NULL DEFAULT 'issued'
+                CHECK (status IN ('issued', 'part_paid', 'paid', 'void')),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            credit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (credit_cents >= 0),
+            issued_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wholesale_payments (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES wholesale_invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL DEFAULT 'transfer'
+                CHECK (method IN ('cash', 'card', 'transfer')),
+            paid_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1782,5 +1880,10 @@ TABLES = frozenset(
         "ware_set_items",
         "studio_tools",
         "tool_loans",
+        "wholesale_accounts",
+        "wholesale_orders",
+        "wholesale_order_items",
+        "wholesale_invoices",
+        "wholesale_payments",
     }
 )

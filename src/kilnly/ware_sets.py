@@ -31,7 +31,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import grading, members, pieces, sales
+from . import grading, members, pieces, sales, wholesale
 from .errors import (
     CompatibilityError,
     ConflictError,
@@ -282,6 +282,12 @@ def _check_piece_joins(
         raise ConflictError(
             f"piece {piece['code']} is out on consignment; it cannot"
             " join a set on the studio shelf"
+        )
+    reserved = wholesale.live_reservation_for_piece(store, int(piece["id"]))
+    if reserved is not None:
+        raise ConflictError(
+            f"piece {piece['code']} is reserved for wholesale order"
+            f" {reserved['order_code']}; it cannot join a set"
         )
     latest = grading.latest_for_piece(store, int(piece["id"]))
     if latest is not None and latest["grade"] == "reject":

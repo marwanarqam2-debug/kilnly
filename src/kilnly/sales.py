@@ -27,7 +27,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import billing, exhibitions, grading, members, pieces
+from . import billing, exhibitions, grading, members, pieces, wholesale
 from .errors import (
     ConflictError,
     NotFoundError,
@@ -205,6 +205,12 @@ def consign_piece(
             raise ConflictError(
                 f"piece {piece['code']} is in live set {set_code}; the"
                 " set sells whole or is broken up first"
+            )
+        reserved = wholesale.live_reservation_for_piece(store, int(piece["id"]))
+        if reserved is not None:
+            raise ConflictError(
+                f"piece {piece['code']} is reserved for wholesale order"
+                f" {reserved['order_code']}; it cannot be consigned"
             )
         asking = asking_cents or int(piece["price_cents"])
         grading.require_saleable(store, piece, asking)
@@ -501,6 +507,13 @@ def record_sale(
                     f"piece {piece['code']} is in live set {set_code};"
                     " the set sells whole or is broken up first"
                 )
+        reserved = wholesale.live_reservation_for_piece(store, int(piece["id"]))
+        if reserved is not None:
+            raise ConflictError(
+                f"piece {piece['code']} is reserved for wholesale order"
+                f" {reserved['order_code']} ({reserved['account_code']});"
+                " it is not for retail sale"
+            )
         list_price = price_cents or int(piece["price_cents"])
         grading.require_saleable(store, piece, list_price)
         if list_price <= 0:
