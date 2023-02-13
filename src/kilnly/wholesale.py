@@ -466,13 +466,14 @@ def _check_piece_available(
             f"piece {piece['code']} is already promised to wholesale"
             f" order {promised['code']}"
         )
+    # Graded rejects never sell; seconds join at their graded price,
+    # which is the shelf price the inspection already set. Checked
+    # before the price, since a reject's shelf price is zeroed.
+    grading.require_saleable(store, piece, int(piece["price_cents"]))
     if int(piece["price_cents"]) <= 0:
         raise ValidationError(
             f"piece {piece['code']} has no shelf price to discount from"
         )
-    # Graded rejects never sell; seconds join at their graded price,
-    # which is the shelf price the inspection already set.
-    grading.require_saleable(store, piece, int(piece["price_cents"]))
 
 
 def add_piece(
