@@ -81,6 +81,8 @@ src/kilnly/
   handlers_sets.py set CLI handlers
   tools.py         tool lending library, fines, damage, maintenance
   handlers_tools.py tool CLI handlers
+  wholesale.py     wholesale accounts, tiers, terms, returns
+  handlers_wholesale.py wholesale CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -195,6 +195,14 @@ Add `--json` before the command for machine-readable output.
   maintenance and service intervals blocking checkout, and charges
   invoiced exactly once.
 
+- **Wholesale accounts**: trade buyers (cafes, retailers) with
+  volume-tier discounts, order minimums, credit limits and
+  net-terms invoicing; confirmed orders reserve finished ware
+  against retail, consignment and sets, graded rejects never go
+  wholesale and seconds go at their graded price, unsold ware
+  returns for credit inside sixty days, and statements and maker
+  payouts track what is owed.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

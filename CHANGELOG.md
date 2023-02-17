@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.33.0] - 2023-12-24
+
+### Added
+
+- Wholesale accounts for cafes, restaurants and retailers: base trade discount deepened by volume tiers (gross value or piece count, capped at 60%), credit limits, net terms and order minimums. Orders draft from finished ware only — consigned, in-set, exhibited or already-promised pieces cannot join, graded rejects cannot join at all and seconds join at their graded price — and confirming re-checks every piece and price, enforces minimums and credit, and reserves the ware against retail sale, consignment and set membership.
+- Fulfilment sells each piece at its exact allocated share of the discounted total and raises one net-terms invoice; payments refuse overpayment, statements show balance, overdue and credit owed, and unsold ware returns inside sixty days at full credit saleable (restocked) or half credit damaged (broken). Maker payouts follow retained net less the studio cut.
+
 ## [0.32.0] - 2023-12-24
 
 ### Added
