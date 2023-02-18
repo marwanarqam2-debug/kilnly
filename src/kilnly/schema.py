@@ -1795,6 +1795,89 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v33: glaze waste drums, inspections and disposal manifests.
+    [
+        """
+        CREATE TABLE waste_drums (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            hazard_class TEXT NOT NULL
+                CHECK (hazard_class IN ('lead_glaze', 'cadmium_glaze',
+                                        'toxic_glaze', 'corrosive',
+                                        'silica_slurry',
+                                        'contaminated_clay', 'general')),
+            status TEXT NOT NULL DEFAULT 'filling'
+                CHECK (status IN ('filling', 'sealed', 'quarantined',
+                                  'collected', 'disposed')),
+            status_before_quarantine TEXT
+                CHECK (status_before_quarantine IN ('filling', 'sealed')),
+            capacity_tenths INTEGER NOT NULL CHECK (capacity_tenths > 0),
+            location TEXT NOT NULL DEFAULT 'chemical_store'
+                CHECK (location IN ('kiln_room', 'glaze_room', 'studio',
+                                    'chemical_store')),
+            opened_on TEXT NOT NULL,
+            first_added_on TEXT,
+            sealed_on TEXT,
+            last_inspected_on TEXT,
+            inspection_interval_days INTEGER NOT NULL DEFAULT 30
+                CHECK (inspection_interval_days >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE waste_additions (
+            id INTEGER PRIMARY KEY,
+            drum_id INTEGER NOT NULL REFERENCES waste_drums(id),
+            chemical_id INTEGER REFERENCES chemical_register(id),
+            glaze_id INTEGER REFERENCES glazes(id),
+            member_id INTEGER REFERENCES members(id),
+            description TEXT NOT NULL DEFAULT '',
+            volume_tenths INTEGER NOT NULL CHECK (volume_tenths > 0),
+            added_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE waste_inspections (
+            id INTEGER PRIMARY KEY,
+            drum_id INTEGER NOT NULL REFERENCES waste_drums(id),
+            result TEXT NOT NULL CHECK (result IN ('pass', 'fail')),
+            inspected_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE waste_manifests (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            hauler TEXT NOT NULL,
+            licence TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'scheduled', 'collected',
+                                  'disposed', 'cancelled')),
+            scheduled_on TEXT NOT NULL,
+            collected_on TEXT,
+            disposed_on TEXT,
+            certificate TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE waste_manifest_drums (
+            id INTEGER PRIMARY KEY,
+            manifest_id INTEGER NOT NULL REFERENCES waste_manifests(id),
+            drum_id INTEGER NOT NULL REFERENCES waste_drums(id),
+            allocated_cents INTEGER
+                CHECK (allocated_cents IS NULL OR allocated_cents >= 0),
+            created_at TEXT NOT NULL,
+            UNIQUE (manifest_id, drum_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1885,5 +1968,10 @@ TABLES = frozenset(
         "wholesale_order_items",
         "wholesale_invoices",
         "wholesale_payments",
+        "waste_drums",
+        "waste_additions",
+        "waste_inspections",
+        "waste_manifests",
+        "waste_manifest_drums",
     }
 )
