@@ -2646,3 +2646,112 @@ def wholesale_summary_text(summary: dict[str, Any]) -> str:
         f" overdue {format_money(int(summary['overdue_cents']))}"
         f" on {summary['overdue_invoices']} invoices"
     )
+
+
+def waste_drum_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["hazard_class"]),
+        str(row["status"]),
+        f"{row['fill']} of {row['capacity']}",
+        f"({format_tenths(int(row['fill_percent_tenths']))} full)",
+        str(row["location"]),
+    ]
+    if row.get("pickup_deadline_on"):
+        parts.append(f"pickup by {row['pickup_deadline_on']}")
+    if row.get("days_overdue"):
+        parts.append(f"{row['days_overdue']}d overdue")
+    if row.get("manifest_code"):
+        parts.append(f"manifest {row['manifest_code']}")
+    return " | ".join(parts)
+
+
+def waste_drum_text(row: dict[str, Any]) -> str:
+    lines = [waste_drum_line(row)]
+    lines.append(
+        f"  opened {row['opened_on']}"
+        + (f" first waste {row['first_added_on']}" if row["first_added_on"] else "")
+        + (f" sealed {row['sealed_on']}" if row["sealed_on"] else "")
+        + (
+            f" inspection due {row['inspection_due_on']}"
+            if row["inspection_due_on"]
+            else ""
+        )
+    )
+    for addition in row["additions"]:
+        source = (
+            addition["chemical_code"]
+            or addition["glaze_code"]
+            or addition["description"]
+            or "waste"
+        )
+        line = (
+            f"  {addition['added_on']} {source}:"
+            f" {int(addition['volume_tenths']) / 10:.1f}L"
+        )
+        if addition["member_code"]:
+            line += f" ({addition['member_code']})"
+        lines.append(line)
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def waste_manifest_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"{row['hauler']} ({row['licence']})",
+        str(row["status"]),
+        f"{row['drum_count']} drums",
+        f"scheduled {row['scheduled_on']}",
+    ]
+    if row["cost_cents"]:
+        parts.append(f"cost {format_money(int(row['cost_cents']))}")
+    if row["collected_on"]:
+        parts.append(f"collected {row['collected_on']}")
+    if row["certificate"]:
+        parts.append(f"certificate {row['certificate']}")
+    return " | ".join(parts)
+
+
+def waste_manifest_text(row: dict[str, Any]) -> str:
+    lines = [waste_manifest_line(row)]
+    for drum in row["drums"]:
+        line = (
+            f"  {drum['code']} {drum['hazard_class']} {drum['fill']}"
+            f" ({drum['status']})"
+        )
+        if drum["allocated_cents"] is not None:
+            line += f" allocated {format_money(int(drum['allocated_cents']))}"
+        lines.append(line)
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def waste_allocation_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['member_code']} | {int(row['volume_tenths']) / 10:.1f}L"
+        f" | disposal {format_money(int(row['allocated_cents']))}"
+    )
+
+
+def waste_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    check = summary["chemical_store_check"]
+    check_text = (
+        f"chemical-store check {check['result']} {check['checked_on']}"
+        f" due {check['next_due_on']}"
+        if check
+        else "no chemical-store check recorded"
+    )
+    return (
+        f"waste: {summary['drums']} drums ({by_status});"
+        f" {summary['overdue_drums']} past pickup deadline,"
+        f" {summary['inspection_due']} inspections due,"
+        f" {summary['fill_alerts']} nearly full;"
+        f" disposal cost {format_money(int(summary['disposal_cost_cents']))};"
+        f" {check_text}"
+    )
