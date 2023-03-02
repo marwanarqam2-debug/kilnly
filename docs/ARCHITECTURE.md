@@ -83,6 +83,8 @@ src/kilnly/
   handlers_tools.py tool CLI handlers
   wholesale.py     wholesale accounts, tiers, terms, returns
   handlers_wholesale.py wholesale CLI handlers
+  waste.py         waste drums, inspections, disposal manifests
+  handlers_waste.py waste CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

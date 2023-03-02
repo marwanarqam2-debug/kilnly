@@ -203,6 +203,14 @@ Add `--json` before the command for machine-readable output.
   returns for credit inside sixty days, and statements and maker
   payouts track what is owed.
 
+- **Glaze waste and disposal compliance**: hazard-classed drums
+  (lead/cadmium/toxic glaze sludge, corrosive, silica slurry) with
+  derived fill levels, accumulation deadlines, source-checked
+  additions, inspection quarantine, sealed-drum pickup manifests
+  with a licensed hauler and hazard segregation, a chemical-store
+  safety gate on collection, disposal certificates, and disposal
+  cost allocated by fill volume to the members who made the waste.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

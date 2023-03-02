@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.34.0] - 2023-12-24
+
+### Added
+
+- Glaze waste and chemical disposal compliance: drums by hazard class (lead/cadmium/toxic glaze, corrosive, silica slurry, contaminated clay, general) with capacity, derived fill level and an accumulation clock — ninety days for toxic classes, a hundred and eighty for the rest. Additions name their source (registered chemical, glaze, member) and are compatibility-checked: toxic chemicals never enter the silica drum, flammables and oxidizers never enter a glaze drum, non-food-safe glaze sludge goes toxic, and a drum never overfills.
+- Drum inspections on an interval, with a failed inspection quarantining the drum until a pass clears it; sealing refuses empty drums and notes half-empty ones. Pickup manifests name the licensed hauler, take only sealed drums, segregate incompatible hazard classes, and collection is gated on the chemical-store safety check. Disposal needs a certificate reference; manifest cost allocates by fill volume and on to the members whose waste filled the drums. Overdue-drum, inspection-due, fill-alert and summary reports included.
+
 ## [0.33.0] - 2023-12-24
 
 ### Added
