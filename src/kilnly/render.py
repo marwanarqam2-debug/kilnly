@@ -2755,3 +2755,111 @@ def waste_summary_text(summary: dict[str, Any]) -> str:
         f" disposal cost {format_money(int(summary['disposal_cost_cents']))};"
         f" {check_text}"
     )
+
+
+def course_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["title"]),
+        str(row["level"]),
+        str(row["status"]),
+        f"taught by {row['instructor_code']}",
+        f"{row['enrolled']}/{row['capacity']} enrolled",
+        f"{row['sessions_scheduled']}/{row['sessions_count']} sessions",
+    ]
+    if row["waitlisted"]:
+        parts.append(f"{row['waitlisted']} waitlisted")
+    if row["price_cents"]:
+        parts.append(format_money(int(row["price_cents"])))
+    included = [
+        name
+        for name, flag in (
+            ("clay", row["clay_included"]),
+            ("glaze", row["glaze_included"]),
+        )
+        if flag
+    ]
+    if included:
+        parts.append(f"{' and '.join(included)} included")
+    if row.get("first_session_on"):
+        parts.append(f"starts {row['first_session_on']}")
+    return " | ".join(parts)
+
+
+def course_text(row: dict[str, Any]) -> str:
+    lines = [course_line(row)]
+    for session in row["sessions"]:
+        line = (
+            f"  session {session['session_no']} {session['session_date']}"
+            f" {session['starts']}-{session['ends']} {session['room']}"
+            f" ({session['status']})"
+        )
+        if session["note"]:
+            line += f" — {session['note']}"
+        lines.append(line)
+    for enrollment in row["enrollments"]:
+        line = (
+            f"  {enrollment['member_code']} {enrollment['status']}"
+            f" since {enrollment['enrolled_on']}"
+        )
+        if enrollment.get("waitlist_position"):
+            line += f" (waitlist #{enrollment['waitlist_position']})"
+        if enrollment["present"] or enrollment["late"] or enrollment["absent"]:
+            line += (
+                f" attendance {enrollment['present']} present,"
+                f" {enrollment['late']} late, {enrollment['absent']} absent"
+            )
+        if enrollment.get("attendance_percent_tenths") is not None:
+            line += (
+                " (" + format_tenths(int(enrollment["attendance_percent_tenths"])) + ")"
+            )
+        if enrollment["refund_cents"]:
+            line += f" refund {format_money(int(enrollment['refund_cents']))}"
+        if enrollment["waiver_note"]:
+            line += f" waiver: {enrollment['waiver_note']}"
+        lines.append(line)
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def course_fill_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} {row['title']} | {row['level']} | {row['status']}"
+        f" | {row['enrolled']}/{row['capacity']} enrolled"
+        f" ({format_tenths(int(row['fill_percent_tenths']))} full)"
+        f" | {row['seats_left']} seats left"
+        f" | {row['waitlisted']} waitlisted"
+    )
+
+
+def instructor_session_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['session_date']} {row['starts']}-{row['ends']}"
+        f" | {row['course_code']} {row['title']}"
+        f" session {row['session_no']} | {row['room']}"
+    )
+
+
+def course_revenue_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} | {row['enrolled']} enrolled"
+        f" | invoiced {format_money(int(row['invoiced_cents']))}"
+        f" | paid {format_money(int(row['revenue_cents']))}"
+        f" | refunded {format_money(int(row['refunded_cents']))}"
+        f" | net {format_money(int(row['net_cents']))}"
+    )
+
+
+def classes_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"classes: {summary['courses']} courses ({by_status});"
+        f" {summary['enrolled']} enrolled,"
+        f" {summary['waitlisted']} waitlisted,"
+        f" {summary['completed_students']} completed;"
+        f" net revenue {format_money(int(summary['net_cents']))}"
+        f" (refunded {format_money(int(summary['refunded_cents']))})"
+    )
