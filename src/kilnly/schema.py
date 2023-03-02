@@ -1878,6 +1878,81 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v34: classes and workshops.
+    [
+        """
+        CREATE TABLE courses (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            level TEXT NOT NULL DEFAULT 'beginner'
+                CHECK (level IN ('beginner', 'intermediate', 'advanced')),
+            instructor_id INTEGER NOT NULL REFERENCES members(id),
+            capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 100),
+            price_cents INTEGER NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
+            sessions_count INTEGER NOT NULL
+                CHECK (sessions_count BETWEEN 1 AND 52),
+            clay_included INTEGER NOT NULL DEFAULT 0
+                CHECK (clay_included IN (0, 1)),
+            glaze_included INTEGER NOT NULL DEFAULT 0
+                CHECK (glaze_included IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE course_sessions (
+            id INTEGER PRIMARY KEY,
+            course_id INTEGER NOT NULL REFERENCES courses(id),
+            session_no INTEGER NOT NULL CHECK (session_no > 0),
+            session_date TEXT NOT NULL,
+            start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 1439),
+            end_min INTEGER NOT NULL CHECK (end_min BETWEEN 1 AND 1440),
+            room TEXT NOT NULL DEFAULT 'studio',
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'held', 'cancelled')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (start_min < end_min),
+            UNIQUE (course_id, session_no)
+        )
+        """,
+        """
+        CREATE TABLE course_enrollments (
+            id INTEGER PRIMARY KEY,
+            course_id INTEGER NOT NULL REFERENCES courses(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'enrolled'
+                CHECK (status IN ('enrolled', 'waitlisted', 'cancelled',
+                                  'completed', 'incomplete')),
+            enrolled_on TEXT NOT NULL,
+            waiver_note TEXT NOT NULL DEFAULT '',
+            cancelled_on TEXT,
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            cancel_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX course_enrollments_live"
+        " ON course_enrollments (course_id, member_id)"
+        " WHERE status IN ('enrolled', 'waitlisted')",
+        """
+        CREATE TABLE course_attendance (
+            id INTEGER PRIMARY KEY,
+            session_id INTEGER NOT NULL REFERENCES course_sessions(id),
+            enrollment_id INTEGER NOT NULL
+                REFERENCES course_enrollments(id),
+            mark TEXT NOT NULL
+                CHECK (mark IN ('present', 'late', 'absent')),
+            marked_on TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (session_id, enrollment_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -1973,5 +2048,9 @@ TABLES = frozenset(
         "waste_inspections",
         "waste_manifests",
         "waste_manifest_drums",
+        "courses",
+        "course_sessions",
+        "course_enrollments",
+        "course_attendance",
     }
 )
