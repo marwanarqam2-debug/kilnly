@@ -1953,6 +1953,99 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v35: slip casting and plaster molds.
+    [
+        """
+        CREATE TABLE plaster_molds (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            form TEXT NOT NULL DEFAULT 'mug'
+                CHECK (form IN ('mug', 'bowl', 'plate', 'vase', 'teapot',
+                                'tile', 'sculpture', 'other')),
+            parts INTEGER NOT NULL DEFAULT 2 CHECK (parts BETWEEN 1 AND 8),
+            plaster_type TEXT NOT NULL DEFAULT 'pottery'
+                CHECK (plaster_type IN ('pottery', 'hydrocal', 'ultracal',
+                                        'dental')),
+            max_pours_before_recondition INTEGER NOT NULL DEFAULT 20
+                CHECK (max_pours_before_recondition BETWEEN 1 AND 500),
+            lifetime_pours INTEGER NOT NULL DEFAULT 100
+                CHECK (lifetime_pours BETWEEN 1 AND 5000),
+            rest_hours INTEGER NOT NULL DEFAULT 12
+                CHECK (rest_hours BETWEEN 0 AND 168),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'drying', 'damaged',
+                                  'retired')),
+            total_pours INTEGER NOT NULL DEFAULT 0
+                CHECK (total_pours >= 0),
+            pours_since_recondition INTEGER NOT NULL DEFAULT 0
+                CHECK (pours_since_recondition >= 0),
+            reconditions INTEGER NOT NULL DEFAULT 0
+                CHECK (reconditions >= 0),
+            last_poured_at TEXT,
+            rest_until TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE slip_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            gravity_hundredths INTEGER NOT NULL
+                CHECK (gravity_hundredths BETWEEN 100 AND 220),
+            viscosity_seconds INTEGER NOT NULL DEFAULT 30
+                CHECK (viscosity_seconds BETWEEN 1 AND 600),
+            deflocculant_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (deflocculant_tenths BETWEEN 0 AND 50),
+            volume_tenths INTEGER NOT NULL CHECK (volume_tenths >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'settled', 'contaminated',
+                                  'exhausted')),
+            mixed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE casting_pours (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            mold_id INTEGER NOT NULL REFERENCES plaster_molds(id),
+            slip_id INTEGER NOT NULL REFERENCES slip_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            status TEXT NOT NULL DEFAULT 'poured'
+                CHECK (status IN ('poured', 'drained', 'demolded',
+                                  'scrapped')),
+            dwell_minutes INTEGER NOT NULL
+                CHECK (dwell_minutes BETWEEN 5 AND 90),
+            wall_tenths_mm INTEGER NOT NULL CHECK (wall_tenths_mm > 0),
+            slip_used_tenths INTEGER NOT NULL
+                CHECK (slip_used_tenths >= 0),
+            poured_at TEXT NOT NULL,
+            drained_at TEXT,
+            demolded_at TEXT,
+            late_demold INTEGER NOT NULL DEFAULT 0
+                CHECK (late_demold IN (0, 1)),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE casting_defects (
+            id INTEGER PRIMARY KEY,
+            pour_id INTEGER NOT NULL REFERENCES casting_pours(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('pinholes', 'tearing', 'warping',
+                                'seam_lines', 'air_bubbles', 'cracking')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'major')),
+            note TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2052,5 +2145,9 @@ TABLES = frozenset(
         "course_sessions",
         "course_enrollments",
         "course_attendance",
+        "plaster_molds",
+        "slip_batches",
+        "casting_pours",
+        "casting_defects",
     }
 )
