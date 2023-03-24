@@ -85,6 +85,8 @@ src/kilnly/
   handlers_wholesale.py wholesale CLI handlers
   waste.py         waste drums, inspections, disposal manifests
   handlers_waste.py waste CLI handlers
+  classes.py       courses, sessions, enrollment, attendance
+  handlers_classes.py class CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

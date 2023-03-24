@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.35.0] - 2023-12-24
+
+### Added
+
+- Classes and workshops: courses taught by an active teacher or member at beginner, intermediate or advanced level, with capacity, price, a declared session count and clay/glaze-included flags. Sessions schedule up to the declared count and cannot overlap the same course, double-book the instructor, or take a room another course is using; cancelling an unheld session frees its slot.
+- Enrollment checks the level prerequisite (a completed course one level down, or an instructor waiver note), waitlists in order when full, and promotes the first still-qualified waiting member on a cancellation. The fee invoices exactly once when a seat is taken, never for the waitlist; cancellation refunds by notice before the first session (full at fourteen days down to nothing once started, on what was paid, unpaid invoices voided) and cancelling the course refunds everyone in full. Attendance marks present/late/absent (late counts half) and completion needs every session held with students at 75% or better completing. Roster, fill-rate, instructor-schedule, revenue and summary reports included.
+
 ## [0.34.0] - 2023-12-24
 
 ### Added

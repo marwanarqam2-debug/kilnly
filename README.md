@@ -211,6 +211,15 @@ Add `--json` before the command for machine-readable output.
   safety gate on collection, disposal certificates, and disposal
   cost allocated by fill volume to the members who made the waste.
 
+- **Classes and workshops**: courses by level with an instructor,
+  capacity, price and declared sessions; sessions cannot overlap
+  the course, double-book the instructor or clash on room.
+  Enrollment enforces level prerequisites (or a waiver), waitlists
+  with promotion on cancellation, invoices the fee exactly once
+  when a seat is taken, and refunds by notice before the first
+  session. Attendance (late counts half) gates completion at 75%,
+  with roster, fill, instructor-schedule and revenue reports.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
