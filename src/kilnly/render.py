@@ -2863,3 +2863,119 @@ def classes_summary_text(summary: dict[str, Any]) -> str:
         f" net revenue {format_money(int(summary['net_cents']))}"
         f" (refunded {format_money(int(summary['refunded_cents']))})"
     )
+
+
+def mold_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"{row['parts']}-part {row['form']}",
+        str(row["plaster_type"]),
+        str(row["status"]),
+        f"{row['total_pours']} pours",
+        f"{row['pours_since_recondition']}/"
+        f"{row['max_pours_before_recondition']} since recondition",
+        f"{row['lifetime_left']} lifetime left",
+    ]
+    if row.get("recondition_due"):
+        parts.append("RECONDITION DUE")
+    if row.get("rest_until") and row["status"] == "drying":
+        parts.append(f"resting until {row['rest_until']}")
+    if row.get("demolded"):
+        parts.append(f"defect rate {format_tenths(int(row['defect_rate_tenths']))}")
+    if row["notes"]:
+        parts.append(str(row["notes"]))
+    return " | ".join(parts)
+
+
+def slip_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"clay {row['clay_code']}",
+        f"gravity {row['gravity']}",
+        f"viscosity {row['viscosity_seconds']}s",
+        f"{row['volume_litres']}L",
+        str(row["status"]),
+        f"mixed {row['mixed_on']}",
+    ]
+    if row["deflocculant_tenths"]:
+        parts.append(f"deflocculant {format_tenths(int(row['deflocculant_tenths']))}")
+    if row.get("demolded"):
+        parts.append(f"defect rate {format_tenths(int(row['defect_rate_tenths']))}")
+    return " | ".join(parts)
+
+
+def pour_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"mold {row['mold_code']}",
+        f"slip {row['slip_code']}",
+        str(row["member_code"]),
+        str(row["status"]),
+        f"dwell {row['dwell_minutes']}m",
+        f"wall {row['wall_mm']}mm",
+        f"poured {row['poured_at']}",
+    ]
+    if row.get("piece_code"):
+        parts.append(f"piece {row['piece_code']}")
+    if row.get("late_demold"):
+        parts.append("LATE DEMOLD")
+    if row.get("defects"):
+        parts.append(
+            "defects: "
+            + ", ".join(f"{d['kind']} ({d['severity']})" for d in row["defects"])
+        )
+    return " | ".join(parts)
+
+
+def pour_text(row: dict[str, Any]) -> str:
+    lines = [pour_line(row)]
+    timing = []
+    if row["drained_at"]:
+        timing.append(f"drained {row['drained_at']}")
+    if row["demolded_at"]:
+        timing.append(f"demolded {row['demolded_at']}")
+    if timing:
+        lines.append("  " + ", ".join(timing))
+    for defect in row["defects"]:
+        line = f"  {defect['recorded_on']} {defect['kind']}" f" ({defect['severity']})"
+        if defect["note"]:
+            line += f" — {defect['note']}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def defect_rates_text(report: dict[str, Any]) -> str:
+    lines = []
+    for row in report["by_mold"]:
+        lines.append(
+            f"mold {row['code']} ({row['form']}):"
+            f" {row['defective_pours']}/{row['demolded']} defective"
+            f" ({format_tenths(int(row['defect_rate_tenths']))})"
+        )
+    for row in report["by_slip"]:
+        lines.append(
+            f"slip {row['code']} ({row['clay_code']}):"
+            f" {row['defective_pours']}/{row['demolded']} defective"
+            f" ({format_tenths(int(row['defect_rate_tenths']))})"
+        )
+    if report["by_kind"]:
+        lines.append(
+            "by kind: " + ", ".join(f"{k} {v}" for k, v in report["by_kind"].items())
+        )
+    return "\n".join(lines) if lines else "no demolded casts yet"
+
+
+def casting_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["molds_by_status"].items()))
+        or "none"
+    )
+    return (
+        f"casting: {summary['molds']} molds ({by_status}),"
+        f" {summary['recondition_due']} due reconditioning;"
+        f" {summary['slip_batches']} slip batches"
+        f" ({int(summary['slip_volume_tenths']) / 10}L active);"
+        f" {summary['pours']} pours, {summary['demolded']} demolded,"
+        f" {summary['scrapped']} scrapped, defect rate"
+        f" {format_tenths(int(summary['defect_rate_tenths']))}"
+    )
