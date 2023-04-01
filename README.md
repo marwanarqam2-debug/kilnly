@@ -220,6 +220,14 @@ Add `--json` before the command for machine-readable output.
   session. Attendance (late counts half) gates completion at 75%,
   with roster, fill, instructor-schedule and revenue reports.
 
+- **Slip casting and plaster molds**: molds with part count,
+  reconditioning interval, lifetime pour limit and drying rest
+  between pours; slip batches with measured specific gravity that
+  must sit in the form's band to pour. Wall thickness derives
+  from dwell, drain and demold timing is enforced, demolding
+  creates or links the ware piece, and casting defects report as
+  rates per mold and per slip batch.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

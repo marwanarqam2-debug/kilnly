@@ -87,6 +87,8 @@ src/kilnly/
   handlers_waste.py waste CLI handlers
   classes.py       courses, sessions, enrollment, attendance
   handlers_classes.py class CLI handlers
+  casting.py       plaster molds, slip batches, pours, defects
+  handlers_casting.py mold/slip/casting CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

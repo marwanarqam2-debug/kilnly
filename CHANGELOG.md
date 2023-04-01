@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.36.0] - 2023-12-24
+
+### Added
+
+- Slip casting and plaster molds: molds by form, part count and plaster type, with a reconditioning interval, a lifetime pour limit that retires the mold on the spot, and a drying rest in hours between pours. Damage and repair are recorded, a repaired or reconditioned mold dries for its rest period, and reconditioning resets the wear counter.
+- Slip batches from one clay body with measured specific gravity, viscosity, deflocculant share and volume; each form casts only inside its gravity band, settled slip must be retested before pouring, and contaminated slip is done. A pour derives wall thickness from dwell minutes, draws net slip volume down, refuses a resting, worn, damaged or occupied mold, and enforces drain-after-dwell and firming time by part count before demolding (late demolds past a day are flagged). Demolding creates or links the ware piece in thrown state; defects (pinholes, tearing, warping, seam lines, air bubbles, cracking) record per pour with severity, major defects can scrap the piece, and defect rates report per mold and per slip batch.
+
 ## [0.35.0] - 2023-12-24
 
 ### Added
