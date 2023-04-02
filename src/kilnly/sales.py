@@ -79,6 +79,14 @@ def _live_set_code(store: Store, piece_id: int) -> str | None:
     return str(row["code"]) if row else None
 
 
+def _live_layaway_code(store: Store, piece_id: int) -> str | None:
+    row = store.one(
+        "SELECT code FROM layaway_plans WHERE piece_id = ?" " AND status = 'active'",
+        (piece_id,),
+    )
+    return str(row["code"]) if row else None
+
+
 # ----------------------------------------------------------------- venues
 
 
@@ -211,6 +219,12 @@ def consign_piece(
             raise ConflictError(
                 f"piece {piece['code']} is reserved for wholesale order"
                 f" {reserved['order_code']}; it cannot be consigned"
+            )
+        layaway_code = _live_layaway_code(store, int(piece["id"]))
+        if layaway_code is not None:
+            raise ConflictError(
+                f"piece {piece['code']} is reserved on layaway plan"
+                f" {layaway_code}; it cannot be consigned"
             )
         asking = asking_cents or int(piece["price_cents"])
         grading.require_saleable(store, piece, asking)
@@ -472,6 +486,7 @@ def record_sale(
     method: str = "card",
     on: str | date | None = None,
     via_set: bool = False,
+    via_layaway: bool = False,
 ) -> dict[str, Any]:
     """Sell a finished piece over the studio counter."""
     buyer = require_text(buyer, "buyer")
@@ -506,6 +521,13 @@ def record_sale(
                 raise ConflictError(
                     f"piece {piece['code']} is in live set {set_code};"
                     " the set sells whole or is broken up first"
+                )
+        if not via_layaway:
+            layaway_code = _live_layaway_code(store, int(piece["id"]))
+            if layaway_code is not None:
+                raise ConflictError(
+                    f"piece {piece['code']} is reserved on layaway plan"
+                    f" {layaway_code}; it is not for retail sale"
                 )
         reserved = wholesale.live_reservation_for_piece(store, int(piece["id"]))
         if reserved is not None:

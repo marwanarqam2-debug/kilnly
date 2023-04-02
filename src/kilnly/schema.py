@@ -2046,6 +2046,74 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v36: layaway and installment plans.
+    [
+        """
+        CREATE TABLE layaway_plans (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'completed', 'defaulted',
+                                  'cancelled')),
+            price_cents INTEGER NOT NULL CHECK (price_cents > 0),
+            deposit_cents INTEGER NOT NULL CHECK (deposit_cents > 0),
+            term_months INTEGER NOT NULL CHECK (term_months BETWEEN 2 AND 12),
+            grace_days INTEGER NOT NULL DEFAULT 7
+                CHECK (grace_days BETWEEN 0 AND 60),
+            late_fee_tenths INTEGER NOT NULL DEFAULT 50
+                CHECK (late_fee_tenths BETWEEN 0 AND 250),
+            late_fee_cap_cents INTEGER NOT NULL DEFAULT 2500
+                CHECK (late_fee_cap_cents >= 0),
+            default_after_days INTEGER NOT NULL DEFAULT 30
+                CHECK (default_after_days BETWEEN 1 AND 180),
+            started_on TEXT NOT NULL,
+            completed_on TEXT,
+            closed_on TEXT,
+            forfeited_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (forfeited_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (deposit_cents < price_cents)
+        )
+        """,
+        "CREATE UNIQUE INDEX layaway_plans_live_piece"
+        " ON layaway_plans (piece_id) WHERE status = 'active'",
+        """
+        CREATE TABLE layaway_installments (
+            id INTEGER PRIMARY KEY,
+            plan_id INTEGER NOT NULL REFERENCES layaway_plans(id),
+            seq INTEGER NOT NULL CHECK (seq > 0),
+            due_on TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+            paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (paid_cents >= 0),
+            late_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (late_fee_cents >= 0),
+            late_fee_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (late_fee_paid_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'partial', 'paid')),
+            paid_on TEXT,
+            created_at TEXT NOT NULL,
+            UNIQUE (plan_id, seq)
+        )
+        """,
+        """
+        CREATE TABLE layaway_payments (
+            id INTEGER PRIMARY KEY,
+            plan_id INTEGER NOT NULL REFERENCES layaway_plans(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL DEFAULT 'card',
+            paid_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2149,5 +2217,8 @@ TABLES = frozenset(
         "slip_batches",
         "casting_pours",
         "casting_defects",
+        "layaway_plans",
+        "layaway_installments",
+        "layaway_payments",
     }
 )

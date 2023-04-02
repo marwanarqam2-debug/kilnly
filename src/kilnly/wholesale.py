@@ -436,6 +436,15 @@ def _check_piece_available(
             f"piece {piece['code']} is out on consignment; it is not"
             " on the studio shelf to promise wholesale"
         )
+    layaway_plan = store.one(
+        "SELECT code FROM layaway_plans WHERE piece_id = ?" " AND status = 'active'",
+        (piece["id"],),
+    )
+    if layaway_plan is not None:
+        raise ConflictError(
+            f"piece {piece['code']} is reserved on layaway plan"
+            f" {layaway_plan['code']}; it is not available"
+        )
     in_set = store.one(
         "SELECT s.code AS code FROM ware_set_items i"
         " JOIN ware_sets s ON s.id = i.set_id"

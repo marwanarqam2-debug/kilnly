@@ -283,6 +283,15 @@ def _check_piece_joins(
             f"piece {piece['code']} is out on consignment; it cannot"
             " join a set on the studio shelf"
         )
+    layaway_plan = store.one(
+        "SELECT code FROM layaway_plans WHERE piece_id = ?" " AND status = 'active'",
+        (piece["id"],),
+    )
+    if layaway_plan is not None:
+        raise ConflictError(
+            f"piece {piece['code']} is reserved on layaway plan"
+            f" {layaway_plan['code']}; it is not available"
+        )
     reserved = wholesale.live_reservation_for_piece(store, int(piece["id"]))
     if reserved is not None:
         raise ConflictError(
