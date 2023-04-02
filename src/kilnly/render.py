@@ -2979,3 +2979,83 @@ def casting_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['scrapped']} scrapped, defect rate"
         f" {format_tenths(int(summary['defect_rate_tenths']))}"
     )
+
+
+def layaway_plan_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"piece {row['piece_code']}",
+        str(row["member_code"]),
+        str(row["status"]),
+        f"price {format_money(int(row['price_cents']))}",
+        f"deposit {format_money(int(row['deposit_cents']))}",
+        f"{row['term_months']} months",
+        f"paid {format_money(int(row['paid_cents']))}",
+        f"remaining {format_money(int(row['remaining_cents']))}",
+    ]
+    if row.get("next_due_on") and row["status"] == "active":
+        parts.append(f"next due {row['next_due_on']}")
+    if row["forfeited_cents"]:
+        parts.append(f"forfeited {format_money(int(row['forfeited_cents']))}")
+    if row["refund_cents"]:
+        parts.append(f"refund {format_money(int(row['refund_cents']))}")
+    return " | ".join(parts)
+
+
+def layaway_plan_text(row: dict[str, Any]) -> str:
+    lines = [layaway_plan_line(row)]
+    lines.append(
+        f"  started {row['started_on']}, grace {row['grace_days']}d,"
+        f" late fee {format_tenths(int(row['late_fee_tenths']))}"
+        f" capped {format_money(int(row['late_fee_cap_cents']))},"
+        f" default after {row['default_after_days']}d overdue"
+    )
+    for installment in row["installments"]:
+        line = (
+            f"  {installment['seq']}. due {installment['due_on']}"
+            f" {format_money(int(installment['amount_cents']))}"
+            f" ({installment['status']}"
+        )
+        if installment["paid_cents"]:
+            line += f", paid {format_money(int(installment['paid_cents']))}"
+        if installment["late_fee_cents"]:
+            line += f", late fee" f" {format_money(int(installment['late_fee_cents']))}"
+        line += ")"
+        lines.append(line)
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def layaway_due_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['plan_code']} | {row['member_code']} | piece"
+        f" {row['piece_code']} | installment {row['seq']}"
+        f" due {row['due_on']} ({row['days_until_due']}d)"
+        f" | {format_money(int(row['remaining_cents']))}"
+    )
+
+
+def layaway_overdue_line(row: dict[str, Any]) -> str:
+    state = (
+        "IN DEFAULT" if row["in_default"] else f"{row['days_to_default']}d to default"
+    )
+    return (
+        f"{row['plan_code']} | {row['member_code']} | piece"
+        f" {row['piece_code']} | installment {row['seq']}"
+        f" due {row['due_on']} | {row['days_overdue']}d overdue"
+        f" | {format_money(int(row['remaining_cents']))} | {state}"
+    )
+
+
+def layaway_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"layaway: {summary['plans']} plans ({by_status});"
+        f" reserved {format_money(int(summary['reserved_value_cents']))},"
+        f" outstanding {format_money(int(summary['outstanding_cents']))},"
+        f" collected {format_money(int(summary['collected_cents']))};"
+        f" {summary['overdue']} overdue, {summary['in_default']} in default"
+    )

@@ -34,6 +34,7 @@ from . import (
     handlers_glazes,
     handlers_grading,
     handlers_kilns,
+    handlers_layaway,
     handlers_loads,
     handlers_maintenance,
     handlers_materials,
@@ -107,6 +108,7 @@ HANDLERS: dict[str, Handler] = {
     "mold": handlers_casting.mold_handler,
     "slip": handlers_casting.slip_handler,
     "casting": handlers_casting.casting_handler,
+    "layaway": handlers_layaway.layaway_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -323,6 +325,11 @@ READ_ONLY = {
     ("casting", "wear"),
     ("casting", "defects"),
     ("casting", "summary"),
+    ("layaway", "show"),
+    ("layaway", "list"),
+    ("layaway", "due"),
+    ("layaway", "overdue"),
+    ("layaway", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
