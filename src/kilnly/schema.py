@@ -2114,6 +2114,83 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v37: studio residency program.
+    [
+        """
+        CREATE TABLE residencies (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'paused', 'completed',
+                                  'ended')),
+            monthly_fee_cents INTEGER NOT NULL
+                CHECK (monthly_fee_cents > 0),
+            deposit_cents INTEGER NOT NULL CHECK (deposit_cents > 0),
+            deposit_refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_refund_cents >= 0),
+            fee_refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (fee_refund_cents >= 0),
+            shelf_units INTEGER NOT NULL DEFAULT 2
+                CHECK (shelf_units BETWEEN 0 AND 50),
+            wheel_minutes INTEGER NOT NULL DEFAULT 1200
+                CHECK (wheel_minutes BETWEEN 0 AND 10080),
+            firing_credit_cents INTEGER NOT NULL DEFAULT 5000
+                CHECK (firing_credit_cents >= 0),
+            shelf_overage_cents INTEGER NOT NULL DEFAULT 1500
+                CHECK (shelf_overage_cents >= 0),
+            wheel_overage_cents INTEGER NOT NULL DEFAULT 800
+                CHECK (wheel_overage_cents >= 0),
+            term_months INTEGER NOT NULL
+                CHECK (term_months BETWEEN 1 AND 48),
+            started_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            paused_on TEXT,
+            closed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (deposit_cents >= monthly_fee_cents),
+            CHECK (ends_on >= started_on)
+        )
+        """,
+        "CREATE UNIQUE INDEX residencies_live_member"
+        " ON residencies (member_id)"
+        " WHERE status IN ('active', 'paused')",
+        """
+        CREATE TABLE residency_periods (
+            id INTEGER PRIMARY KEY,
+            residency_id INTEGER NOT NULL REFERENCES residencies(id),
+            seq INTEGER NOT NULL CHECK (seq > 0),
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+            shelf_units_used INTEGER NOT NULL DEFAULT 0
+                CHECK (shelf_units_used >= 0),
+            wheel_minutes_used INTEGER NOT NULL DEFAULT 0
+                CHECK (wheel_minutes_used >= 0),
+            firing_cents_used INTEGER NOT NULL DEFAULT 0
+                CHECK (firing_cents_used >= 0),
+            overage_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (overage_cents >= 0),
+            closed_on TEXT,
+            created_at TEXT NOT NULL,
+            UNIQUE (residency_id, seq),
+            CHECK (period_end >= period_start)
+        )
+        """,
+        """
+        CREATE TABLE residency_damage (
+            id INTEGER PRIMARY KEY,
+            residency_id INTEGER NOT NULL REFERENCES residencies(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            note TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2220,5 +2297,8 @@ TABLES = frozenset(
         "layaway_plans",
         "layaway_installments",
         "layaway_payments",
+        "residencies",
+        "residency_periods",
+        "residency_damage",
     }
 )
