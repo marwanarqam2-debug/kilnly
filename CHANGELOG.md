@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.37.0] - 2023-12-24
+
+### Added
+
+- Layaway and installment plans: a finished, genuinely available piece (not consigned, in a live set, promised wholesale, exhibited or already reserved) is held for an active member with a deposit of at least 20% and the balance split over 2-12 monthly installments in exact cents. Deposit and installments invoice exactly once on one billing invoice and every payment mirrors onto it; while a plan is active, retail sale, consignment, set membership and wholesale all refuse the piece.
+- Payments allocate oldest-first, early and partial payments are fine and overpayment is refused. An installment paid past its grace days earns a capped late fee, assessed and invoiced exactly once. Missing an installment beyond the default window defaults the plan (deposit forfeited, installment money refunded, piece released); voluntary cancellation forfeits half the deposit. Paying the last cent completes the plan and sells the piece through the ordinary retail path. Due-soon, overdue/default-risk and summary reports included.
+
 ## [0.36.0] - 2023-12-24
 
 ### Added

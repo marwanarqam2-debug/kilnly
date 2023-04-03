@@ -228,6 +228,14 @@ Add `--json` before the command for machine-readable output.
   creates or links the ware piece, and casting defects report as
   rates per mold and per slip batch.
 
+- **Layaway and installment plans**: finished ware reserved for a
+  member with a 20%-plus deposit and 2-12 exact-cent monthly
+  installments, invoiced once and mirrored payment by payment.
+  The reservation blocks retail, consignment, sets and wholesale;
+  late fees are capped and assessed once, default forfeits the
+  deposit and releases the piece, and the final payment sells it
+  through the ordinary retail path.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

@@ -89,6 +89,8 @@ src/kilnly/
   handlers_classes.py class CLI handlers
   casting.py       plaster molds, slip batches, pours, defects
   handlers_casting.py mold/slip/casting CLI handlers
+  layaway.py       installment plans, reservation guards, default
+  handlers_layaway.py layaway CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
