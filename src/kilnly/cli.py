@@ -43,6 +43,7 @@ from . import (
     handlers_receiving,
     handlers_reclaim,
     handlers_repairs,
+    handlers_residencies,
     handlers_sales,
     handlers_sets,
     handlers_shelves,
@@ -109,6 +110,7 @@ HANDLERS: dict[str, Handler] = {
     "slip": handlers_casting.slip_handler,
     "casting": handlers_casting.casting_handler,
     "layaway": handlers_layaway.layaway_handler,
+    "residency": handlers_residencies.residency_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -330,6 +332,11 @@ READ_ONLY = {
     ("layaway", "due"),
     ("layaway", "overdue"),
     ("layaway", "summary"),
+    ("residency", "show"),
+    ("residency", "list"),
+    ("residency", "renewal-due"),
+    ("residency", "occupancy"),
+    ("residency", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

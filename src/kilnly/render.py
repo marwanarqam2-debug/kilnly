@@ -3059,3 +3059,91 @@ def layaway_summary_text(summary: dict[str, Any]) -> str:
         f" collected {format_money(int(summary['collected_cents']))};"
         f" {summary['overdue']} overdue, {summary['in_default']} in default"
     )
+
+
+def residency_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["member_code"]),
+        str(row["status"]),
+        f"{format_money(int(row['monthly_fee_cents']))}/month",
+        f"deposit {format_money(int(row['deposit_cents']))}",
+        f"{row['started_on']}..{row['ends_on']}",
+    ]
+    if row["damage_cents"]:
+        parts.append(f"damage {format_money(int(row['damage_cents']))}")
+    if row["deposit_refund_cents"]:
+        parts.append(f"deposit refund {format_money(int(row['deposit_refund_cents']))}")
+    return " | ".join(parts)
+
+
+def residency_text(row: dict[str, Any]) -> str:
+    lines = [residency_line(row)]
+    lines.append(
+        f"  includes {row['shelf_units']} shelf units,"
+        f" {row['wheel_minutes']} wheel minutes,"
+        f" {format_money(int(row['firing_credit_cents']))} firing credit;"
+        f" overage shelf {format_money(int(row['shelf_overage_cents']))}/unit,"
+        f" wheel {format_money(int(row['wheel_overage_cents']))}/hour"
+    )
+    for period in row["periods"]:
+        line = (
+            f"  period {period['seq']}. {period['period_start']}.."
+            f"{period['period_end']} fee"
+            f" {format_money(int(period['fee_cents']))} ({period['status']},"
+            f" shelf {period['shelf_units_used']},"
+            f" wheel {period['wheel_minutes_used']}m,"
+            f" firing {format_money(int(period['firing_cents_used']))}"
+        )
+        if period["overage_cents"]:
+            line += f", overage {format_money(int(period['overage_cents']))}"
+        lines.append(line + ")")
+    for damage in row["damage"]:
+        lines.append(
+            f"  damage {damage['recorded_on']}"
+            f" {format_money(int(damage['amount_cents']))}: {damage['note']}"
+        )
+    if row.get("refund_total_cents"):
+        lines.append(
+            f"  refund total {format_money(int(row['refund_total_cents']))}"
+            f" (deposit {format_money(int(row['deposit_refund_cents']))},"
+            f" unused fee {format_money(int(row['fee_refund_cents']))})"
+        )
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def residency_renewal_line(row: dict[str, Any]) -> str:
+    state = "OVERDUE" if row["overdue"] else f"{row['days_left']}d left"
+    return (
+        f"{row['residency_code']} | {row['member_code']} | {row['status']}"
+        f" | ends {row['ends_on']} ({state})"
+        f" | {format_money(int(row['monthly_fee_cents']))}/month"
+    )
+
+
+def residency_occupancy_text(report: dict[str, Any]) -> str:
+    return (
+        f"residency occupancy: {report['residents']}/{report['capacity']}"
+        f" spots ({report['active']} active, {report['paused']} paused,"
+        f" {report['spots_free']} free);"
+        f" {report['shelf_units_committed']} shelf units committed,"
+        f" {format_money(int(report['monthly_fees_cents']))}/month in fees,"
+        f" {format_money(int(report['deposits_held_cents']))} deposits held"
+    )
+
+
+def residency_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"residencies: {summary['residencies']} ({by_status});"
+        f" fees {format_money(int(summary['fees_cents']))},"
+        f" overage {format_money(int(summary['overage_cents']))},"
+        f" damage {format_money(int(summary['damage_cents']))},"
+        f" deposits refunded"
+        f" {format_money(int(summary['deposits_refunded_cents']))};"
+        f" {summary['renewal_due']} ending within 30 days"
+    )
