@@ -91,6 +91,8 @@ src/kilnly/
   handlers_casting.py mold/slip/casting CLI handlers
   layaway.py       installment plans, reservation guards, default
   handlers_layaway.py layaway CLI handlers
+  residencies.py   residency terms, allowances, overage, deposits
+  handlers_residencies.py residency CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

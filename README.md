@@ -236,6 +236,8 @@ Add `--json` before the command for machine-readable output.
   deposit and releases the piece, and the final payment sells it
   through the ordinary retail path.
 
+- **Studio residencies**: resident artists on monthly terms with a deposit of at least one month's fee, included shelf units, wheel minutes and firing credit per period, and overage billed when the period closes. One live residency per member under a studio capacity cap (paused spots still count), pausing shifts the period and term instead of billing unused time, damage is charged against the deposit as it happens, ending early refunds the unused fee slice plus deposit minus damage (damage beyond the deposit invoices once), and terms complete or renew within a thirty-day grace. Renewal-due, occupancy and summary reports included.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

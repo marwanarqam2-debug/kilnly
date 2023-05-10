@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.38.0] - 2023-12-24
+
+### Added
+
+- Studio residencies: monthly terms for resident artists with a deposit of at least one month's fee invoiced once with the first period, included shelf units, wheel minutes and firing credit per period, and overage (shelf peak units, wheel minutes pro-rata, firing at face value) invoiced once when a period closes and the next opens.
+- One live residency per member under a studio capacity cap that counts paused spots; pausing shifts period and term ends rather than billing unused time. Damage charges accumulate against the deposit with notes, early ending refunds the unused fee slice plus deposit minus damage and invoices damage beyond the deposit once, expired terms complete on the same deposit terms and may renew within thirty days if a spot is free. Renewal-due, occupancy and summary reports included.
+
 ## [0.37.0] - 2023-12-24
 
 ### Added
