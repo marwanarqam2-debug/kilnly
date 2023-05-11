@@ -3147,3 +3147,136 @@ def residency_summary_text(summary: dict[str, Any]) -> str:
         f" {format_money(int(summary['deposits_refunded_cents']))};"
         f" {summary['renewal_due']} ending within 30 days"
     )
+
+
+def lab_batch_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"clay {row['clay_code']}",
+        str(row["status"]),
+        f"{int(row['quantity_kg_tenths']) / 10}kg",
+        f"received {row['received_on']}",
+        f"{len(row['tests'])} bars",
+    ]
+    if row["latest_verdict"]:
+        parts.append(f"latest {row['latest_verdict']}")
+    if row["supplier_lot"]:
+        parts.append(f"lot {row['supplier_lot']}")
+    return " | ".join(parts)
+
+
+def lab_batch_text(row: dict[str, Any]) -> str:
+    lines = [lab_batch_line(row)]
+    lines.append(
+        f"  usable {'yes' if row['usable'] else 'no'},"
+        f" {row['pieces_thrown']} pieces thrown from it"
+    )
+    for test in row["tests"]:
+        lines.append(
+            f"  {test['code']} {test['tested_on']} cone {test['cone']}:"
+            f" total shrinkage"
+            f" {format_tenths(int(test['total_shrinkage_tenths']))},"
+            f" absorption {format_tenths(int(test['absorption_tenths']))}"
+            f" -> {test['verdict']}"
+            + (f" ({test['reasons']})" if test["reasons"] else "")
+        )
+    if row["decision_note"]:
+        lines.append(f"  decision: {row['decision_note']}")
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def lab_test_line(row: dict[str, Any]) -> str:
+    return (
+        f"#{row['id']} {row['code']} | batch {row['batch_code']}"
+        f" | clay {row['clay_code']} | cone {row['cone']}"
+        f" | shrinkage {format_tenths(int(row['total_shrinkage_tenths']))}"
+        f" (spec {format_tenths(int(row['spec_shrinkage_tenths']))})"
+        f" | absorption {format_tenths(int(row['absorption_tenths']))}"
+        f" (spec {format_tenths(int(row['spec_absorption_tenths']))})"
+        f" | {row['verdict']}"
+    )
+
+
+def lab_test_text(row: dict[str, Any]) -> str:
+    lines = [lab_test_line(row)]
+    lines.append(
+        f"  bar {int(row['wet_tenths_mm']) / 10}mm wet ->"
+        f" {int(row['dry_tenths_mm']) / 10}mm dry ->"
+        f" {int(row['fired_tenths_mm']) / 10}mm fired;"
+        f" drying {format_tenths(int(row['drying_shrinkage_tenths']))},"
+        f" firing {format_tenths(int(row['firing_shrinkage_tenths']))}"
+    )
+    lines.append(
+        f"  weights {int(row['dry_weight_tenths_g']) / 10}g dry,"
+        f" {int(row['saturated_weight_tenths_g']) / 10}g saturated;"
+        f" tested {row['tested_on']}"
+    )
+    if row["reasons"]:
+        lines.append(f"  failed: {row['reasons']}")
+    if row.get("batch_status"):
+        lines.append(f"  batch now {row['batch_status']}")
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def lab_pending_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['batch_code']} | clay {row['clay_code']} | {row['status']}"
+        f" | received {row['received_on']} ({row['age_days']}d ago)"
+        f" | {row['tests']} bars"
+        f" | latest {row['latest_verdict'] or 'untested'}"
+    )
+
+
+def lab_flagged_line(row: dict[str, Any]) -> str:
+    parts = [f"clay {row['clay_code']}"]
+    if row["quarantined_batches"]:
+        parts.append("quarantined " + ", ".join(row["quarantined_batches"]))
+    if row["rejected_batches"]:
+        parts.append("rejected " + ", ".join(row["rejected_batches"]))
+    parts.append(f"{row['accepted_batches']} accepted batches")
+    return " | ".join(parts)
+
+
+def lab_trend_text(report: dict[str, Any]) -> str:
+    if not report["tests"]:
+        return f"clay {report['clay_code']}: no lab tests yet"
+    lines = [
+        f"clay {report['clay_code']}: {report['tests']} bars,"
+        f" pass rate {format_tenths(int(report['pass_rate_tenths']))},"
+        f" avg shrinkage"
+        f" {format_tenths(int(report['avg_total_shrinkage_tenths']))}"
+        f" (spec {format_tenths(int(report['spec_shrinkage_tenths']))},"
+        f" drift {int(report['shrinkage_drift_tenths']) / 10:+.1f} points),"
+        f" avg absorption"
+        f" {format_tenths(int(report['avg_absorption_tenths']))}"
+        f" (spec {format_tenths(int(report['spec_absorption_tenths']))})"
+    ]
+    for entry in report["series"]:
+        lines.append(
+            f"  {entry['tested_on']} {entry['test_code']}"
+            f" batch {entry['batch_code']} cone {entry['cone']}:"
+            f" shrinkage"
+            f" {format_tenths(int(entry['total_shrinkage_tenths']))},"
+            f" absorption {format_tenths(int(entry['absorption_tenths']))}"
+            f" -> {entry['verdict']}"
+        )
+    return "\n".join(lines)
+
+
+def lab_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["batches_by_status"].items()))
+        or "none"
+    )
+    return (
+        f"clay lab: {summary['batches']} batches ({by_status}),"
+        f" {summary['tests']} bars, pass rate"
+        f" {format_tenths(int(summary['pass_rate_tenths']))};"
+        f" {summary['pending_decisions']} awaiting decision,"
+        f" {summary['flagged_clays']} flagged clays,"
+        f" {int(summary['accepted_kg_tenths']) / 10}kg accepted"
+    )

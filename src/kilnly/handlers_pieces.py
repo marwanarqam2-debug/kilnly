@@ -39,6 +39,7 @@ def piece_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
             food_ware=args.food,
             price_cents=(parse_money(args.price) if args.price else 0),
             thrown_on=args.on or None,
+            batch_ref=args.batch,
         )
         return piece, render.piece_line(piece)
     if args.subcommand == "show":
