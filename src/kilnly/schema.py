@@ -2191,6 +2191,66 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v38: clay lab tests and batch acceptance.
+    [
+        """
+        CREATE TABLE clay_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            supplier_lot TEXT NOT NULL DEFAULT '',
+            quantity_kg_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (quantity_kg_tenths >= 0),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'quarantined', 'accepted',
+                                  'rejected')),
+            received_on TEXT NOT NULL,
+            decided_on TEXT,
+            decision_note TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE lab_tests (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            batch_id INTEGER NOT NULL REFERENCES clay_batches(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            tester_id INTEGER NOT NULL REFERENCES members(id),
+            cone TEXT NOT NULL,
+            cone_rank INTEGER NOT NULL,
+            wet_tenths_mm INTEGER NOT NULL CHECK (wet_tenths_mm > 0),
+            dry_tenths_mm INTEGER NOT NULL CHECK (dry_tenths_mm > 0),
+            fired_tenths_mm INTEGER NOT NULL CHECK (fired_tenths_mm > 0),
+            dry_weight_tenths_g INTEGER NOT NULL
+                CHECK (dry_weight_tenths_g > 0),
+            saturated_weight_tenths_g INTEGER NOT NULL
+                CHECK (saturated_weight_tenths_g >= dry_weight_tenths_g),
+            drying_shrinkage_tenths INTEGER NOT NULL
+                CHECK (drying_shrinkage_tenths >= 0),
+            firing_shrinkage_tenths INTEGER NOT NULL
+                CHECK (firing_shrinkage_tenths >= 0),
+            total_shrinkage_tenths INTEGER NOT NULL
+                CHECK (total_shrinkage_tenths >= 0),
+            absorption_tenths INTEGER NOT NULL
+                CHECK (absorption_tenths >= 0),
+            shrinkage_tolerance_tenths INTEGER NOT NULL DEFAULT 10
+                CHECK (shrinkage_tolerance_tenths BETWEEN 0 AND 100),
+            absorption_tolerance_tenths INTEGER NOT NULL DEFAULT 5
+                CHECK (absorption_tolerance_tenths BETWEEN 0 AND 100),
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            reasons TEXT NOT NULL DEFAULT '',
+            tested_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (wet_tenths_mm >= dry_tenths_mm),
+            CHECK (dry_tenths_mm >= fired_tenths_mm)
+        )
+        """,
+        "ALTER TABLE pieces ADD COLUMN clay_batch_id INTEGER"
+        " REFERENCES clay_batches(id)",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2300,5 +2360,7 @@ TABLES = frozenset(
         "residencies",
         "residency_periods",
         "residency_damage",
+        "clay_batches",
+        "lab_tests",
     }
 )

@@ -27,6 +27,7 @@ from typing import Any
 from . import clays, glazes, members
 from .errors import (
     CompatibilityError,
+    ConflictError,
     NotFoundError,
     TransitionError,
     ValidationError,
@@ -102,6 +103,7 @@ def add_piece(
     food_ware: bool = False,
     price_cents: int = 0,
     thrown_on: str | date | None = None,
+    batch_ref: str | int = "",
 ) -> dict[str, Any]:
     code = require_code(code, "piece code")
     form = require_choice(form, FORMS, "piece form")
@@ -119,11 +121,28 @@ def add_piece(
                 raise TransitionError(
                     f"clay {clay['code']} is discontinued; no new ware"
                 )
+            batch_id = None
+            if batch_ref != "":
+                batch = lookup_code_or_id(store, "clay_batches", batch_ref)
+                if batch is None:
+                    raise NotFoundError(f"clay batch not found: {batch_ref}")
+                if int(batch["clay_id"]) != int(clay["id"]):
+                    raise ConflictError(
+                        f"batch {batch['code']} is a different clay body"
+                        " than this piece is thrown from"
+                    )
+                if batch["status"] != "accepted":
+                    raise TransitionError(
+                        f"batch {batch['code']} is {batch['status']};"
+                        " only lab-accepted clay goes on the wheel"
+                    )
+                batch_id = int(batch["id"])
             cursor = store.conn.execute(
                 "INSERT INTO pieces (code, member_id, clay_id, form, status,"
                 " thickness_mm, height_mm, diameter_mm, weight_grams,"
-                " food_ware, price_cents, thrown_on, created_at)"
-                " VALUES (?, ?, ?, ?, 'thrown', ?, ?, ?, ?, ?, ?, ?, ?)",
+                " food_ware, price_cents, thrown_on, clay_batch_id,"
+                " created_at)"
+                " VALUES (?, ?, ?, ?, 'thrown', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     code,
                     member["id"],
@@ -136,6 +155,7 @@ def add_piece(
                     int(food_ware),
                     price_cents,
                     thrown.isoformat(),
+                    batch_id,
                     now_iso(),
                 ),
             )
