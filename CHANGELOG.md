@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.39.0] - 2023-12-24
+
+### Added
+
+- Clay lab tests: batches of clay sit pending until a shrinkage/absorption test bar decides them. Wet, dry and fired bar lengths give drying, firing and total shrinkage in exact tenths of a percent; dry versus saturated weights give absorption. The verdict compares total shrinkage to the clay body's spec within a tolerance, absorption to spec plus tolerance (lower is more vitrified, never a failure), and the firing cone to the clay's range.
+- A failing bar quarantines its batch on the spot, including recalling a batch already accepted; a passing retest returns it to pending, acceptance requires the latest bar to pass, and rejection needs a note and is final. Pieces may only be thrown from an accepted batch of the matching clay body (piece add --batch). Per-clay trend and drift, pending-decision age and flagged-clay reports included.
+
 ## [0.38.0] - 2023-12-24
 
 ### Added

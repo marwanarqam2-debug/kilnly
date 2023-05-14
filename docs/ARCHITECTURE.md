@@ -93,6 +93,8 @@ src/kilnly/
   handlers_layaway.py layaway CLI handlers
   residencies.py   residency terms, allowances, overage, deposits
   handlers_residencies.py residency CLI handlers
+  labtests.py      clay batches, shrinkage/absorption bars, verdicts
+  handlers_lab.py  lab CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

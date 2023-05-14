@@ -238,6 +238,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Studio residencies**: resident artists on monthly terms with a deposit of at least one month's fee, included shelf units, wheel minutes and firing credit per period, and overage billed when the period closes. One live residency per member under a studio capacity cap (paused spots still count), pausing shifts the period and term instead of billing unused time, damage is charged against the deposit as it happens, ending early refunds the unused fee slice plus deposit minus damage (damage beyond the deposit invoices once), and terms complete or renew within a thirty-day grace. Renewal-due, occupancy and summary reports included.
 
+- **Clay lab tests**: clay arrives in batches that stay pending until a test bar proves them — wet/dry/fired lengths give drying, firing and total shrinkage, soaked weight gives absorption, and the verdict checks total shrinkage against the clay's spec within tolerance, absorption against spec plus tolerance, and the firing cone against the clay's range. A failing bar quarantines its batch (even recalling an accepted one), a passing retest returns it to pending, acceptance needs the latest bar to pass, rejection is final, and ware can only be thrown from an accepted batch of the right clay. Trend/drift per clay, pending-decision and flagged-clay reports included.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
