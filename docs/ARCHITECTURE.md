@@ -95,6 +95,8 @@ src/kilnly/
   handlers_residencies.py residency CLI handlers
   labtests.py      clay batches, shrinkage/absorption bars, verdicts
   handlers_lab.py  lab CLI handlers
+  credits.py       firing credit packs, ledger, redemption, refunds
+  handlers_credits.py credits CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

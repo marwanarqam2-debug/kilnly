@@ -240,6 +240,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Clay lab tests**: clay arrives in batches that stay pending until a test bar proves them — wet/dry/fired lengths give drying, firing and total shrinkage, soaked weight gives absorption, and the verdict checks total shrinkage against the clay's spec within tolerance, absorption against spec plus tolerance, and the firing cone against the clay's range. A failing bar quarantines its batch (even recalling an accepted one), a passing retest returns it to pending, acceptance needs the latest bar to pass, rejection is final, and ware can only be thrown from an accepted batch of the right clay. Trend/drift per clay, pending-decision and flagged-clay reports included.
 
+- **Firing credit packs**: prepaid credit bought at a discount capped at 30% of face value, invoiced exactly once and spendable only once that invoice is paid. Redemption draws packs oldest-expiry first and pays the member's own issued invoices — including a load's firing fees directly — through the billing core as a firing_credit payment, with every movement in a ledger the balance is always summed from. Packs expire (unspendable past their date even before the sweep), unused credit refunds at a policy haircut when membership ends, and low-balance, expiring and liability reports are included.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

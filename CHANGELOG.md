@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.40.0] - 2023-12-24
+
+### Added
+
+- Firing credit packs: prepaid credit in cents bought at a discount capped at 30% of face value, invoiced exactly once and spendable only once that invoice is paid. Redemption draws packs oldest-expiry first, pays only the owner's issued invoices, and mirrors onto billing as a firing_credit payment (payments table rebuilt in the migration); a dedicated redeem-load flow finds and pays a member's load firing-fee invoice. Balances are always the ledger sum across purchase, redeem, expire and refund rows.
+- Packs cannot be spent past their expiry even before the expiry sweep lapses them. Unused credit refunds when the member leaves or their membership ends, minus a policy haircut (10% by default, reported not hidden). Low-balance, expiring-soon and liability summary reports included.
+
 ## [0.39.0] - 2023-12-24
 
 ### Added
