@@ -26,7 +26,7 @@ from .errors import (
 from .store import Store
 from .values import now_iso, parse_date, require_choice, require_text
 
-PAYMENT_METHODS = ("cash", "card", "transfer", "gift_card")
+PAYMENT_METHODS = ("cash", "card", "transfer", "gift_card", "firing_credit")
 STATUSES = ("draft", "issued", "part_paid", "paid", "void")
 
 

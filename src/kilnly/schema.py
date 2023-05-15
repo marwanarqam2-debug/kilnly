@@ -2251,6 +2251,56 @@ MIGRATIONS: list[list[str]] = [
         "ALTER TABLE pieces ADD COLUMN clay_batch_id INTEGER"
         " REFERENCES clay_batches(id)",
     ],
+    # v39: prepaid firing credit packs.
+    [
+        """
+        CREATE TABLE credit_packs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'exhausted', 'expired',
+                                  'refunded')),
+            face_cents INTEGER NOT NULL CHECK (face_cents > 0),
+            price_cents INTEGER NOT NULL CHECK (price_cents > 0),
+            purchased_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (price_cents <= face_cents),
+            CHECK (expires_on > purchased_on)
+        )
+        """,
+        """
+        CREATE TABLE credit_ledger (
+            id INTEGER PRIMARY KEY,
+            pack_id INTEGER NOT NULL REFERENCES credit_packs(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('purchase', 'redeem', 'expire', 'refund')),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents != 0),
+            invoice_id INTEGER REFERENCES invoices(id),
+            note TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        # Payments gain the firing_credit method (table rebuild).
+        """
+        CREATE TABLE payments_new (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL DEFAULT 'cash'
+                CHECK (method IN ('cash', 'card', 'transfer', 'gift_card',
+                                  'firing_credit')),
+            paid_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "INSERT INTO payments_new SELECT * FROM payments",
+        "DROP TABLE payments",
+        "ALTER TABLE payments_new RENAME TO payments",
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2362,5 +2412,7 @@ TABLES = frozenset(
         "residency_damage",
         "clay_batches",
         "lab_tests",
+        "credit_packs",
+        "credit_ledger",
     }
 )
