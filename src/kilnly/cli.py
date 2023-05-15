@@ -24,6 +24,7 @@ from . import (
     handlers_commissions,
     handlers_core,
     handlers_costing,
+    handlers_credits,
     handlers_digest,
     handlers_energy,
     handlers_exhibitions,
@@ -113,6 +114,7 @@ HANDLERS: dict[str, Handler] = {
     "layaway": handlers_layaway.layaway_handler,
     "residency": handlers_residencies.residency_handler,
     "lab": handlers_lab.lab_handler,
+    "credits": handlers_credits.credits_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -347,6 +349,12 @@ READ_ONLY = {
     ("lab", "pending"),
     ("lab", "flagged"),
     ("lab", "summary"),
+    ("credits", "show"),
+    ("credits", "list"),
+    ("credits", "balance"),
+    ("credits", "low"),
+    ("credits", "expiring"),
+    ("credits", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

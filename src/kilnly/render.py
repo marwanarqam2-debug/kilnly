@@ -3280,3 +3280,120 @@ def lab_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['flagged_clays']} flagged clays,"
         f" {int(summary['accepted_kg_tenths']) / 10}kg accepted"
     )
+
+
+def credit_pack_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["member_code"]),
+        str(row["status"]),
+        f"face {format_money(int(row['face_cents']))}",
+        f"paid {format_money(int(row['price_cents']))}",
+        f"balance {format_money(int(row['balance_cents']))}",
+        f"expires {row['expires_on']}",
+    ]
+    if row.get("expired_cents"):
+        parts.append(f"lapsed {format_money(int(row['expired_cents']))}")
+    return " | ".join(parts)
+
+
+def credit_pack_text(row: dict[str, Any]) -> str:
+    lines = [credit_pack_line(row)]
+    lines.append(
+        f"  bought {row['purchased_on']}, invoice #{row['invoice_id']}"
+        f" ({row['invoice_status']}),"
+        f" discount {format_money(int(row['discount_cents']))}"
+    )
+    for entry in row["ledger"]:
+        line = (
+            f"  {entry['recorded_on']} {entry['kind']}"
+            f" {format_money(int(entry['amount_cents']))}"
+        )
+        if entry["invoice_id"]:
+            line += f" invoice #{entry['invoice_id']}"
+        if entry["note"]:
+            line += f": {entry['note']}"
+        lines.append(line)
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def credit_balance_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{report['member_code']} firing credit:"
+        f" {format_money(int(report['balance_cents']))} spendable"
+    ]
+    if report["locked_cents"]:
+        lines.append(
+            f"  {format_money(int(report['locked_cents']))} locked"
+            " (unpaid or expired packs)"
+        )
+    for pack in report["packs"]:
+        lines.append(
+            f"  {pack['code']} {pack['status']}"
+            f" {format_money(int(pack['balance_cents']))}"
+            f" expires {pack['expires_on']}"
+            f" (invoice {pack['invoice_status']})"
+        )
+    return "\n".join(lines)
+
+
+def credit_redeem_text(result: dict[str, Any]) -> str:
+    drawn = ", ".join(
+        f"{a['pack_code']} {format_money(int(a['amount_cents']))}"
+        for a in result["allocations"]
+    )
+    where = f"load {result['load_code']} fees, " if result.get("load_code") else ""
+    return (
+        f"{result['member_code']} redeemed"
+        f" {format_money(int(result['redeemed_cents']))} firing credit"
+        f" against {where}invoice #{result['invoice_id']} ({drawn});"
+        f" invoice balance"
+        f" {format_money(int(result['invoice']['balance_cents']))},"
+        f" credit left"
+        f" {format_money(int(result['balance']['balance_cents']))}"
+    )
+
+
+def credit_refund_text(result: dict[str, Any]) -> str:
+    return (
+        f"{result['member_code']} refunded"
+        f" {format_money(int(result['refund_cents']))} of"
+        f" {format_money(int(result['balance_cents']))} unused firing"
+        f" credit ({format_money(int(result['haircut_cents']))} haircut)"
+        f" from packs {', '.join(result['packs_refunded'])}"
+    )
+
+
+def credit_low_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['member_code']} | balance"
+        f" {format_money(int(row['balance_cents']))}"
+        f" (under {format_money(int(row['threshold_cents']))})"
+    )
+
+
+def credit_expiring_line(row: dict[str, Any]) -> str:
+    state = "EXPIRED" if row["overdue"] else f"{row['days_left']}d left"
+    return (
+        f"{row['pack_code']} | {row['member_code']}"
+        f" | {format_money(int(row['balance_cents']))}"
+        f" | expires {row['expires_on']} ({state})"
+    )
+
+
+def credit_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"firing credits: {summary['packs']} packs ({by_status}),"
+        f" face sold {format_money(int(summary['face_sold_cents']))}"
+        f" at {format_money(int(summary['discount_cents']))} discount,"
+        f" liability {format_money(int(summary['liability_cents']))},"
+        f" redeemed {format_money(int(summary['redeemed_cents']))},"
+        f" expired {format_money(int(summary['expired_cents']))};"
+        f" {summary['expiring_soon']} expiring soon,"
+        f" {summary['low_balance_members']} members low"
+    )
