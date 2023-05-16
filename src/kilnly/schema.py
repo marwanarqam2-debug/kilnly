@@ -2301,6 +2301,54 @@ MIGRATIONS: list[list[str]] = [
         "DROP TABLE payments",
         "ALTER TABLE payments_new RENAME TO payments",
     ],
+    # v40: kiln operator certifications.
+    [
+        """
+        CREATE TABLE operator_certs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            fuel TEXT NOT NULL CHECK (fuel IN ('electric', 'gas', 'wood')),
+            level TEXT NOT NULL DEFAULT 'operator'
+                CHECK (level IN ('trainee', 'operator', 'instructor')),
+            max_cone TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'revoked',
+                                  'expired')),
+            assessor TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (expires_on > issued_on)
+        )
+        """,
+        """
+        CREATE TABLE cert_events (
+            id INTEGER PRIMARY KEY,
+            cert_id INTEGER NOT NULL REFERENCES operator_certs(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('issued', 'renewed', 'suspended',
+                                'reinstated', 'revoked', 'expired',
+                                'assessed')),
+            note TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE cert_practice (
+            id INTEGER PRIMARY KEY,
+            cert_id INTEGER NOT NULL REFERENCES operator_certs(id),
+            firing_id INTEGER REFERENCES firings(id),
+            hours_tenths INTEGER NOT NULL CHECK (hours_tenths > 0),
+            supervisor_code TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2414,5 +2462,8 @@ TABLES = frozenset(
         "lab_tests",
         "credit_packs",
         "credit_ledger",
+        "operator_certs",
+        "cert_events",
+        "cert_practice",
     }
 )
