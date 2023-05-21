@@ -3397,3 +3397,95 @@ def credit_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['expiring_soon']} expiring soon,"
         f" {summary['low_balance_members']} members low"
     )
+
+
+def cert_line(row: dict[str, Any]) -> str:
+    return " | ".join(
+        [
+            f"#{row['id']} {row['code']}",
+            str(row["member_code"]),
+            f"{row['fuel']} {row['level']} to cone {row['max_cone']}",
+            str(row["status"]),
+            f"expires {row['expires_on']}",
+        ]
+    )
+
+
+def cert_text(row: dict[str, Any]) -> str:
+    lines = [cert_line(row)]
+    lines.append(
+        f"  assessed by {row['assessor']}, issued {row['issued_on']},"
+        f" practice {int(row['practice_hours_tenths']) / 10:.1f}h"
+        f" in window"
+    )
+    if row["invoice_id"]:
+        lines.append(
+            f"  assessment invoice #{row['invoice_id']}" f" ({row['invoice_status']})"
+        )
+    for entry in row["practice"]:
+        line = (
+            f"  practice {entry['recorded_on']}"
+            f" {int(entry['hours_tenths']) / 10:.1f}h"
+        )
+        if entry["supervisor_code"]:
+            line += f" supervised by {entry['supervisor_code']}"
+        if entry["note"]:
+            line += f": {entry['note']}"
+        lines.append(line)
+    for event in row["events"]:
+        lines.append(f"  {event['recorded_on']} {event['kind']}: {event['note']}")
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def cert_check_text(report: dict[str, Any]) -> str:
+    if report["allowed"]:
+        return (
+            f"{report['member_code']} may start a {report['fuel']}"
+            f" firing to cone {report['target_cone']}"
+            f" ({report['cert_code']}, {report['level']})"
+        )
+    return (
+        f"{report['member_code']} may NOT start a {report['fuel']}"
+        f" firing to cone {report['target_cone']}:"
+        f" {'; '.join(report['reasons'])}"
+    )
+
+
+def cert_expiring_line(row: dict[str, Any]) -> str:
+    days = int(row["days_left"])
+    state = f"{days}d left" if days >= 0 else f"{-days}d overdue"
+    return f"{cert_line(row)} | {state}"
+
+
+def cert_coverage_text(report: dict[str, Any]) -> str:
+    lines = [f"operator coverage on {report['on']}:"]
+    for row in report["fuels"]:
+        kilns = ", ".join(row["kilns"]) or "no active kilns"
+        operators = ", ".join(row["operators"]) or "NONE"
+        instructors = ", ".join(row["instructors"]) or "none"
+        lines.append(
+            f"  {row['fuel']}: kilns {kilns}; operators {operators};"
+            f" instructors {instructors}"
+        )
+    if report["uncovered"]:
+        lines.append("  uncovered fuels: " + ", ".join(report["uncovered"]))
+    return "\n".join(lines)
+
+
+def cert_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    by_level = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["active_by_level"].items()))
+        or "none"
+    )
+    uncovered = ", ".join(summary["uncovered_fuels"]) or "none"
+    return (
+        f"operator certificates: {summary['certificates']}"
+        f" ({by_status}); active by level {by_level};"
+        f" {summary['expiring_30d']} expiring within 30d;"
+        f" uncovered fuels {uncovered}"
+    )

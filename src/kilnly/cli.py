@@ -20,6 +20,7 @@ from . import (
     handlers_bookings,
     handlers_buckets,
     handlers_casting,
+    handlers_certs,
     handlers_classes,
     handlers_commissions,
     handlers_core,
@@ -115,6 +116,7 @@ HANDLERS: dict[str, Handler] = {
     "residency": handlers_residencies.residency_handler,
     "lab": handlers_lab.lab_handler,
     "credits": handlers_credits.credits_handler,
+    "cert": handlers_certs.cert_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -355,6 +357,12 @@ READ_ONLY = {
     ("credits", "low"),
     ("credits", "expiring"),
     ("credits", "summary"),
+    ("cert", "show"),
+    ("cert", "list"),
+    ("cert", "check"),
+    ("cert", "expiring"),
+    ("cert", "coverage"),
+    ("cert", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

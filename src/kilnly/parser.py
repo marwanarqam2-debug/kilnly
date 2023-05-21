@@ -296,6 +296,16 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("code")
     sub.add_argument("--load", required=True, help="load code or id")
     sub.add_argument("--operator", default="")
+    sub.add_argument(
+        "--operator-member",
+        default="",
+        help="member code; must hold a live operator certificate",
+    )
+    sub.add_argument(
+        "--supervisor-member",
+        default="",
+        help="instructor member code supervising a trainee",
+    )
     sub.add_argument("--on", default="", help="ISO start date")
     sub = firing_sub.add_parser("cooling", help="mark a firing as cooling")
     sub.add_argument("ref", help="firing code or id")
@@ -2343,6 +2353,67 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--within", type=int, default=30)
     sub.add_argument("--on", default="", help="ISO report date")
     sub = credits_sub.add_parser("summary", help="credit liability summary")
+    sub.add_argument("--on", default="", help="ISO report date")
+
+    cert_cmd = commands.add_parser("cert", help="kiln operator certifications")
+    cert_sub = cert_cmd.add_subparsers(dest="subcommand", required=True)
+    add = cert_sub.add_parser("grant", help="grant a certificate")
+    add.add_argument("code", help="certificate code")
+    add.add_argument("--member", required=True)
+    add.add_argument("--fuel", required=True, choices=("electric", "gas", "wood"))
+    add.add_argument(
+        "--level",
+        default="operator",
+        choices=("trainee", "operator", "instructor"),
+    )
+    add.add_argument("--max-cone", default="6")
+    add.add_argument("--assessor", required=True)
+    add.add_argument("--fee", default="", help="assessment fee, dollars")
+    add.add_argument("--valid-days", type=int, default=365)
+    add.add_argument("--on", default="", help="ISO issue date")
+    add.add_argument("--notes", default="")
+    sub = cert_sub.add_parser("show", help="show one certificate")
+    sub.add_argument("ref", help="certificate code or id")
+    listing = cert_sub.add_parser("list", help="list certificates")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--fuel", default="")
+    listing.add_argument("--member", default="")
+    sub = cert_sub.add_parser("check", help="may this member start this firing?")
+    sub.add_argument("--member", required=True)
+    sub.add_argument("--fuel", required=True, choices=("electric", "gas", "wood"))
+    sub.add_argument("--cone", required=True)
+    sub.add_argument("--on", default="", help="ISO check date")
+    sub = cert_sub.add_parser("practice", help="log practice hours")
+    sub.add_argument("ref", help="certificate code or id")
+    sub.add_argument("--hours", required=True, help="hours, one decimal")
+    sub.add_argument("--supervisor", default="", help="instructor member")
+    sub.add_argument("--firing", default="", help="firing code or id")
+    sub.add_argument("--on", default="", help="ISO practice date")
+    sub.add_argument("--note", default="")
+    sub = cert_sub.add_parser("assess", help="record an assessment")
+    sub.add_argument("ref", help="certificate code or id")
+    sub.add_argument("--assessor", required=True)
+    sub.add_argument("--failed", action="store_true")
+    sub.add_argument("--on", default="", help="ISO assessment date")
+    sub.add_argument("--note", default="")
+    sub = cert_sub.add_parser("renew", help="renew a certificate")
+    sub.add_argument("ref", help="certificate code or id")
+    sub.add_argument("--valid-days", type=int, default=365)
+    sub.add_argument("--fee", default="", help="renewal fee, dollars")
+    sub.add_argument("--on", default="", help="ISO renewal date")
+    for action in ("suspend", "reinstate", "revoke"):
+        sub = cert_sub.add_parser(action, help=f"{action} a certificate")
+        sub.add_argument("ref", help="certificate code or id")
+        sub.add_argument("--reason", required=True)
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = cert_sub.add_parser("expire", help="lapse certificates past expiry")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = cert_sub.add_parser("expiring", help="certificates expiring soon")
+    sub.add_argument("--within", type=int, default=30)
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = cert_sub.add_parser("coverage", help="operator cover per fuel")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = cert_sub.add_parser("summary", help="certification summary")
     sub.add_argument("--on", default="", help="ISO report date")
 
     digest_cmd = commands.add_parser("digest", help="studio digest report")

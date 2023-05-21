@@ -19,6 +19,8 @@ def firing_handler(store: Store, actor: str, args: argparse.Namespace) -> Result
             code=args.code,
             load_ref=args.load,
             operator=args.operator,
+            operator_member=args.operator_member,
+            supervisor_member=args.supervisor_member,
             started_on=args.on or None,
         )
         return firing, render.firing_text(firing)

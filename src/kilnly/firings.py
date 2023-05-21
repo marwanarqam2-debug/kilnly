@@ -34,7 +34,16 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import furniture, kilns, loads, pieces, safety, schedules
+from . import (
+    certifications,
+    furniture,
+    kilns,
+    loads,
+    members,
+    pieces,
+    safety,
+    schedules,
+)
 from .errors import (
     ConflictError,
     NotFoundError,
@@ -104,6 +113,8 @@ def start_firing(
     code: str,
     load_ref: str | int,
     operator: str = "",
+    operator_member: str = "",
+    supervisor_member: str = "",
     started_on: str | date | None = None,
 ) -> dict[str, Any]:
     code = require_code(code, "firing code")
@@ -117,6 +128,29 @@ def start_firing(
                     " ready load can be fired"
                 )
             kiln = kilns.require_active(store, int(load["kiln_id"]))
+            schedule = schedules.get_schedule(store, int(load["schedule_id"]))
+            # A named member operator must hold a live certificate
+            # for this kiln's fuel and the schedule's target cone;
+            # a trainee needs a supervising instructor. A free-text
+            # operator that matches a member code is checked too.
+            member_ref = operator_member.strip()
+            if not member_ref and operator.strip():
+                row = store.one(
+                    "SELECT code FROM members WHERE code = ?",
+                    (operator.strip(),),
+                )
+                if row is not None:
+                    member_ref = str(row["code"])
+            if member_ref:
+                certifications.require_operator(
+                    store,
+                    member_ref,
+                    fuel=str(kiln["fuel"]),
+                    target_cone=str(schedule["target_cone"]),
+                    on=started,
+                    supervisor_ref=supervisor_member.strip(),
+                )
+                operator = members.get_member(store, member_ref)["code"]
             safety.require_ventilation_clearance(store, on=started)
             busy = store.one(
                 "SELECT code FROM firings WHERE kiln_id = ?"
