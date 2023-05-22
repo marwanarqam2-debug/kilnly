@@ -2416,6 +2416,61 @@ def build_parser() -> argparse.ArgumentParser:
     sub = cert_sub.add_parser("summary", help="certification summary")
     sub.add_argument("--on", default="", help="ISO report date")
 
+    claim_cmd = commands.add_parser("claim", help="firing damage claims")
+    claim_sub = claim_cmd.add_subparsers(dest="subcommand", required=True)
+    add = claim_sub.add_parser("file", help="file a damage claim")
+    add.add_argument("code", help="claim code")
+    add.add_argument("--piece", required=True)
+    add.add_argument(
+        "--cause",
+        default="unknown",
+        choices=(
+            "studio_fault",
+            "kiln_fault",
+            "glaze_fault",
+            "member_fault",
+            "unknown",
+        ),
+    )
+    add.add_argument("--firing", default="", help="firing code or id")
+    add.add_argument("--fault", type=int, default=0, help="fault id")
+    add.add_argument("--declared", default="", help="declared value, dollars")
+    add.add_argument("--description", required=True)
+    add.add_argument("--on", default="", help="ISO filed date")
+    sub = claim_sub.add_parser("show", help="show one claim")
+    sub.add_argument("ref", help="claim code or id")
+    listing = claim_sub.add_parser("list", help="list claims")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--member", default="")
+    listing.add_argument("--cause", default="")
+    sub = claim_sub.add_parser("review", help="mark under review")
+    sub.add_argument("ref", help="claim code or id")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = claim_sub.add_parser("approve", help="assess and approve")
+    sub.add_argument("ref", help="claim code or id")
+    sub.add_argument("--assessed", default="", help="assessed value, dollars")
+    sub.add_argument("--deductible", default="10", help="percent")
+    sub.add_argument("--cause", default="", help="corrected cause")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO decision date")
+    sub = claim_sub.add_parser("deny", help="deny a claim")
+    sub.add_argument("ref", help="claim code or id")
+    sub.add_argument("--reason", required=True)
+    sub.add_argument("--on", default="", help="ISO decision date")
+    sub = claim_sub.add_parser("withdraw", help="withdraw a claim")
+    sub.add_argument("ref", help="claim code or id")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = claim_sub.add_parser("settle", help="settle an approved claim")
+    sub.add_argument("ref", help="claim code or id")
+    sub.add_argument("--method", default="credit", choices=("credit", "cash"))
+    sub.add_argument("--on", default="", help="ISO settlement date")
+    sub = claim_sub.add_parser("ageing", help="claims past decision target")
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub = claim_sub.add_parser("summary", help="claims summary")
+    sub.add_argument("--on", default="", help="ISO report date")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

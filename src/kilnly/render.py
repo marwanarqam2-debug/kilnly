@@ -3489,3 +3489,67 @@ def cert_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['expiring_30d']} expiring within 30d;"
         f" uncovered fuels {uncovered}"
     )
+
+
+def claim_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"piece {row['piece_code']}",
+        str(row["member_code"]),
+        str(row["cause"]),
+        str(row["status"]),
+        f"declared {format_money(int(row['declared_cents']))}",
+    ]
+    if row["payout_cents"] is not None:
+        parts.append(f"payout {format_money(int(row['payout_cents']))}")
+    parts.append(f"filed {row['filed_on']}")
+    return " | ".join(parts)
+
+
+def claim_text(row: dict[str, Any]) -> str:
+    lines = [claim_line(row)]
+    lines.append(f"  {row['description']}")
+    if row["firing_code"]:
+        lines.append(f"  firing {row['firing_code']}")
+    if row["assessed_cents"] is not None:
+        lines.append(
+            f"  assessed {format_money(int(row['assessed_cents']))},"
+            f" deductible {int(row['deductible_tenths']) / 10:.1f}%,"
+            f" payout {format_money(int(row['payout_cents']))}"
+        )
+    if row["decision_note"]:
+        lines.append(f"  decision: {row['decision_note']}")
+    if row["settlement"]:
+        line = f"  settled {row['settled_on']} by {row['settlement']}"
+        if row["credit_card_code"]:
+            line += f" as card {row['credit_card_code']}"
+        lines.append(line)
+    for event in row["events"]:
+        lines.append(f"  {event['recorded_on']} {event['kind']}: {event['note']}")
+    return "\n".join(lines)
+
+
+def claim_ageing_line(row: dict[str, Any]) -> str:
+    return f"{claim_line(row)} | {row['age_days']}d undecided"
+
+
+def claim_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    by_cause = (
+        ", ".join(
+            f"{k} {format_money(int(v))}"
+            for k, v in sorted(summary["payout_by_cause"].items())
+        )
+        or "none"
+    )
+    return (
+        f"damage claims: {summary['claims']} ({by_status}),"
+        f" open exposure"
+        f" {format_money(int(summary['open_exposure_cents']))},"
+        f" approved unsettled"
+        f" {format_money(int(summary['approved_unsettled_cents']))},"
+        f" settled {format_money(int(summary['settled_cents']))}"
+        f" ({by_cause}); {summary['ageing']} ageing"
+    )

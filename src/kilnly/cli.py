@@ -21,6 +21,7 @@ from . import (
     handlers_buckets,
     handlers_casting,
     handlers_certs,
+    handlers_claims,
     handlers_classes,
     handlers_commissions,
     handlers_core,
@@ -117,6 +118,7 @@ HANDLERS: dict[str, Handler] = {
     "lab": handlers_lab.lab_handler,
     "credits": handlers_credits.credits_handler,
     "cert": handlers_certs.cert_handler,
+    "claim": handlers_claims.claim_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -363,6 +365,10 @@ READ_ONLY = {
     ("cert", "expiring"),
     ("cert", "coverage"),
     ("cert", "summary"),
+    ("claim", "show"),
+    ("claim", "list"),
+    ("claim", "ageing"),
+    ("claim", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
