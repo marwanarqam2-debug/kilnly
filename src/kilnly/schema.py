@@ -2349,6 +2349,55 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v41: firing damage claims.
+    [
+        """
+        CREATE TABLE damage_claims (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            firing_id INTEGER REFERENCES firings(id),
+            fault_id INTEGER REFERENCES firing_faults(id),
+            cause TEXT NOT NULL DEFAULT 'unknown'
+                CHECK (cause IN ('studio_fault', 'kiln_fault',
+                                 'glaze_fault', 'member_fault',
+                                 'unknown')),
+            status TEXT NOT NULL DEFAULT 'filed'
+                CHECK (status IN ('filed', 'under_review', 'approved',
+                                  'denied', 'settled', 'withdrawn')),
+            declared_cents INTEGER NOT NULL CHECK (declared_cents > 0),
+            assessed_cents INTEGER CHECK (assessed_cents IS NULL
+                                          OR assessed_cents > 0),
+            deductible_tenths INTEGER
+                CHECK (deductible_tenths IS NULL
+                       OR deductible_tenths BETWEEN 0 AND 250),
+            payout_cents INTEGER CHECK (payout_cents IS NULL
+                                        OR payout_cents >= 0),
+            description TEXT NOT NULL,
+            decision_note TEXT NOT NULL DEFAULT '',
+            settlement TEXT CHECK (settlement IS NULL
+                                   OR settlement IN ('credit', 'cash')),
+            credit_card_code TEXT NOT NULL DEFAULT '',
+            filed_on TEXT NOT NULL,
+            decided_on TEXT,
+            settled_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE claim_events (
+            id INTEGER PRIMARY KEY,
+            claim_id INTEGER NOT NULL REFERENCES damage_claims(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('filed', 'under_review', 'approved',
+                                'denied', 'settled', 'withdrawn')),
+            note TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2465,5 +2514,7 @@ TABLES = frozenset(
         "operator_certs",
         "cert_events",
         "cert_practice",
+        "damage_claims",
+        "claim_events",
     }
 )
