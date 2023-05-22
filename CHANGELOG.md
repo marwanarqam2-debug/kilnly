@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.41.0] - 2023-12-24
+
+### Added
+
+- Kiln operator certifications: per-fuel (electric/gas/wood) certificates with a cone ceiling and trainee/operator/instructor levels; a higher-fuel certificate covers lower fuels, never the reverse. Assessment fees invoice exactly once, one live certificate per member and fuel, and every transition is a reasoned event row.
+- Renewal needs ten logged practice hours inside the validity window or a passed assessment, extends from the old expiry, and lapses beyond a ninety-day grace; suspension blocks firing immediately, revocation is final. Starting a firing as a named member enforces the certificate against the kiln fuel and schedule cone (trainees only under a supervising instructor). Expiring, per-fuel coverage against active kilns, and summary reports included.
+
 ## [0.40.0] - 2023-12-24
 
 ### Added

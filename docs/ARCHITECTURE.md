@@ -97,6 +97,8 @@ src/kilnly/
   handlers_lab.py  lab CLI handlers
   credits.py       firing credit packs, ledger, redemption, refunds
   handlers_credits.py credits CLI handlers
+  certifications.py operator certs, practice, renewal, coverage
+  handlers_certs.py cert CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

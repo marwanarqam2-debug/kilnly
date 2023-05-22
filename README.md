@@ -242,6 +242,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Firing credit packs**: prepaid credit bought at a discount capped at 30% of face value, invoiced exactly once and spendable only once that invoice is paid. Redemption draws packs oldest-expiry first and pays the member's own issued invoices — including a load's firing fees directly — through the billing core as a firing_credit payment, with every movement in a ledger the balance is always summed from. Packs expire (unspendable past their date even before the sweep), unused credit refunds at a policy haircut when membership ends, and low-balance, expiring and liability reports are included.
 
+- **Kiln operator certifications**: who may light which kiln — per-fuel certificates (electric/gas/wood, higher fuel covering lower) with a cone ceiling and trainee/operator/instructor levels, assessment fees invoiced once, practice-hour or assessment-gated renewal inside a ninety-day grace, suspension and revocation with reasons, and enforcement at firing start: a named member operator must hold a live certificate for the kiln's fuel and the schedule's cone, trainees only under a supervising instructor. Coverage reports flag fuels with kilns but no operators.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
