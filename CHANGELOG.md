@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.43.0] - 2023-12-24
+
+### Added
+
+- Studio access fobs: one live fob per member, granted per zone (studio, glaze room, kiln room, chemical store) with policy hours per zone. The kiln room additionally needs a live operator certificate and is open around the clock to holders; the chemical store never opens outside staffed hours. Deposit invoices exactly once at issue.
+- Every door tap is logged allowed or denied with the reason; member and membership state are checked at the door, anti-passback keeps the occupancy list honest, a lost fob is killed immediately with its replacement fee invoiced once, and return records the deposit refunded or forfeited with a reason. Occupancy, denied-tap and deposits-held reports included.
+
 ## [0.42.0] - 2023-12-24
 
 ### Added

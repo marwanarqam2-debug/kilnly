@@ -101,6 +101,8 @@ src/kilnly/
   handlers_certs.py cert CLI handlers
   claims.py          damage claims, cause shares, settlement
   handlers_claims.py claim CLI handlers
+  access.py          access fobs, zones, door log, occupancy
+  handlers_access.py access CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

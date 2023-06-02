@@ -246,6 +246,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Firing damage claims**: when the kiln eats somebody's work — a claim needs a broken piece or a major/ruined fault, names the firing and fault only when the records agree, and closes thirty days after the damage. Assessment caps at the declared value (defaulting to shelf price) and the payout follows the cause: studio/kiln faults in full, glaze/unknown shared, member fault denied outright, minus a capped deductible. Settlement is studio credit on a gift card derived from the claim code or recorded cash, with open-exposure and ageing reports.
 
+- **Studio access fobs**: one live fob per member granted per zone (studio, glaze room, kiln room, chemical store) with policy hours — the kiln room needs a live operator certificate and stays open around the clock to holders, the chemical store never opens outside staffed hours. Every tap logs allowed or denied with the reason, member/membership state checks at the door, anti-passback keeps occupancy honest, lost fobs die immediately with a once-only replacement fee, and deposits invoice once and refund or forfeit with a reason on return.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
