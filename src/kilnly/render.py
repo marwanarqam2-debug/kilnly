@@ -3553,3 +3553,77 @@ def claim_summary_text(summary: dict[str, Any]) -> str:
         f" settled {format_money(int(summary['settled_cents']))}"
         f" ({by_cause}); {summary['ageing']} ageing"
     )
+
+
+def fob_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        str(row["member_code"]),
+        str(row["status"]),
+        "zones " + ",".join(row["zones"]),
+    ]
+    if row["inside"]:
+        parts.append("inside " + ",".join(row["inside"]))
+    return " | ".join(parts)
+
+
+def fob_text(row: dict[str, Any]) -> str:
+    lines = [fob_line(row)]
+    lines.append(f"  issued {row['issued_on']}")
+    if int(row["deposit_cents"]):
+        line = f"  deposit {format_money(int(row['deposit_cents']))}"
+        if row["deposit_invoice_id"]:
+            line += (
+                f" invoice #{row['deposit_invoice_id']}"
+                f" ({row['deposit_invoice_status']})"
+            )
+        if row["deposit_refunded"] is not None:
+            line += " refunded" if row["deposit_refunded"] else " forfeited"
+        lines.append(line)
+    if row["status_reason"]:
+        lines.append(f"  {row['status']}: {row['status_reason']}")
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def tap_text(result: dict[str, Any]) -> str:
+    verdict = "allowed" if result["allowed"] else "DENIED"
+    line = (
+        f"{result['fob_code']} ({result['member_code']})"
+        f" {result['direction']} {result['zone']}"
+        f" {result['on']} {result['at']}: {verdict}"
+    )
+    if result["reason"]:
+        line += f" ({result['reason']})"
+    if result["inside"]:
+        line += f"; inside {','.join(result['inside'])}"
+    return line
+
+
+def occupancy_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['member_code']} in {row['zone']}"
+        f" since {row['since_on']} {row['since_at']}"
+        f" (fob {row['fob_code']})"
+    )
+
+
+def denied_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['recorded_on']} {row['at']} {row['fob_code']}"
+        f" {row['direction']} {row['zone']}: {row['reason']}"
+    )
+
+
+def access_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"access fobs: {summary['fobs']} ({by_status}),"
+        f" deposits held"
+        f" {format_money(int(summary['deposits_held_cents']))},"
+        f" {summary['inside_now']} inside now,"
+        f" {summary['denied_taps']} denied taps logged"
+    )
