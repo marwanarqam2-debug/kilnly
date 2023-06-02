@@ -99,6 +99,8 @@ src/kilnly/
   handlers_credits.py credits CLI handlers
   certifications.py operator certs, practice, renewal, coverage
   handlers_certs.py cert CLI handlers
+  claims.py          damage claims, cause shares, settlement
+  handlers_claims.py claim CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

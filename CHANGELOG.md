@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.42.0] - 2023-12-24
+
+### Added
+
+- Firing damage claims: a claim needs a broken piece or a major/ruined firing fault, may name the firing (checked against the load) and the fault (checked against piece and firing), and closes thirty days after the damage. Declared value defaults to the shelf price; one live claim per piece.
+- Assessment caps at the declared value and the payout share follows the cause — studio and kiln faults in full, glaze and unknown shared fifty-fifty, member fault denied rather than approved at zero — minus a capped deductible reported, not hidden. Settlement is studio credit as a gift card derived from the claim code (never invoiced, never twice) or recorded cash. Open-exposure, payout-by-cause and ageing past the fourteen-day decision target reports included.
+
 ## [0.41.0] - 2023-12-24
 
 ### Added

@@ -244,6 +244,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Kiln operator certifications**: who may light which kiln — per-fuel certificates (electric/gas/wood, higher fuel covering lower) with a cone ceiling and trainee/operator/instructor levels, assessment fees invoiced once, practice-hour or assessment-gated renewal inside a ninety-day grace, suspension and revocation with reasons, and enforcement at firing start: a named member operator must hold a live certificate for the kiln's fuel and the schedule's cone, trainees only under a supervising instructor. Coverage reports flag fuels with kilns but no operators.
 
+- **Firing damage claims**: when the kiln eats somebody's work — a claim needs a broken piece or a major/ruined fault, names the firing and fault only when the records agree, and closes thirty days after the damage. Assessment caps at the declared value (defaulting to shelf price) and the payout follows the cause: studio/kiln faults in full, glaze/unknown shared, member fault denied outright, minus a capped deductible. Settlement is studio credit on a gift card derived from the claim code or recorded cash, with open-exposure and ageing reports.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
