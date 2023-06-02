@@ -2398,6 +2398,55 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v42: studio access fobs and door log.
+    [
+        """
+        CREATE TABLE access_fobs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'lost',
+                                  'returned')),
+            deposit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_cents >= 0),
+            deposit_refunded INTEGER
+                CHECK (deposit_refunded IS NULL
+                       OR deposit_refunded IN (0, 1)),
+            status_reason TEXT NOT NULL DEFAULT '',
+            status_on TEXT,
+            issued_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE fob_zones (
+            id INTEGER PRIMARY KEY,
+            fob_id INTEGER NOT NULL REFERENCES access_fobs(id),
+            zone TEXT NOT NULL
+                CHECK (zone IN ('studio', 'glaze_room', 'kiln_room',
+                                'chemical_store')),
+            UNIQUE (fob_id, zone)
+        )
+        """,
+        """
+        CREATE TABLE access_events (
+            id INTEGER PRIMARY KEY,
+            fob_id INTEGER NOT NULL REFERENCES access_fobs(id),
+            zone TEXT NOT NULL
+                CHECK (zone IN ('studio', 'glaze_room', 'kiln_room',
+                                'chemical_store')),
+            direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+            allowed INTEGER NOT NULL CHECK (allowed IN (0, 1)),
+            reason TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            recorded_minutes INTEGER NOT NULL
+                CHECK (recorded_minutes BETWEEN 0 AND 1439),
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2516,5 +2565,8 @@ TABLES = frozenset(
         "cert_practice",
         "damage_claims",
         "claim_events",
+        "access_fobs",
+        "fob_zones",
+        "access_events",
     }
 )
