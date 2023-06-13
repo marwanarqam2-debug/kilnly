@@ -625,6 +625,15 @@ def refund_sale(
         sale = get_sale(store, sale_id)
         if sale["refunded_on"]:
             raise TransitionError(f"sale #{sale_id} was already refunded")
+        live_return = store.one(
+            "SELECT code FROM ware_returns WHERE sale_id = ?" " AND status = 'open'",
+            (sale_id,),
+        )
+        if live_return is not None:
+            raise ConflictError(
+                f"sale #{sale_id} has live return {live_return['code']};"
+                " settle it there instead of refunding directly"
+            )
         age = (when - parse_date(str(sale["sold_on"]))).days
         if age < 0:
             raise ValidationError("refund date is before the sale date")

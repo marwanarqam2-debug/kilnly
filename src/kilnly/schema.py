@@ -2447,6 +2447,57 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v43: retail returns, exchanges and ware warranty claims.
+    [
+        """
+        CREATE TABLE ware_returns (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            sale_id INTEGER NOT NULL REFERENCES retail_sales(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('refund', 'exchange', 'warranty')),
+            reason TEXT NOT NULL
+                CHECK (reason IN ('changed_mind', 'wrong_size', 'gift',
+                                  'duplicate', 'defect', 'crazing',
+                                  'dunting', 'glaze_peeling',
+                                  'other_defect')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'settled', 'rejected',
+                                  'withdrawn')),
+            condition TEXT NOT NULL DEFAULT ''
+                CHECK (condition IN ('', 'resalable', 'seconds',
+                                     'damaged')),
+            assessment_note TEXT NOT NULL DEFAULT '',
+            restocking_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (restocking_tenths BETWEEN 0 AND 500),
+            buyer_member_id INTEGER REFERENCES members(id),
+            opened_on TEXT NOT NULL,
+            settled_on TEXT,
+            refund_method TEXT NOT NULL DEFAULT ''
+                CHECK (refund_method IN ('', 'original', 'gift_card',
+                                         'studio_credit')),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            difference_cents INTEGER NOT NULL DEFAULT 0,
+            credit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (credit_cents >= 0),
+            invoice_id INTEGER REFERENCES invoices(id),
+            gift_card_id INTEGER REFERENCES gift_cards(id),
+            exchange_piece_id INTEGER REFERENCES pieces(id),
+            exchange_sale_id INTEGER REFERENCES retail_sales(id),
+            warranty_outcome TEXT NOT NULL DEFAULT ''
+                CHECK (warranty_outcome IN ('', 'repair', 'replace',
+                                            'refund')),
+            repair_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (repair_cost_cents >= 0),
+            decision_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2568,5 +2619,6 @@ TABLES = frozenset(
         "access_fobs",
         "fob_zones",
         "access_events",
+        "ware_returns",
     }
 )
