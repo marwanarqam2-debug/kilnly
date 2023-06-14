@@ -3627,3 +3627,97 @@ def access_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['inside_now']} inside now,"
         f" {summary['denied_taps']} denied taps logged"
     )
+
+
+def return_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"#{row['id']} {row['code']}",
+        f"{row['kind']}/{row['reason']}",
+        f"piece {row['piece_code']}",
+        str(row["status"]),
+        f"paid {format_money(int(row['paid_cents']))}",
+    ]
+    if row["condition"]:
+        parts.append(str(row["condition"]))
+    if row["status"] == "settled":
+        if int(row["refund_cents"]):
+            parts.append(f"refunded {format_money(int(row['refund_cents']))}")
+        if int(row["difference_cents"]):
+            parts.append(f"difference {format_money(int(row['difference_cents']))}")
+        if row["warranty_outcome"]:
+            parts.append(f"outcome {row['warranty_outcome']}")
+    return " | ".join(parts)
+
+
+def return_text(row: dict[str, Any]) -> str:
+    lines = [return_line(row)]
+    lines.append(
+        f"  sale #{row['sale_id']} sold {row['sold_on']} to {row['buyer']}"
+        f" (maker {row['maker_code']}), opened {row['opened_on']}"
+    )
+    if int(row["restocking_tenths"]):
+        lines.append(
+            f"  restocking {format_tenths(int(row['restocking_tenths']))}"
+            f" ({format_money(int(row['fee_cents']))} kept)"
+        )
+    if row["status"] == "open":
+        lines.append(
+            "  expected refund" f" {format_money(int(row['expected_refund_cents']))}"
+        )
+    if row["exchange_piece_code"]:
+        lines.append(f"  exchanged for {row['exchange_piece_code']}")
+    if int(row["credit_cents"]):
+        lines.append(f"  credit {format_money(int(row['credit_cents']))}")
+    if row["invoice_id"]:
+        lines.append(f"  difference invoice #{row['invoice_id']}")
+    if row["gift_card_code"]:
+        lines.append(f"  gift card {row['gift_card_code']}")
+    if int(row["repair_cost_cents"]):
+        lines.append(f"  repair cost {format_money(int(row['repair_cost_cents']))}")
+    if row["decision_reason"]:
+        lines.append(f"  {row['status']}: {row['decision_reason']}")
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def return_liability_line(row: dict[str, Any]) -> str:
+    flag = " AGEING" if row["ageing"] else ""
+    return (
+        f"{row['code']} {row['kind']}/{row['reason']} piece"
+        f" {row['piece_code']}: expected"
+        f" {format_money(int(row['expected_refund_cents']))},"
+        f" open {row['days_open']}d{flag}"
+    )
+
+
+def return_reason_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['reason']}: {row['returns']} returns, refunded"
+        f" {format_money(int(row['refund_cents']))}, fees"
+        f" {format_money(int(row['fee_cents']))}, credit"
+        f" {format_money(int(row['credit_cents']))}"
+    )
+
+
+def warranty_outcome_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['reason']} -> {row['outcome']}: {row['claims']} claims,"
+        f" refunded {format_money(int(row['refund_cents']))}, repairs"
+        f" {format_money(int(row['repair_cost_cents']))}"
+    )
+
+
+def returns_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"returns: {summary['returns']} ({by_status}), refunded"
+        f" {format_money(int(summary['refunded_cents']))}, restocking"
+        f" {format_money(int(summary['restocking_fees_cents']))},"
+        f" open liability"
+        f" {format_money(int(summary['open_liability_cents']))}"
+        f" across {summary['open_returns']} open"
+        f" ({summary['ageing_open']} ageing)"
+    )

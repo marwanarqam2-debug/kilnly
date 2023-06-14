@@ -49,6 +49,7 @@ from . import (
     handlers_reclaim,
     handlers_repairs,
     handlers_residencies,
+    handlers_returns,
     handlers_sales,
     handlers_sets,
     handlers_shelves,
@@ -121,6 +122,7 @@ HANDLERS: dict[str, Handler] = {
     "cert": handlers_certs.cert_handler,
     "claim": handlers_claims.claim_handler,
     "access": handlers_access.access_handler,
+    "return": handlers_returns.return_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -376,6 +378,12 @@ READ_ONLY = {
     ("access", "occupancy"),
     ("access", "denied"),
     ("access", "summary"),
+    ("return", "show"),
+    ("return", "list"),
+    ("return", "liability"),
+    ("return", "by-reason"),
+    ("return", "warranty"),
+    ("return", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

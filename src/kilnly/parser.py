@@ -2523,6 +2523,65 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--since", default="", help="ISO date")
     access_sub.add_parser("summary", help="access summary")
 
+    return_cmd = commands.add_parser(
+        "return", help="retail returns, exchanges and warranty"
+    )
+    return_sub = return_cmd.add_subparsers(dest="subcommand", required=True)
+    add = return_sub.add_parser("open", help="open a return on a sale")
+    add.add_argument("code", help="return code")
+    add.add_argument("--sale", type=int, required=True, help="retail sale id")
+    add.add_argument(
+        "--kind", default="refund", choices=("refund", "exchange", "warranty")
+    )
+    add.add_argument("--reason", default="changed_mind")
+    add.add_argument("--restocking", default="", help="restocking fee percent")
+    add.add_argument("--buyer-member", default="", help="buyer member code")
+    add.add_argument("--on", default="", help="ISO return date")
+    add.add_argument("--notes", default="")
+    sub = return_sub.add_parser("show", help="show one return")
+    sub.add_argument("ref", help="return code or id")
+    listing = return_sub.add_parser("list", help="list returns")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kind", default="")
+    listing.add_argument("--reason", default="")
+    listing.add_argument("--piece", default="")
+    sub = return_sub.add_parser("assess", help="assess returned condition")
+    sub.add_argument("ref", help="return code or id")
+    sub.add_argument(
+        "--condition",
+        required=True,
+        choices=("resalable", "seconds", "damaged"),
+    )
+    sub.add_argument("--note", default="")
+    sub = return_sub.add_parser("settle", help="settle an assessed return")
+    sub.add_argument("ref", help="return code or id")
+    sub.add_argument(
+        "--method",
+        default="original",
+        choices=("original", "gift_card", "studio_credit"),
+    )
+    sub.add_argument("--gift-card", default="", help="gift card code")
+    sub.add_argument("--piece", default="", help="exchange/replacement piece")
+    sub.add_argument(
+        "--outcome", default="", choices=("", "repair", "replace", "refund")
+    )
+    sub.add_argument("--repair-cost", default="", help="repair cost, dollars")
+    sub.add_argument("--on", default="", help="ISO settlement date")
+    sub = return_sub.add_parser("reject", help="reject a return")
+    sub.add_argument("ref", help="return code or id")
+    sub.add_argument("--reason", required=True)
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = return_sub.add_parser("withdraw", help="withdraw a return")
+    sub.add_argument("ref", help="return code or id")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO date")
+    sub = return_sub.add_parser("liability", help="open returns liability")
+    sub.add_argument("--on", default="", help="ISO report date")
+    return_sub.add_parser("by-reason", help="settled returns by reason")
+    return_sub.add_parser("warranty", help="warranty outcomes by defect")
+    sub = return_sub.add_parser("summary", help="returns summary")
+    sub.add_argument("--on", default="", help="ISO report date")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")
