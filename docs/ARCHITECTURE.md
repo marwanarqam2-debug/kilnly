@@ -103,6 +103,8 @@ src/kilnly/
   handlers_claims.py claim CLI handlers
   access.py          access fobs, zones, door log, occupancy
   handlers_access.py access CLI handlers
+  returns.py         returns, exchanges, warranty, liability
+  handlers_returns.py return CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

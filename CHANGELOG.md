@@ -6,6 +6,15 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.44.0] - 2023-12-24
+
+### Added
+
+- Retail returns, exchanges and ware warranty: 30-day refund/exchange window and 365-day latent-defect warranty (crazing, dunting, glaze peeling) hung off live retail sales, one live return per sale
+- Condition assessment routes ware back resalable, as marked-down seconds, or broken; restocking fee policy with defect/warranty waiver, refunds capped at amount paid to original method, gift card, or studio credit issued as a card
+- Exchanges sell the replacement through the retail path so consignment/exhibition/layaway/set/wholesale blocks apply, difference invoiced once to member buyers or settled as credit; warranty repair/replace/refund outcomes
+- Returns by reason, open-return liability with ageing, warranty outcomes by defect, and returns summary reports
+
 ## [0.43.0] - 2023-12-24
 
 ### Added

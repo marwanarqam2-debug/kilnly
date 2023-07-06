@@ -248,6 +248,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Studio access fobs**: one live fob per member granted per zone (studio, glaze room, kiln room, chemical store) with policy hours — the kiln room needs a live operator certificate and stays open around the clock to holders, the chemical store never opens outside staffed hours. Every tap logs allowed or denied with the reason, member/membership state checks at the door, anti-passback keeps occupancy honest, lost fobs die immediately with a once-only replacement fee, and deposits invoice once and refund or forfeit with a reason on return.
 
+- **Returns, exchanges and warranty**: sold ware returns within 30 days for refund or exchange and within a year for latent defects (crazing, dunting, glaze peeling), one live return per sale, condition assessment routing pieces back resalable, as seconds, or broken. Restocking fees waive for defects, refunds never exceed the amount paid and go to the original method, a gift card, or studio credit; exchanges re-check every availability rule and settle the difference once, and warranty claims end in repair, replacement or full refund.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
