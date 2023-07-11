@@ -2498,6 +2498,89 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v44: apprenticeship and mentorship program.
+    [
+        """
+        CREATE TABLE mentorships (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            mentor_id INTEGER NOT NULL REFERENCES members(id),
+            apprentice_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'completed', 'exited')),
+            monthly_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (monthly_fee_cents >= 0),
+            planned_months INTEGER NOT NULL
+                CHECK (planned_months BETWEEN 1 AND 36),
+            capacity INTEGER NOT NULL DEFAULT 3
+                CHECK (capacity BETWEEN 1 AND 10),
+            stipend_tenths INTEGER NOT NULL DEFAULT 500
+                CHECK (stipend_tenths BETWEEN 0 AND 1000),
+            min_hours INTEGER NOT NULL CHECK (min_hours >= 0),
+            stipend_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (stipend_paid_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            started_on TEXT NOT NULL,
+            planned_end_on TEXT NOT NULL,
+            ended_on TEXT,
+            end_note TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (mentor_id != apprentice_id)
+        )
+        """,
+        """
+        CREATE TABLE mentorship_milestones (
+            id INTEGER PRIMARY KEY,
+            mentorship_id INTEGER NOT NULL REFERENCES mentorships(id),
+            name TEXT NOT NULL,
+            core INTEGER NOT NULL CHECK (core IN (0, 1)),
+            signed_on TEXT,
+            signed_by TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (mentorship_id, name)
+        )
+        """,
+        """
+        CREATE TABLE mentorship_periods (
+            id INTEGER PRIMARY KEY,
+            mentorship_id INTEGER NOT NULL REFERENCES mentorships(id),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+            stipend_cents INTEGER NOT NULL CHECK (stipend_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            closed_on TEXT,
+            invoice_id INTEGER REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            UNIQUE (mentorship_id, seq)
+        )
+        """,
+        """
+        CREATE TABLE mentorship_hours (
+            id INTEGER PRIMARY KEY,
+            mentorship_id INTEGER NOT NULL REFERENCES mentorships(id),
+            logged_on TEXT NOT NULL,
+            minutes INTEGER NOT NULL CHECK (minutes BETWEEN 15 AND 480),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE mentorship_reviews (
+            id INTEGER PRIMARY KEY,
+            mentorship_id INTEGER NOT NULL REFERENCES mentorships(id),
+            reviewed_on TEXT NOT NULL,
+            note TEXT NOT NULL,
+            core_signed INTEGER NOT NULL DEFAULT 0,
+            hours_minutes INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2620,5 +2703,10 @@ TABLES = frozenset(
         "fob_zones",
         "access_events",
         "ware_returns",
+        "mentorships",
+        "mentorship_milestones",
+        "mentorship_periods",
+        "mentorship_hours",
+        "mentorship_reviews",
     }
 )
