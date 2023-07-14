@@ -3721,3 +3721,86 @@ def returns_summary_text(summary: dict[str, Any]) -> str:
         f" across {summary['open_returns']} open"
         f" ({summary['ageing_open']} ageing)"
     )
+
+
+def mentorship_line(row: dict[str, Any]) -> str:
+    return (
+        f"#{row['id']} {row['code']} | {row['mentor_code']} ->"
+        f" {row['apprentice_code']} | {row['status']} | core"
+        f" {row['core_signed']}/{row['core_total']}"
+        f" ({format_tenths(int(row['progress_tenths']))}) |"
+        f" {int(row['hours_minutes']) // 60}h"
+        f"{int(row['hours_minutes']) % 60:02d}m mentor time"
+    )
+
+
+def mentorship_text(row: dict[str, Any]) -> str:
+    lines = [mentorship_line(row)]
+    lines.append(
+        f"  {row['started_on']} to {row['planned_end_on']}"
+        f" ({row['planned_months']} months at"
+        f" {format_money(int(row['monthly_fee_cents']))}/month,"
+        f" stipend {format_tenths(int(row['stipend_tenths']))})"
+    )
+    signed = [m["name"] for m in row["milestones"] if m["signed_on"]]
+    unsigned_core = [
+        m["name"] for m in row["milestones"] if m["core"] and not m["signed_on"]
+    ]
+    lines.append("  signed: " + (", ".join(signed) or "none"))
+    if unsigned_core:
+        lines.append("  core outstanding: " + ", ".join(unsigned_core))
+    lines.append(
+        f"  fees billed {format_money(int(row['fees_billed_cents']))},"
+        f" stipend owed {format_money(int(row['stipend_owed_cents']))}"
+    )
+    if row["last_review_on"]:
+        lines.append(f"  last review {row['last_review_on']}")
+    if int(row["refund_cents"]):
+        lines.append(f"  exit refund {format_money(int(row['refund_cents']))}")
+    if row["end_note"]:
+        lines.append(f"  {row['status']}: {row['end_note']}")
+    return "\n".join(lines)
+
+
+def overdue_review_line(row: dict[str, Any]) -> str:
+    last = row["last_review_on"] or "never"
+    return (
+        f"{row['code']} {row['mentor_code']} -> {row['apprentice_code']}:"
+        f" last review {last}, {row['days_since_review']}d ago"
+        f" (due {row['next_review_due_on']})"
+    )
+
+
+def mentor_load_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['mentor_code']}: {row['active_apprentices']} active,"
+        f" {row['completed']} completed, {row['exited']} exited,"
+        f" {int(row['hours_minutes']) // 60}h logged, stipend owed"
+        f" {format_money(int(row['stipend_owed_cents']))}"
+    )
+
+
+def mentorship_progress_line(row: dict[str, Any]) -> str:
+    ready = " READY" if row["ready_to_complete"] else ""
+    return (
+        f"{row['code']} {row['mentor_code']} -> {row['apprentice_code']}:"
+        f" core {row['core_signed']}/{row['core_total']}"
+        f" ({format_tenths(int(row['progress_tenths']))}),"
+        f" electives {row['elective_signed']},"
+        f" {int(row['hours_minutes']) // 60}h of"
+        f" {int(row['min_hours_minutes']) // 60}h, ends"
+        f" {row['planned_end_on']}{ready}"
+    )
+
+
+def mentorship_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"mentorships: {summary['mentorships']} ({by_status}), fees"
+        f" billed {format_money(int(summary['fees_billed_cents']))},"
+        f" stipend owed"
+        f" {format_money(int(summary['stipend_owed_cents']))},"
+        f" {summary['overdue_reviews']} overdue reviews"
+    )
