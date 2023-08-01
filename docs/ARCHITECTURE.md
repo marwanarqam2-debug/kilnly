@@ -105,6 +105,8 @@ src/kilnly/
   handlers_access.py access CLI handlers
   returns.py         returns, exchanges, warranty, liability
   handlers_returns.py return CLI handlers
+  mentorship.py      apprenticeship pairs, milestones, stipends
+  handlers_mentorship.py mentorship CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

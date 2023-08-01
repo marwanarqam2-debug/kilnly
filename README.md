@@ -250,6 +250,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Returns, exchanges and warranty**: sold ware returns within 30 days for refund or exchange and within a year for latent defects (crazing, dunting, glaze peeling), one live return per sale, condition assessment routing pieces back resalable, as seconds, or broken. Restocking fees waive for defects, refunds never exceed the amount paid and go to the original method, a gift card, or studio credit; exchanges re-check every availability rule and settle the difference once, and warranty claims end in repair, replacement or full refund.
 
+- **Apprenticeship and mentorship**: one-to-one terms pairing an apprentice with a qualified mentor (teacher, instructor certificate, or two years a member) under a capacity cap, monthly fees invoiced once per period with a mentor stipend share accrued against them. Core and elective skill milestones are signed only by the pair's mentor with safety prerequisites, mentor hours are weekly-capped, reviews fall due monthly, completion needs every core skill plus minimum hours, and early exit refunds the unused fee slice.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

@@ -6,6 +6,15 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.45.0] - 2023-12-24
+
+### Added
+
+- Apprenticeship and mentorship program: mentors qualify as teachers, instructor-certificate holders, or two-year members, with per-mentor capacity and one live mentorship per apprentice
+- Monthly fee invoiced once per period in the residency pattern, mentor stipend as a stated share of fees accrued per period and paid never ahead of accrual
+- Seeded core and elective skill milestones signed off only by the pair's own mentor, safety prerequisites before kiln loading and firing, weekly-capped mentor hours, monthly progress reviews
+- Completion needs all core milestones plus minimum hours; early exit refunds the unused period slice with stipend clawback; overdue-review, mentor-load, progress and summary reports
+
 ## [0.44.0] - 2023-12-24
 
 ### Added
