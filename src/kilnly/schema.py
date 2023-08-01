@@ -2581,6 +2581,101 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v45: private parties and group events.
+    [
+        """
+        CREATE TABLE private_parties (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            host_id INTEGER NOT NULL REFERENCES members(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('celebration', 'corporate', 'school', 'family',
+                 'private_group')),
+            format TEXT NOT NULL CHECK (format IN
+                ('wheel', 'mixed', 'handbuilding')),
+            status TEXT NOT NULL DEFAULT 'quoted'
+                CHECK (status IN ('quoted', 'confirmed', 'completed',
+                                  'cancelled')),
+            event_on TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            duration_minutes INTEGER NOT NULL
+                CHECK (duration_minutes BETWEEN 60 AND 480),
+            guests_expected INTEGER NOT NULL
+                CHECK (guests_expected BETWEEN 4 AND 64),
+            guests_actual INTEGER
+                CHECK (guests_actual IS NULL OR guests_actual >= 1),
+            price_per_guest_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (price_per_guest_cents >= 0),
+            min_guests INTEGER NOT NULL DEFAULT 0
+                CHECK (min_guests >= 0),
+            pieces_per_guest INTEGER NOT NULL DEFAULT 2
+                CHECK (pieces_per_guest BETWEEN 1 AND 6),
+            deposit_tenths INTEGER NOT NULL DEFAULT 300
+                CHECK (deposit_tenths BETWEEN 0 AND 1000),
+            booked_on TEXT NOT NULL,
+            confirmed_on TEXT,
+            completed_on TEXT,
+            cancelled_on TEXT,
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            reschedules INTEGER NOT NULL DEFAULT 0
+                CHECK (reschedules >= 0),
+            pieces_made INTEGER NOT NULL DEFAULT 0
+                CHECK (pieces_made >= 0),
+            pieces_broken INTEGER NOT NULL DEFAULT 0
+                CHECK (pieces_broken >= 0),
+            final_total_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (final_total_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            deposit_invoice_id INTEGER REFERENCES invoices(id),
+            balance_invoice_id INTEGER REFERENCES invoices(id),
+            pickup_by TEXT,
+            picked_up_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (pieces_broken <= pieces_made)
+        )
+        """,
+        """
+        CREATE TABLE party_addons (
+            id INTEGER PRIMARY KEY,
+            party_id INTEGER NOT NULL REFERENCES private_parties(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('extra_pieces', 'glaze_session', 'catering_space',
+                 'photography', 'gift_wrapping')),
+            qty INTEGER NOT NULL CHECK (qty BETWEEN 1 AND 200),
+            unit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cents >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE party_staff (
+            id INTEGER PRIMARY KEY,
+            party_id INTEGER NOT NULL REFERENCES private_parties(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            role TEXT NOT NULL DEFAULT 'assistant'
+                CHECK (role IN ('lead', 'assistant')),
+            created_at TEXT NOT NULL,
+            UNIQUE (party_id, member_id)
+        )
+        """,
+        """
+        CREATE TABLE party_events (
+            id INTEGER PRIMARY KEY,
+            party_id INTEGER NOT NULL REFERENCES private_parties(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('rescheduled', 'cancelled', 'picked_up')),
+            on_date TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            amount_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (amount_cents >= 0),
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2708,5 +2803,9 @@ TABLES = frozenset(
         "mentorship_periods",
         "mentorship_hours",
         "mentorship_reviews",
+        "private_parties",
+        "party_addons",
+        "party_staff",
+        "party_events",
     }
 )
