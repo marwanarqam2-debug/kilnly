@@ -3804,3 +3804,98 @@ def mentorship_summary_text(summary: dict[str, Any]) -> str:
         f" {format_money(int(summary['stipend_owed_cents']))},"
         f" {summary['overdue_reviews']} overdue reviews"
     )
+
+
+def party_line(row: dict[str, Any]) -> str:
+    return (
+        f"#{row['id']} {row['code']} | {row['kind']} {row['format']} |"
+        f" {row['status']} | {row['event_on']} {row['starts_at']}-"
+        f"{row['ends_at']} | host {row['host_code']} |"
+        f" {row['guests_expected']} guests |"
+        f" {format_money(int(row['total_cents']))}"
+    )
+
+
+def party_text(row: dict[str, Any]) -> str:
+    lines = [party_line(row)]
+    lines.append(
+        f"  capacity {row['capacity']}, staff"
+        f" {row['staff_assigned']}/{row['required_staff']}"
+        + (
+            " ("
+            + ", ".join(f"{s['member_code']} {s['role']}" for s in row["staff"])
+            + ")"
+            if row["staff"]
+            else ""
+        )
+    )
+    lines.append(
+        f"  {format_money(int(row['price_per_guest_cents']))}/guest,"
+        f" minimum {row['min_guests']}, add-ons"
+        f" {format_money(int(row['addons_cents']))}, deposit"
+        f" {format_money(int(row['deposit_cents']))}"
+        f" ({format_tenths(int(row['deposit_tenths']))}), balance"
+        f" {format_money(int(row['balance_cents']))}"
+    )
+    for addon in row["addons"]:
+        lines.append(
+            f"  + {addon['kind']} x{addon['qty']} at"
+            f" {format_money(int(addon['unit_cents']))}"
+        )
+    if row["status"] == "completed":
+        lines.append(
+            f"  {row['guests_actual']} guests came,"
+            f" {row['pieces_made']} pieces made"
+            f" ({row['pieces_broken']} broken), final"
+            f" {format_money(int(row['final_total_cents']))},"
+            f" pickup by {row['pickup_by']}"
+            + (f", collected {row['picked_up_on']}" if row["picked_up_on"] else "")
+        )
+    if int(row["refund_cents"]):
+        lines.append(f"  refund due {format_money(int(row['refund_cents']))}")
+    if row["cancel_reason"]:
+        lines.append(f"  cancelled: {row['cancel_reason']}")
+    return "\n".join(lines)
+
+
+def upcoming_party_line(row: dict[str, Any]) -> str:
+    short = f" STAFF SHORT {row['staff_shortfall']}" if row["staff_shortfall"] else ""
+    return (
+        f"{row['code']} {row['kind']} on {row['event_on']}"
+        f" ({row['days_until']}d), {row['guests_expected']} guests,"
+        f" staff {row['staff_assigned']}/{row['required_staff']}{short}"
+    )
+
+
+def unclaimed_party_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} host {row['host_code']}:"
+        f" {row['pieces_waiting']} pieces waiting,"
+        f" pickup was due {row['pickup_by']}"
+        f" ({row['days_overdue']}d overdue)"
+    )
+
+
+def party_revenue_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['kind']}: {row['parties']} parties,"
+        f" {row['guests']} guests,"
+        f" {format_money(int(row['revenue_cents']))},"
+        f" {row['pieces_made']} pieces ({row['pieces_broken']} broken)"
+    )
+
+
+def party_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"parties: {summary['parties']} ({by_status}),"
+        f" {summary['upcoming_30d']} upcoming in 30d,"
+        f" {summary['unclaimed']} unclaimed, revenue"
+        f" {format_money(int(summary['completed_revenue_cents']))},"
+        f" deposits held"
+        f" {format_money(int(summary['deposits_held_cents']))},"
+        f" refunds due {format_money(int(summary['refunds_due_cents']))},"
+        f" {summary['guests_hosted']} guests hosted"
+    )

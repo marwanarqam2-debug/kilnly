@@ -45,6 +45,7 @@ from . import (
     handlers_materials,
     handlers_memberships,
     handlers_mentorship,
+    handlers_parties,
     handlers_pieces,
     handlers_receiving,
     handlers_reclaim,
@@ -125,6 +126,7 @@ HANDLERS: dict[str, Handler] = {
     "access": handlers_access.access_handler,
     "return": handlers_returns.return_handler,
     "mentorship": handlers_mentorship.mentorship_handler,
+    "party": handlers_parties.party_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -392,6 +394,12 @@ READ_ONLY = {
     ("mentorship", "mentor-load"),
     ("mentorship", "progress"),
     ("mentorship", "summary"),
+    ("party", "show"),
+    ("party", "list"),
+    ("party", "upcoming"),
+    ("party", "unclaimed"),
+    ("party", "revenue"),
+    ("party", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
