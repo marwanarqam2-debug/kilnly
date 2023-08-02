@@ -107,6 +107,8 @@ src/kilnly/
   handlers_returns.py return CLI handlers
   mentorship.py      apprenticeship pairs, milestones, stipends
   handlers_mentorship.py mentorship CLI handlers
+  parties.py         private parties, ratios, deposits, pickup
+  handlers_parties.py party CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

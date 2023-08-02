@@ -6,6 +6,15 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.46.0] - 2023-12-24
+
+### Added
+
+- Private parties and group events: celebration, corporate, school, family and private-group bookings in wheel (16 seats), mixed (24) and handbuilding (32) formats, with lead-time rules per kind and a 23:00 curfew
+- Instructor ratio of one per eight guests (one per six for schools), teachers only, no teacher double-booked and no confirming under ratio; confirmed parties cannot overlap in the one studio, turnaround included, while quotes may
+- Per-guest pricing with a minimum, add-ons (extra pieces, glaze session, catering space, photography, gift wrapping), deposit invoiced once at confirm, balance settled once against actual guests at completion or a refund recorded
+- Cancellation refund ladder (full a fortnight out, half inside it, nothing inside a week), two reschedules with a late-move fee invoiced once each, thirty-day piece pickup window with unclaimed, upcoming, revenue-by-kind and summary reports
+
 ## [0.45.0] - 2023-12-24
 
 ### Added

@@ -252,6 +252,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Apprenticeship and mentorship**: one-to-one terms pairing an apprentice with a qualified mentor (teacher, instructor certificate, or two years a member) under a capacity cap, monthly fees invoiced once per period with a mentor stipend share accrued against them. Core and elective skill milestones are signed only by the pair's mentor with safety prerequisites, mentor hours are weekly-capped, reviews fall due monthly, completion needs every core skill plus minimum hours, and early exit refunds the unused fee slice.
 
+- **Private parties**: group events by format capacity, instructor ratios, room-conflict and turnaround rules, deposit/balance invoicing, cancellation ladder, reschedule fees and piece pickup tracking.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
