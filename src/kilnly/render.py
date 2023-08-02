@@ -3899,3 +3899,96 @@ def party_summary_text(summary: dict[str, Any]) -> str:
         f" refunds due {format_money(int(summary['refunds_due_cents']))},"
         f" {summary['guests_hosted']} guests hosted"
     )
+
+
+def provenance_line(row: dict[str, Any]) -> str:
+    cert = row["cert_number"] or "no certificate"
+    edition = (
+        f" edition {row['edition_number']}/{row['edition_size']}"
+        if row["edition_size"]
+        else ""
+    )
+    loan = f" on loan to {row['loan_to']}" if row["on_loan"] else ""
+    return (
+        f"#{row['id']} {row['code']} | {row['title']} | piece"
+        f" {row['piece_code']} by {row['maker_code']} | {row['status']}"
+        f" | {cert}{edition} | owner {row['owner_name']} |"
+        f" {row['condition']}{loan}"
+    )
+
+
+def provenance_text(row: dict[str, Any]) -> str:
+    lines = [provenance_line(row)]
+    lines.append(
+        f"  {row['form_snapshot']}, {row['clay_snapshot']}"
+        + (f", {row['glaze_snapshot']} glaze" if row["glaze_snapshot"] else "")
+        + f", {row['height_mm']}x{row['diameter_mm']}mm,"
+        f" {row['weight_grams']}g, mark {row['makers_mark'] or 'none'},"
+        f" {row['photos']} photos"
+    )
+    if row["technique"]:
+        lines.append(f"  technique: {row['technique']}")
+    for event in row["events"]:
+        price = (
+            f" {format_money(int(event['price_cents']))}"
+            if event["price_cents"]
+            else ""
+        )
+        chain = ""
+        if event["from_owner"] or event["to_owner"]:
+            chain = f" {event['from_owner']} -> {event['to_owner']}"
+        lines.append(
+            f"  {event['on_date']} {event['kind']}{chain}{price}"
+            + (f" ({event['detail']})" if event["detail"] else "")
+        )
+    if row["latest_appraisal_cents"] is not None:
+        lines.append(
+            "  insured value"
+            f" {format_money(int(row['insured_value_cents']))}"
+            f" ({len(row['appraisals'])} appraisals)"
+        )
+    if row["revoke_reason"]:
+        lines.append(f"  REVOKED {row['revoked_on']}: {row['revoke_reason']}")
+    return "\n".join(lines)
+
+
+def verify_text(verdict: dict[str, Any]) -> str:
+    if verdict["verdict"] == "unknown":
+        return f"{verdict['cert_number']}: unknown certificate"
+    return (
+        f"{verdict['cert_number']}: {verdict['verdict']} |"
+        f" {verdict['title']} (piece {verdict['piece_code']}) by"
+        f" {verdict['maker_code']}, owner {verdict['owner_name']},"
+        f" {verdict['condition']}"
+    )
+
+
+def overdue_loan_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} {row['title']} (piece {row['piece_code']}):"
+        f" on loan to {row['loan_to']}, due {row['loan_due_on']}"
+        f" ({row['days_overdue']}d overdue)"
+    )
+
+
+def maker_provenance_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['maker_code']}: {row['records']} records,"
+        f" {row['issued']} issued, {row['revoked']} revoked,"
+        f" {row['on_loan']} on loan, insured"
+        f" {format_money(int(row['insured_value_cents']))}"
+    )
+
+
+def provenance_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"provenance: {summary['records']} records ({by_status}),"
+        f" {summary['on_loan']} on loan"
+        f" ({summary['overdue_loans']} overdue),"
+        f" {summary['transfers']} transfers,"
+        f" {summary['reissues']} reissues, insured value"
+        f" {format_money(int(summary['insured_value_cents']))}"
+    )
