@@ -2676,6 +2676,83 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v46: provenance and certificates of authenticity.
+    [
+        """
+        CREATE TABLE provenance_records (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL UNIQUE REFERENCES pieces(id),
+            maker_id INTEGER NOT NULL REFERENCES members(id),
+            title TEXT NOT NULL,
+            technique TEXT NOT NULL DEFAULT '',
+            makers_mark TEXT NOT NULL DEFAULT '',
+            series_code TEXT NOT NULL DEFAULT '',
+            edition_number INTEGER NOT NULL DEFAULT 0
+                CHECK (edition_number >= 0),
+            edition_size INTEGER NOT NULL DEFAULT 0
+                CHECK (edition_size >= 0),
+            photos INTEGER NOT NULL DEFAULT 0 CHECK (photos >= 0),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'issued', 'revoked')),
+            cert_number TEXT UNIQUE,
+            issued_on TEXT,
+            clay_snapshot TEXT NOT NULL DEFAULT '',
+            glaze_snapshot TEXT NOT NULL DEFAULT '',
+            form_snapshot TEXT NOT NULL DEFAULT '',
+            height_mm INTEGER NOT NULL DEFAULT 0,
+            diameter_mm INTEGER NOT NULL DEFAULT 0,
+            weight_grams INTEGER NOT NULL DEFAULT 0,
+            owner_name TEXT NOT NULL,
+            owner_member_id INTEGER REFERENCES members(id),
+            condition TEXT NOT NULL DEFAULT 'mint'
+                CHECK (condition IN ('mint', 'excellent', 'good',
+                                     'fair', 'damaged')),
+            loan_to TEXT NOT NULL DEFAULT '',
+            loaned_on TEXT,
+            loan_due_on TEXT,
+            reissues INTEGER NOT NULL DEFAULT 0 CHECK (reissues >= 0),
+            revoked_on TEXT,
+            revoke_reason TEXT NOT NULL DEFAULT ''
+                CHECK (revoke_reason IN ('', 'fraud', 'error',
+                                         'destroyed')),
+            opened_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE provenance_events (
+            id INTEGER PRIMARY KEY,
+            record_id INTEGER NOT NULL
+                REFERENCES provenance_records(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('opened', 'issued', 'sale', 'gift', 'inheritance',
+                 'auction', 'loaned', 'returned', 'appraised',
+                 'damaged', 'restored', 'reissued', 'revoked')),
+            on_date TEXT NOT NULL,
+            from_owner TEXT NOT NULL DEFAULT '',
+            to_owner TEXT NOT NULL DEFAULT '',
+            price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (price_cents >= 0),
+            condition TEXT NOT NULL DEFAULT '',
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE provenance_appraisals (
+            id INTEGER PRIMARY KEY,
+            record_id INTEGER NOT NULL
+                REFERENCES provenance_records(id),
+            appraiser TEXT NOT NULL,
+            value_cents INTEGER NOT NULL CHECK (value_cents > 0),
+            appraised_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2807,5 +2884,8 @@ TABLES = frozenset(
         "party_addons",
         "party_staff",
         "party_events",
+        "provenance_records",
+        "provenance_events",
+        "provenance_appraisals",
     }
 )
