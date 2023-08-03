@@ -356,7 +356,7 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
                 "M1",
                 "--clay",
                 "STONE6",
-                "--thrown-on",
+                "--on",
                 "2026-03-01",
             ]
         )
