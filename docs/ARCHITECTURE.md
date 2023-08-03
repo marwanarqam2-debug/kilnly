@@ -109,6 +109,8 @@ src/kilnly/
   handlers_mentorship.py mentorship CLI handlers
   parties.py         private parties, ratios, deposits, pickup
   handlers_parties.py party CLI handlers
+  provenance.py      provenance records, certificates, chain of ownership
+  handlers_provenance.py provenance CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -254,6 +254,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Private parties**: group events by format capacity, instructor ratios, room-conflict and turnaround rules, deposit/balance invoicing, cancellation ladder, reschedule fees and piece pickup tracking.
 
+- **Provenance**: certificates of authenticity with snapshot records, edition uniqueness, gapless ownership chain, loans, appraisals, condition events, reissue/revocation and verification.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

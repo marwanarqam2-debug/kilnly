@@ -6,6 +6,15 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.47.0] - 2023-12-24
+
+### Added
+
+- Provenance and certificates of authenticity: one record per finished or sold piece, snapshotting maker, clay, glaze, form and dimensions so later register edits cannot rewrite a certificate
+- Certificates issue only with a maker's mark and photographs on file, carry sequential numbers, and edition numbers are unique within a series
+- Ownership moves as a chain with no gaps: sales and auctions carry a price, gifts and inheritances must not, dates never run backwards, and a piece on loan cannot change hands until it returns
+- Loans with due dates and condition on return, overdue-loan report, accumulating appraisals with the latest as insured value, damage/restoration condition grades, lost-paper reissue invoiced once, revocation for fraud/error/destruction, and public verification by certificate number
+
 ## [0.46.0] - 2023-12-24
 
 ### Added
