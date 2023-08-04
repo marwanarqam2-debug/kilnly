@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 from collections.abc import Callable
@@ -59,6 +60,7 @@ from . import (
     handlers_shipping,
     handlers_tiles,
     handlers_tools,
+    handlers_volunteers,
     handlers_waste,
     handlers_wholesale,
 )
@@ -67,6 +69,8 @@ from .parser import build_parser
 from .store import SCHEMA_VERSION, Store
 
 Handler = Callable[[Store, str, argparse.Namespace], tuple[Any, str]]
+
+logger = logging.getLogger("kilnly")
 
 HANDLERS: dict[str, Handler] = {
     "member": handlers_core.member_handler,
@@ -129,6 +133,8 @@ HANDLERS: dict[str, Handler] = {
     "mentorship": handlers_mentorship.mentorship_handler,
     "party": handlers_parties.party_handler,
     "provenance": handlers_provenance.provenance_handler,
+    "volunteer": handlers_volunteers.volunteer_handler,
+    "shift": handlers_volunteers.shift_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -408,6 +414,13 @@ READ_ONLY = {
     ("provenance", "overdue-loans"),
     ("provenance", "by-maker"),
     ("provenance", "summary"),
+    ("volunteer", "show"),
+    ("volunteer", "list"),
+    ("volunteer", "unfilled"),
+    ("volunteer", "hours"),
+    ("volunteer", "summary"),
+    ("shift", "show"),
+    ("shift", "list"),
     ("digest", ""),
     ("data", "verify"),
 }
@@ -420,6 +433,17 @@ def _is_read_only(args: argparse.Namespace) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.verbose:
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s %(name)s %(levelname)s %(message)s",
+        )
+    logger.info(
+        "command %s %s actor=%s",
+        args.command,
+        getattr(args, "subcommand", "") or "-",
+        args.actor or os.environ.get("KILNLY_ACTOR") or "-",
+    )
     db_path = args.db or os.environ.get("KILNLY_DB") or "kilnly.db"
     actor = args.actor or os.environ.get("KILNLY_ACTOR") or ""
     try:
@@ -442,6 +466,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 data, text = HANDLERS[args.command](store, actor, args)
     except KilnlyError as exc:
+        logger.warning("command failed [%s]: %s", exc.code, exc.message)
         if args.json:
             print(
                 json.dumps({"error": exc.code, "message": exc.message}, indent=2),

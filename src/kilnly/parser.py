@@ -30,6 +30,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="who is making changes (or $KILNLY_ACTOR); required to mutate",
     )
     parser.add_argument("--json", action="store_true", help="emit JSON instead of text")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="log each command and its outcome to stderr",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("init", help="create or migrate the database")
@@ -2783,6 +2788,75 @@ def build_parser() -> argparse.ArgumentParser:
     prov_sub.add_parser("by-maker", help="records and insured value by maker")
     sub = prov_sub.add_parser("summary", help="provenance summary")
     sub.add_argument("--on", default="", help="ISO report date")
+
+    volunteer_cmd = commands.add_parser(
+        "volunteer", help="volunteer program and studio credit"
+    )
+    volunteer_sub = volunteer_cmd.add_subparsers(dest="subcommand", required=True)
+    add = volunteer_sub.add_parser("enroll", help="enroll a volunteer")
+    add.add_argument("code", help="volunteer code")
+    add.add_argument("--member", required=True)
+    add.add_argument("--skills", required=True, help="comma-separated roles")
+    add.add_argument("--on", default="", help="ISO enrol date")
+    add.add_argument("--notes", default="")
+    sub = volunteer_sub.add_parser("show", help="show one volunteer")
+    sub.add_argument("ref", help="volunteer code or id")
+    listing = volunteer_sub.add_parser("list", help="list volunteers")
+    listing.add_argument("--status", default="")
+    for action in ("suspend", "reinstate", "leave"):
+        sub = volunteer_sub.add_parser(action, help=f"{action} a volunteer")
+        sub.add_argument("ref", help="volunteer code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = volunteer_sub.add_parser("redeem", help="redeem credit as a card")
+    sub.add_argument("ref", help="volunteer code or id")
+    sub.add_argument("--amount", required=True, help="amount, dollars")
+    sub.add_argument("--on", default="", help="ISO redeem date")
+    sub = volunteer_sub.add_parser(
+        "expire-credit", help="lapse credit past its six months"
+    )
+    sub.add_argument("--on", default="", help="ISO sweep date")
+    sub = volunteer_sub.add_parser("unfilled", help="shifts short of hands")
+    sub.add_argument("--days", type=int, default=14)
+    sub.add_argument("--on", default="", help="ISO report date")
+    volunteer_sub.add_parser("hours", help="completed hours by role")
+    sub = volunteer_sub.add_parser("summary", help="volunteer summary")
+    sub.add_argument("--on", default="", help="ISO report date")
+
+    shift_cmd = commands.add_parser("shift", help="volunteer shifts")
+    shift_sub = shift_cmd.add_subparsers(dest="subcommand", required=True)
+    add = shift_sub.add_parser("post", help="post a shift")
+    add.add_argument("code", help="shift code")
+    add.add_argument("--role", required=True)
+    add.add_argument("--shift-on", required=True, help="ISO shift date")
+    add.add_argument("--starts-at", default="09:00")
+    add.add_argument("--duration", type=int, default=180)
+    add.add_argument("--slots", type=int, default=2)
+    add.add_argument("--rate", default="", help="credit per hour, dollars")
+    add.add_argument("--on", default="", help="ISO posted date")
+    add.add_argument("--notes", default="")
+    sub = shift_sub.add_parser("show", help="show one shift")
+    sub.add_argument("ref", help="shift code or id")
+    listing = shift_sub.add_parser("list", help="list shifts")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--role", default="")
+    for action, help_text in (
+        ("signup", "sign a volunteer up"),
+        ("cancel-signup", "cancel a signup"),
+    ):
+        sub = shift_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="shift code or id")
+        sub.add_argument("--volunteer", required=True)
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = shift_sub.add_parser("attendance", help="record attendance")
+    sub.add_argument("ref", help="shift code or id")
+    sub.add_argument("--volunteer", required=True)
+    sub.add_argument("--outcome", default="completed")
+    sub.add_argument("--minutes", type=int, default=0)
+    sub.add_argument("--on", default="", help="ISO record date")
+    sub = shift_sub.add_parser("cancel", help="cancel a shift")
+    sub.add_argument("ref", help="shift code or id")
+    sub.add_argument("--reason", required=True)
+    sub.add_argument("--on", default="", help="ISO cancel date")
 
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")

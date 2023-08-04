@@ -3992,3 +3992,98 @@ def provenance_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['reissues']} reissues, insured value"
         f" {format_money(int(summary['insured_value_cents']))}"
     )
+
+
+def volunteer_line(row: dict[str, Any]) -> str:
+    return (
+        f"#{row['id']} {row['code']} | member {row['member_code']} |"
+        f" {row['status']} | skills {', '.join(row['skills'])} |"
+        f" {int(row['hours_minutes']) // 60}h"
+        f"{int(row['hours_minutes']) % 60:02d}m worked | credit"
+        f" {format_money(int(row['credit_balance_cents']))} |"
+        f" {row['strikes']} strikes"
+    )
+
+
+def volunteer_text(row: dict[str, Any]) -> str:
+    lines = [volunteer_line(row)]
+    lines.append(
+        f"  enrolled {row['enrolled_on']},"
+        f" {row['shifts_completed']} shifts completed,"
+        f" {row['no_shows']} no-shows"
+    )
+    for entry in row["ledger"]:
+        lines.append(
+            f"  {entry['on_date']} {entry['kind']}"
+            f" {format_money(int(entry['amount_cents']))}"
+            + (f" (expires {entry['expires_on']})" if entry["expires_on"] else "")
+            + (f" card {entry['gift_card_code']}" if entry["gift_card_code"] else "")
+        )
+    if row.get("gift_card_code"):
+        lines.append(f"  issued gift card {row['gift_card_code']}")
+    return "\n".join(lines)
+
+
+def shift_line(row: dict[str, Any]) -> str:
+    return (
+        f"#{row['id']} {row['code']} | {row['role']} | {row['status']} |"
+        f" {row['shift_on']} {row['starts_at']}-{row['ends_at']} |"
+        f" {row['filled']}/{row['slots']} filled |"
+        f" {format_money(int(row['rate_cents_per_hour']))}/h credit"
+    )
+
+
+def shift_text(row: dict[str, Any]) -> str:
+    lines = [shift_line(row)]
+    for signup in row["signups"]:
+        lines.append(
+            f"  {signup['volunteer_code']}: {signup['status']}"
+            + (
+                f" {signup['actual_minutes']}m,"
+                f" {format_money(int(signup['credit_cents']))} credit"
+                if signup["status"] == "completed"
+                else ""
+            )
+        )
+    if row["cancel_reason"]:
+        lines.append(f"  cancelled: {row['cancel_reason']}")
+    return "\n".join(lines)
+
+
+def unfilled_shift_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} {row['role']} on {row['shift_on']}"
+        f" ({row['days_until']}d): {row['open_slots']} of"
+        f" {row['slots']} slots open"
+    )
+
+
+def volunteer_hours_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['role']}: {row['shifts']} shifts,"
+        f" {int(row['minutes']) // 60}h{int(row['minutes']) % 60:02d}m,"
+        f" {format_money(int(row['credit_cents']))} credit earned"
+    )
+
+
+def expire_credit_text(result: dict[str, Any]) -> str:
+    return (
+        f"expired {format_money(int(result['expired_cents']))} of"
+        f" volunteer credit across {result['volunteers']} volunteers"
+        f" on {result['on']}"
+    )
+
+
+def volunteer_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"volunteers: {summary['volunteers']} ({by_status}),"
+        f" {summary['open_shifts']} open shifts"
+        f" ({summary['unfilled_14d']} unfilled in 14d),"
+        f" {int(summary['hours_minutes']) // 60}h worked, credit"
+        f" liability"
+        f" {format_money(int(summary['credit_liability_cents']))},"
+        f" {summary['strikes']} strikes"
+    )
