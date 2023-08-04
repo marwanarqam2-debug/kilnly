@@ -2753,6 +2753,81 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v47: volunteer program with studio-credit ledger.
+    [
+        """
+        CREATE TABLE volunteers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            skills TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'left')),
+            strikes INTEGER NOT NULL DEFAULT 0 CHECK (strikes >= 0),
+            enrolled_on TEXT NOT NULL,
+            status_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE volunteer_shifts (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            role TEXT NOT NULL CHECK (role IN
+                ('kiln_loading', 'firing_watch', 'glaze_room',
+                 'studio_tidy', 'front_desk', 'market_stall',
+                 'garden', 'photography')),
+            shift_on TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            duration_minutes INTEGER NOT NULL
+                CHECK (duration_minutes BETWEEN 30 AND 720),
+            slots INTEGER NOT NULL DEFAULT 2
+                CHECK (slots BETWEEN 1 AND 20),
+            rate_cents_per_hour INTEGER NOT NULL DEFAULT 1000
+                CHECK (rate_cents_per_hour >= 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            posted_on TEXT NOT NULL,
+            cancelled_on TEXT,
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE volunteer_signups (
+            id INTEGER PRIMARY KEY,
+            shift_id INTEGER NOT NULL REFERENCES volunteer_shifts(id),
+            volunteer_id INTEGER NOT NULL REFERENCES volunteers(id),
+            status TEXT NOT NULL DEFAULT 'signed_up'
+                CHECK (status IN ('signed_up', 'completed', 'no_show',
+                                  'cancelled')),
+            actual_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (actual_minutes >= 0),
+            credit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (credit_cents >= 0),
+            signed_up_on TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (shift_id, volunteer_id)
+        )
+        """,
+        """
+        CREATE TABLE volunteer_credit_ledger (
+            id INTEGER PRIMARY KEY,
+            volunteer_id INTEGER NOT NULL REFERENCES volunteers(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('earn', 'redeem', 'expire')),
+            amount_cents INTEGER NOT NULL,
+            shift_id INTEGER REFERENCES volunteer_shifts(id),
+            expires_on TEXT,
+            gift_card_code TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2887,5 +2962,9 @@ TABLES = frozenset(
         "provenance_records",
         "provenance_events",
         "provenance_appraisals",
+        "volunteers",
+        "volunteer_shifts",
+        "volunteer_signups",
+        "volunteer_credit_ledger",
     }
 )
