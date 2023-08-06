@@ -26,7 +26,7 @@ from .errors import KilnlyError, ValidationError
 from .schema import MIGRATIONS, SCHEMA_VERSION, TABLES
 from .values import now_iso, require_text
 
-__all__ = ["SCHEMA_VERSION", "Store", "lookup_code_or_id"]
+__all__ = ["SCHEMA_VERSION", "Store", "lookup_code_or_id", "update_row"]
 
 
 def lookup_code_or_id(
@@ -54,6 +54,34 @@ def lookup_code_or_id(
             (int(ref),),
         )
     return row
+
+
+def update_row(
+    store: Store,
+    table: str,
+    row_id: int,
+    updates: dict[str, Any],
+    allowed_columns: frozenset[str],
+) -> None:
+    """Update one row from a dict, columns checked against an allowlist.
+
+    Dynamic column names are the one place SQL cannot use a
+    placeholder, so the caller states the closed set of columns it
+    may touch and anything outside it is refused before the SQL is
+    built — convention becomes enforcement.
+    """
+    if table not in TABLES:
+        raise KilnlyError(f"unknown table: {table}")
+    if not updates:
+        return
+    unknown = sorted(set(updates) - allowed_columns)
+    if unknown:
+        raise KilnlyError(f"columns not allowed on {table}: {', '.join(unknown)}")
+    assignments = ", ".join(f"{column} = ?" for column in updates)
+    store.conn.execute(
+        f"UPDATE {table} SET {assignments} WHERE id = ?",  # noqa: S608
+        (*updates.values(), row_id),
+    )
 
 
 class Store:

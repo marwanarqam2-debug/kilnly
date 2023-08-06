@@ -33,7 +33,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, update_row
 from .values import (
     now_iso,
     parse_date,
@@ -313,10 +313,22 @@ def advance(
             updates["sold_on"] = when.isoformat()
             updates["sold_price_cents"] = sold_price
             updates["buyer"] = require_text(buyer, "buyer") if buyer else ""
-        assignments = ", ".join(f"{column} = ?" for column in updates)
-        store.conn.execute(
-            f"UPDATE pieces SET {assignments} WHERE id = ?",  # noqa: S608
-            (*updates.values(), piece["id"]),
+        update_row(
+            store,
+            "pieces",
+            int(piece["id"]),
+            updates,
+            frozenset(
+                {
+                    "status",
+                    "glaze_id",
+                    "drying_since",
+                    "price_cents",
+                    "sold_on",
+                    "sold_price_cents",
+                    "buyer",
+                }
+            ),
         )
         _record_event(store, int(piece["id"]), str(piece["status"]), target, when, note)
     return get_piece(store, piece["id"])

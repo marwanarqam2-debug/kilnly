@@ -43,7 +43,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, update_row
 from .values import (
     cone_rank,
     now_iso,
@@ -67,6 +67,25 @@ STATUSES = (
     "refused",
 )
 OPEN_STATUSES = ("received", "held", "queued", "loaded", "fired", "ready")
+# Columns a transition may touch; enforced by store.update_row.
+_TRANSITION_COLUMNS = frozenset(
+    {
+        "status",
+        "queued_on",
+        "hold_reason",
+        "ready_on",
+        "pickup_deadline_on",
+        "dryness",
+        "glaze_food_safe",
+        "thickness_mm",
+        "max_diameter_mm",
+        "max_height_mm",
+        "clay_cone_min",
+        "clay_cone_max",
+        "clay_cone_min_rank",
+        "clay_cone_max_rank",
+    }
+)
 DAMAGE_KINDS = firings.FAULT_KINDS
 PICKUP_WINDOW_DAYS = 14
 # Price: a handling base per job, a per-piece rate, and shelf space
@@ -410,10 +429,12 @@ def _transition(
                 f" (needs {' or '.join(allowed)})"
             )
         fields = {"status": target, **(updates or {})}
-        assignments = ", ".join(f"{column} = ?" for column in fields)
-        store.conn.execute(
-            f"UPDATE external_firing_jobs SET {assignments} WHERE id = ?",  # noqa: S608
-            (*fields.values(), job["id"]),
+        update_row(
+            store,
+            "external_firing_jobs",
+            int(job["id"]),
+            fields,
+            _TRANSITION_COLUMNS,
         )
         _event(store, int(job["id"]), action, str(job["status"]), target, note, on)
     return get_job(store, int(job["id"]), on=on)
@@ -497,10 +518,12 @@ def release_job(
         merged = {**job, **updates}
         status, reason = _assess(merged)
         fields = {**updates, "status": status, "hold_reason": reason}
-        assignments = ", ".join(f"{column} = ?" for column in fields)
-        store.conn.execute(
-            f"UPDATE external_firing_jobs SET {assignments} WHERE id = ?",  # noqa: S608
-            (*fields.values(), job["id"]),
+        update_row(
+            store,
+            "external_firing_jobs",
+            int(job["id"]),
+            fields,
+            _TRANSITION_COLUMNS,
         )
         _event(store, int(job["id"]), "release", "held", status, reason, when)
     return get_job(store, int(job["id"]), on=when)

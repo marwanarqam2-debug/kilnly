@@ -47,7 +47,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, update_row
 from .values import now_iso, parse_date, require_choice, require_code
 
 FLAW_KINDS = (
@@ -317,10 +317,12 @@ def inspect_piece(
             if piece["food_ware"] and not verdict["food_safe_after"]:
                 updates["food_ware"] = 0
             if updates:
-                assignments = ", ".join(f"{column} = ?" for column in updates)
-                store.conn.execute(
-                    f"UPDATE pieces SET {assignments} WHERE id = ?",  # noqa: S608
-                    (*updates.values(), piece["id"]),
+                update_row(
+                    store,
+                    "pieces",
+                    int(piece["id"]),
+                    updates,
+                    frozenset({"price_cents", "food_ware"}),
                 )
     except sqlite3.IntegrityError as exc:
         raise conflict_or_validation(
