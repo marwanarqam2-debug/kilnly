@@ -256,6 +256,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Provenance**: certificates of authenticity with snapshot records, edition uniqueness, gapless ownership chain, loans, appraisals, condition events, reissue/revocation and verification.
 
+- **Volunteers**: skills and certificate-gated roles, shift slots and weekly caps, credit ledger with expiry and gift-card redemption, strikes and suspension.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

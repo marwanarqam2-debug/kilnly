@@ -6,6 +6,15 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.48.0] - 2023-12-24
+
+### Added
+
+- Volunteer program: members enroll with stated skills, kiln-adjacent roles need a live operator certificate on the shift day, shifts carry slots and a credit rate per hour
+- Signups respect slots, skill, the volunteer's own calendar and a twelve-hour weekly cap; attendance records actual minutes and earns studio credit into a ledger whose balance is always the ledger sum
+- Credit expires after six months oldest-first and redeems as a gift card issued once per redemption; no-shows and same-day cancellations are strikes, three suspend until reinstated, unfilled-shift and hours-by-role reports included
+- Quality fixes from the milestone grade: dynamic SQL column names are now enforced against allowlists via store.update_row, --verbose structured logging, .env.example, a real SECURITY.md threat model, and a tag-driven release workflow that builds and smoke-tests the wheel
+
 ## [0.47.0] - 2023-12-24
 
 ### Added

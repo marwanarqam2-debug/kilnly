@@ -111,6 +111,8 @@ src/kilnly/
   handlers_parties.py party CLI handlers
   provenance.py      provenance records, certificates, chain of ownership
   handlers_provenance.py provenance CLI handlers
+  volunteers.py      volunteer program, shifts, credit ledger, strikes
+  handlers_volunteers.py volunteer and shift CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
