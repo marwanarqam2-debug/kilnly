@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.48.1] - 2023-12-24
+
+### Added
+
+- End-to-end CLI lifecycle tests for parties, provenance and volunteers, exercising every subcommand through the real parser and asserting on rendered output
+
 ## [0.48.0] - 2023-12-24
 
 ### Added
