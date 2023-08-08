@@ -2828,6 +2828,65 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v48: glaze chemistry oxide profiles and UMF analysis snapshots.
+    [
+        """
+        CREATE TABLE oxide_profiles (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            material TEXT NOT NULL,
+            material_key TEXT NOT NULL,
+            loi_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (loi_tenths BETWEEN 0 AND 600),
+            supplier TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE oxide_profile_oxides (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES oxide_profiles(id),
+            oxide TEXT NOT NULL,
+            pct_tenths INTEGER NOT NULL CHECK (pct_tenths BETWEEN 1 AND 1000),
+            UNIQUE (profile_id, oxide)
+        )
+        """,
+        """
+        CREATE TABLE glaze_analyses (
+            id INTEGER PRIMARY KEY,
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            cone TEXT NOT NULL,
+            band TEXT NOT NULL CHECK (band IN
+                ('earthenware', 'mid_fire', 'high_fire')),
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'warn', 'fail')),
+            silica_umf_milli INTEGER NOT NULL,
+            alumina_umf_milli INTEGER NOT NULL,
+            silica_alumina_ratio_x100 INTEGER NOT NULL,
+            alkali_umf_milli INTEGER NOT NULL,
+            alkaline_earth_umf_milli INTEGER NOT NULL,
+            expansion_x10 INTEGER NOT NULL,
+            violations TEXT NOT NULL DEFAULT '',
+            warnings TEXT NOT NULL DEFAULT '',
+            profile_codes TEXT NOT NULL DEFAULT '',
+            analysed_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE glaze_analysis_oxides (
+            id INTEGER PRIMARY KEY,
+            analysis_id INTEGER NOT NULL REFERENCES glaze_analyses(id),
+            oxide TEXT NOT NULL,
+            weight_tenths INTEGER NOT NULL,
+            umf_milli INTEGER NOT NULL,
+            UNIQUE (analysis_id, oxide)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -2966,5 +3025,9 @@ TABLES = frozenset(
         "volunteer_shifts",
         "volunteer_signups",
         "volunteer_credit_ledger",
+        "oxide_profiles",
+        "oxide_profile_oxides",
+        "glaze_analyses",
+        "glaze_analysis_oxides",
     }
 )

@@ -2858,6 +2858,51 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--reason", required=True)
     sub.add_argument("--on", default="", help="ISO cancel date")
 
+    chemistry_cmd = commands.add_parser(
+        "chemistry", help="glaze oxide chemistry and UMF analysis"
+    )
+    chem_sub = chemistry_cmd.add_subparsers(dest="subcommand", required=True)
+    add = chem_sub.add_parser("profile-add", help="register an oxide analysis")
+    add.add_argument("code", help="profile code")
+    add.add_argument("--material", required=True)
+    add.add_argument(
+        "--oxide",
+        action="append",
+        default=[],
+        help="oxide percent, e.g. SiO2=65.0 (repeatable)",
+    )
+    add.add_argument("--loi", default="0", help="loss on ignition percent")
+    add.add_argument("--supplier", default="")
+    add.add_argument("--notes", default="")
+    sub = chem_sub.add_parser("profile-show", help="show one oxide profile")
+    sub.add_argument("ref", help="profile code or id")
+    listing = chem_sub.add_parser("profile-list", help="list oxide profiles")
+    listing.add_argument("--status", default="")
+    sub = chem_sub.add_parser("profile-retire", help="retire an oxide profile")
+    sub.add_argument("ref", help="profile code or id")
+    sub = chem_sub.add_parser("analyze", help="UMF analysis of a glaze")
+    sub.add_argument("glaze", help="glaze code or id")
+    sub.add_argument("--cone", default="", help="cone to check limits against")
+    sub = chem_sub.add_parser("what-if", help="swap one material and recompute")
+    sub.add_argument("glaze", help="glaze code or id")
+    sub.add_argument("--replace", required=True)
+    sub.add_argument("--with-material", required=True, dest="with_material")
+    sub.add_argument("--cone", default="")
+    sub = chem_sub.add_parser("record", help="snapshot an analysis")
+    sub.add_argument("glaze", help="glaze code or id")
+    sub.add_argument("--cone", default="")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO analysis date")
+    sub = chem_sub.add_parser("analysis-show", help="show a recorded analysis")
+    sub.add_argument("analysis_id", type=int)
+    listing = chem_sub.add_parser("analysis-list", help="list recorded analyses")
+    listing.add_argument("--glaze", default="")
+    listing.add_argument("--verdict", default="")
+    sub = chem_sub.add_parser("compare", help="compare two recorded analyses")
+    sub.add_argument("first", type=int)
+    sub.add_argument("second", type=int)
+    chem_sub.add_parser("summary", help="chemistry summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

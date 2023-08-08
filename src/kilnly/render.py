@@ -4087,3 +4087,109 @@ def volunteer_summary_text(summary: dict[str, Any]) -> str:
         f" {format_money(int(summary['credit_liability_cents']))},"
         f" {summary['strikes']} strikes"
     )
+
+
+def oxide_profile_line(row: dict[str, Any]) -> str:
+    oxides = ", ".join(
+        f"{o['oxide']} {format_tenths(int(o['pct_tenths']))}" for o in row["oxides"]
+    )
+    return (
+        f"#{row['id']} {row['code']} | {row['material']} | {row['status']}"
+        f" | LOI {format_tenths(int(row['loi_tenths']))}"
+        f" | total {format_tenths(int(row['total_tenths']))} | {oxides}"
+    )
+
+
+def oxide_profile_text(row: dict[str, Any]) -> str:
+    lines = [oxide_profile_line(row)]
+    if row["supplier"]:
+        lines.append(f"  supplier {row['supplier']}")
+    if row["notes"]:
+        lines.append(f"  {row['notes']}")
+    return "\n".join(lines)
+
+
+def analysis_line(row: dict[str, Any]) -> str:
+    stale = " | stale profiles" if row.get("stale") else ""
+    return (
+        f"analysis #{row['id']} {row['glaze_code']} cone {row['cone']}"
+        f" ({row['band']}) | {row['verdict']}"
+        f" | SiO2 {int(row['silica_umf_milli']) / 1000:.2f}"
+        f" Al2O3 {int(row['alumina_umf_milli']) / 1000:.2f}"
+        f" ratio {int(row['silica_alumina_ratio_x100']) / 100:.1f}:1"
+        f" | expansion {int(row['expansion_x10']) / 10:.0f}{stale}"
+    )
+
+
+def analysis_text(row: dict[str, Any]) -> str:
+    if "id" in row:
+        lines = [analysis_line(row)]
+    else:
+        lines = [
+            f"{row['glaze_code']} cone {row['cone']} ({row['band']})"
+            f" | {row['verdict']}"
+            f" | SiO2 {int(row['silica_umf_milli']) / 1000:.2f}"
+            f" Al2O3 {int(row['alumina_umf_milli']) / 1000:.2f}"
+            f" ratio {int(row['silica_alumina_ratio_x100']) / 100:.1f}:1"
+            f" | expansion {int(row['expansion_x10']) / 10:.0f}"
+        ]
+    for oxide in row["oxides"]:
+        lines.append(
+            f"  {oxide['oxide']} ({oxide['group']})"
+            f" {format_tenths(int(oxide['weight_tenths']))} by weight,"
+            f" UMF {int(oxide['umf_milli']) / 1000:.3f}"
+        )
+    for violation in row["violations"]:
+        lines.append(f"  limit: {violation}")
+    for warning in row["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
+
+
+def what_if_text(result: dict[str, Any]) -> str:
+    before, after = result["before"], result["after"]
+    return (
+        f"{result['glaze_code']}: replace {result['replaced']}"
+        f" with {result['with_material']}\n"
+        f"  verdict {before['verdict']} -> {after['verdict']},"
+        f" SiO2 {int(before['silica_umf_milli']) / 1000:.2f} ->"
+        f" {int(after['silica_umf_milli']) / 1000:.2f},"
+        f" Al2O3 {int(before['alumina_umf_milli']) / 1000:.2f} ->"
+        f" {int(after['alumina_umf_milli']) / 1000:.2f},"
+        f" expansion {int(before['expansion_x10']) / 10:.0f} ->"
+        f" {int(after['expansion_x10']) / 10:.0f}"
+    )
+
+
+def compare_analyses_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"analysis #{result['first_id']} ({result['first_glaze']}) ->"
+        f" #{result['second_id']} ({result['second_glaze']})"
+    ]
+    for delta in result["deltas"]:
+        if delta["delta_milli"]:
+            lines.append(
+                f"  {delta['oxide']} UMF"
+                f" {int(delta['first_umf_milli']) / 1000:.3f} ->"
+                f" {int(delta['second_umf_milli']) / 1000:.3f}"
+                f" ({int(delta['delta_milli']) / 1000:+.3f})"
+            )
+    lines.append(
+        f"  expansion {int(result['expansion_delta_x10']) / 10:+.0f},"
+        f" ratio {int(result['ratio_delta_x100']) / 100:+.1f}"
+    )
+    return "\n".join(lines)
+
+
+def chemistry_summary_text(summary: dict[str, Any]) -> str:
+    by_verdict = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_verdict"].items()))
+        or "none"
+    )
+    unanalysed = ", ".join(summary["unanalysed_active_glazes"]) or "none"
+    return (
+        f"chemistry: {summary['active_profiles']} active oxide profiles,"
+        f" {summary['analyses']} analyses ({by_verdict}),"
+        f" {summary['stale_analyses']} stale,"
+        f" active glazes never analysed: {unanalysed}"
+    )
