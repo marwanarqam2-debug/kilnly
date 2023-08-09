@@ -113,6 +113,8 @@ src/kilnly/
   handlers_provenance.py provenance CLI handlers
   volunteers.py      volunteer program, shifts, credit ledger, strikes
   handlers_volunteers.py volunteer and shift CLI handlers
+  chemistry.py     glaze oxide profiles, UMF analysis, limit formulas
+  handlers_chemistry.py chemistry CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

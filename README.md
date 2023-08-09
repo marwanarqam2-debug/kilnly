@@ -258,6 +258,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Volunteers**: skills and certificate-gated roles, shift slots and weekly caps, credit ledger with expiry and gift-card redemption, strikes and suspension.
 
+- **Glaze chemistry**: oxide profiles for raw materials and Seger/Unity Molecular Formula analysis of recipes — flux unity, silica:alumina ratio, expansion estimate, limit-formula verdicts per firing band, recorded snapshots, comparison and what-if substitution.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

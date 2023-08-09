@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.49.0] - 2023-12-24
+
+### Added
+
+- Glaze chemistry: raw-material oxide profiles (supplier analysis plus loss on ignition, 95-105% accountability, one active profile per material) and Unity Molecular Formula analysis of any complete recipe, flux oxides normalised to unity with silica:alumina ratio, alkali versus alkaline-earth balance and a calculated thermal-expansion estimate
+- Limit-formula checks per firing band (earthenware, mid-fire, high-fire) with crazing/shivering and high-alkali warnings, immutable recorded analysis snapshots that go stale when their profiles retire, oxide-by-oxide comparison of two analyses, and a what-if material substitution that recomputes the formula before a bucket is committed
+
 ## [0.48.1] - 2023-12-24
 
 ### Added
