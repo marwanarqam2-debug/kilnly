@@ -33,7 +33,7 @@ import sqlite3
 from datetime import date
 from typing import Any
 
-from . import billing, clays, glazes, kilns, pieces, schedules
+from . import billing, clays, elements, glazes, kilns, pieces, schedules
 from .errors import (
     CompatibilityError,
     ConflictError,
@@ -334,6 +334,7 @@ def mark_ready(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
         if not load["items"]:
             raise TransitionError("an empty load cannot be readied for firing")
         kilns.require_active(store, int(load["kiln_id"]))
+        elements.require_kiln_elements_ok(store, int(load["kiln_id"]))
         store.conn.execute(
             "UPDATE loads SET status = 'ready' WHERE id = ?", (load["id"],)
         )

@@ -36,6 +36,7 @@ from typing import Any
 
 from . import (
     certifications,
+    elements,
     furniture,
     kilns,
     loads,
@@ -152,6 +153,7 @@ def start_firing(
                 )
                 operator = members.get_member(store, member_ref)["code"]
             safety.require_ventilation_clearance(store, on=started)
+            elements.require_kiln_elements_ok(store, int(kiln["id"]))
             busy = store.one(
                 "SELECT code FROM firings WHERE kiln_id = ?"
                 " AND status IN ('firing', 'cooling')",

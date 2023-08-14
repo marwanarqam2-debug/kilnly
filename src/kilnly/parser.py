@@ -2903,6 +2903,49 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("second", type=int)
     chem_sub.add_parser("summary", help="chemistry summary")
 
+    element_cmd = commands.add_parser(
+        "element", help="kiln element zones and resistance health"
+    )
+    element_sub = element_cmd.add_subparsers(dest="subcommand", required=True)
+    add = element_sub.add_parser("add", help="register an element zone")
+    add.add_argument("code", help="zone code")
+    add.add_argument("--kiln", required=True)
+    add.add_argument("--zone", type=int, required=True)
+    add.add_argument(
+        "--baseline", type=int, required=True, help="new-element resistance, milliohms"
+    )
+    add.add_argument("--rated-firings", type=int, default=150)
+    add.add_argument("--label", default="")
+    add.add_argument("--on", default="", help="ISO installed date")
+    sub = element_sub.add_parser("show", help="show one element zone")
+    sub.add_argument("ref", help="zone code or id")
+    listing = element_sub.add_parser("list", help="list element zones")
+    listing.add_argument("--kiln", default="")
+    listing.add_argument("--status", default="")
+    sub = element_sub.add_parser("reading", help="record a resistance reading")
+    sub.add_argument("ref", help="zone code or id")
+    sub.add_argument(
+        "--resistance",
+        type=int,
+        required=True,
+        help="cold resistance, milliohms (0 = open circuit)",
+    )
+    sub.add_argument("--firing", default="", help="firing it was read after")
+    sub.add_argument("--note", default="")
+    sub.add_argument("--on", default="", help="ISO reading date")
+    sub = element_sub.add_parser("replace", help="replace an element zone")
+    sub.add_argument("ref", help="zone code or id")
+    sub.add_argument("--new-code", required=True)
+    sub.add_argument("--baseline", type=int, required=True)
+    sub.add_argument("--cost", default="", help="replacement cost, dollars")
+    sub.add_argument("--rated-firings", type=int, default=150)
+    sub.add_argument("--on", default="", help="ISO replacement date")
+    sub = element_sub.add_parser("balance", help="zone drift balance per kiln")
+    sub.add_argument("kiln", help="kiln code or id")
+    sub = element_sub.add_parser("due", help="elements due for attention")
+    sub.add_argument("--within-firings", type=int, default=20)
+    element_sub.add_parser("summary", help="element health summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

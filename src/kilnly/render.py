@@ -4193,3 +4193,67 @@ def chemistry_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['stale_analyses']} stale,"
         f" active glazes never analysed: {unanalysed}"
     )
+
+
+def element_zone_line(row: dict[str, Any]) -> str:
+    drift = (
+        f"drift {int(row['drift_tenths']) / 10:.1f}%"
+        if row["drift_tenths"] is not None
+        else "no readings"
+    )
+    latest = (
+        f"{int(row['latest_resistance_milliohms']) / 1000:.2f} ohm"
+        if row["latest_resistance_milliohms"] is not None
+        else "-"
+    )
+    return (
+        f"#{row['id']} {row['code']} | kiln {row['kiln_code']}"
+        f" zone {row['zone_no']} | {row['status']} | {row['health']}"
+        f" | baseline {int(row['baseline_milliohms']) / 1000:.2f} ohm"
+        f" latest {latest} | {drift}"
+        f" | {row['firings_since_install']} firings,"
+        f" ~{row['predicted_firings_remaining']} left"
+    )
+
+
+def element_zone_text(row: dict[str, Any]) -> str:
+    lines = [element_zone_line(row)]
+    lines.append(
+        f"  installed {row['installed_on']}, rated {row['rated_firings']} firings"
+    )
+    for reading in row["readings"]:
+        lines.append(
+            f"  {reading['read_on']}"
+            f" {int(reading['resistance_milliohms']) / 1000:.2f} ohm"
+            + (f" after {reading['firing_code']}" if reading["firing_code"] else "")
+            + (f" ({reading['note']})" if reading["note"] else "")
+        )
+    if row.get("maintenance_task_code"):
+        lines.append(f"  opened maintenance task {row['maintenance_task_code']}")
+    if row.get("replaced_code"):
+        lines.append(f"  replaces {row['replaced_code']}")
+    return "\n".join(lines)
+
+
+def element_balance_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"kiln {result['kiln_code']} ({result['fuel']}):"
+        f" drift spread {int(result['drift_spread_tenths']) / 10:.1f} points,"
+        f" {'balanced' if result['balanced'] else 'UNEVEN'}"
+    ]
+    lines.extend(element_zone_line(zone) for zone in result["zones"])
+    lines.extend(f"  warning: {w}" for w in result["warnings"])
+    return "\n".join(lines)
+
+
+def element_summary_text(summary: dict[str, Any]) -> str:
+    by_health = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_health"].items())) or "none"
+    )
+    blocking = ", ".join(summary["blocking_kilns"]) or "none"
+    return (
+        f"elements: {summary['live_zones']} live zones ({by_health}),"
+        f" {summary['replacements']} replacements costing"
+        f" {format_money(int(summary['replacement_cost_cents']))},"
+        f" kilns blocked from firing: {blocking}"
+    )

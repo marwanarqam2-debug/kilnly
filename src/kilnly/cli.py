@@ -31,6 +31,7 @@ from . import (
     handlers_costing,
     handlers_credits,
     handlers_digest,
+    handlers_elements,
     handlers_energy,
     handlers_exhibitions,
     handlers_external,
@@ -137,6 +138,7 @@ HANDLERS: dict[str, Handler] = {
     "volunteer": handlers_volunteers.volunteer_handler,
     "shift": handlers_volunteers.shift_handler,
     "chemistry": handlers_chemistry.chemistry_handler,
+    "element": handlers_elements.element_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -431,6 +433,11 @@ READ_ONLY = {
     ("chemistry", "analysis-list"),
     ("chemistry", "compare"),
     ("chemistry", "summary"),
+    ("element", "show"),
+    ("element", "list"),
+    ("element", "balance"),
+    ("element", "due"),
+    ("element", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

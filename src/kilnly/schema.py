@@ -2887,6 +2887,43 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v49: kiln element zones and resistance readings.
+    [
+        """
+        CREATE TABLE kiln_element_zones (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            zone_no INTEGER NOT NULL CHECK (zone_no BETWEEN 1 AND 8),
+            label TEXT NOT NULL DEFAULT '',
+            baseline_milliohms INTEGER NOT NULL
+                CHECK (baseline_milliohms > 0),
+            installed_on TEXT NOT NULL,
+            rated_firings INTEGER NOT NULL DEFAULT 150
+                CHECK (rated_firings > 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'failed', 'replaced')),
+            supersedes_id INTEGER REFERENCES kiln_element_zones(id),
+            failed_on TEXT,
+            replaced_on TEXT,
+            replacement_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (replacement_cost_cents >= 0),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE element_readings (
+            id INTEGER PRIMARY KEY,
+            zone_id INTEGER NOT NULL REFERENCES kiln_element_zones(id),
+            firing_id INTEGER REFERENCES firings(id),
+            read_on TEXT NOT NULL,
+            resistance_milliohms INTEGER NOT NULL
+                CHECK (resistance_milliohms >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3029,5 +3066,7 @@ TABLES = frozenset(
         "oxide_profile_oxides",
         "glaze_analyses",
         "glaze_analysis_oxides",
+        "kiln_element_zones",
+        "element_readings",
     }
 )
