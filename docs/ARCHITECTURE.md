@@ -115,6 +115,8 @@ src/kilnly/
   handlers_volunteers.py volunteer and shift CLI handlers
   chemistry.py     glaze oxide profiles, UMF analysis, limit formulas
   handlers_chemistry.py chemistry CLI handlers
+  elements.py      kiln element zones, resistance drift, load gating
+  handlers_elements.py element CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.50.0] - 2023-12-24
+
+### Added
+
+- Kiln element health: per-zone cold-resistance readings against the installed baseline for electric kilns, drift bands (ok/watch/replace-due at 10%/critical at 15%), open-circuit failure, and a maintenance repair task opened automatically exactly once when a zone crosses into replace-due or fails
+- Replacement prediction from rated firing life and observed drift-per-firing, zone-balance spread warnings for uneven heating, superseding replacement that keeps the old zone's reading history and cost, and a hard gate: a kiln with a critical or failed zone refuses to ready a load or start a firing
+
 ## [0.49.0] - 2023-12-24
 
 ### Added

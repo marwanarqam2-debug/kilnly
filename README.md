@@ -260,6 +260,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Glaze chemistry**: oxide profiles for raw materials and Seger/Unity Molecular Formula analysis of recipes — flux unity, silica:alumina ratio, expansion estimate, limit-formula verdicts per firing band, recorded snapshots, comparison and what-if substitution.
 
+- **Kiln element health**: per-zone resistance drift against baseline with ok/watch/replace-due/critical bands, automatic maintenance tasks, replacement prediction, zone-balance checks, and load/firing gating when a zone is critical or failed.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
