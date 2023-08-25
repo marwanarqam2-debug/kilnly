@@ -4257,3 +4257,92 @@ def element_summary_text(summary: dict[str, Any]) -> str:
         f" {format_money(int(summary['replacement_cost_cents']))},"
         f" kilns blocked from firing: {blocking}"
     )
+
+
+def queue_entry_line(row: dict[str, Any]) -> str:
+    position = f"#{row['position']} " if row.get("position") else ""
+    priority = row["priority"]
+    return (
+        f"{position}{row['code']} | piece {row['piece_code']}"
+        f" ({row['piece_status']}) | {row['kind']} | {row['status']}"
+        f" | member {row['member_code']}"
+        f" | priority {priority['total']}"
+        f" (tier {priority['tier_points']}, kind {priority['kind_points']},"
+        f" wait {priority['wait_points']}, rush {priority['rush_points']})"
+        f" | queued {row['queued_on']} expires {row['expires_on']}"
+    )
+
+
+def queue_entry_text(row: dict[str, Any]) -> str:
+    lines = [queue_entry_line(row)]
+    if row["bisque_ready_on"]:
+        lines.append(f"  bisque-ready {row['bisque_ready_on']}")
+    if row["status"] == "offered":
+        lines.append(f"  offer deadline {row['offer_deadline']}")
+    if row["offers_missed"]:
+        lines.append(f"  missed offers: {row['offers_missed']}")
+    if row.get("invoice_id"):
+        lines.append(f"  rush fee invoiced on invoice #{row['invoice_id']}")
+    for event in row["events"]:
+        lines.append(
+            f"  {event['on_date']} {event['kind']}"
+            + (f": {event['detail']}" if event["detail"] else "")
+        )
+    return "\n".join(lines)
+
+
+def queue_estimate_text(result: dict[str, Any]) -> str:
+    estimate = (
+        f"~{result['estimated_days']} days"
+        f" ({result['estimated_cycles']} firing cycles)"
+        if result["estimated_days"] is not None
+        else "unknown (no fireable kiln capacity)"
+    )
+    return (
+        f"{result['entry_code']} is #{result['position']} of"
+        f" {result['queue_length']} in the {result['kind']} queue,"
+        f" {result['pieces_ahead']} pieces ahead, estimated wait {estimate},"
+        f" expires {result['expires_on']}"
+    )
+
+
+def queue_promote_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"load {result['load_code']} ({result['kind']}):"
+        f" promoted {len(result['promoted'])},"
+        f" skipped {len(result['skipped'])},"
+        f" {result['remaining_waiting']} still waiting"
+    ]
+    for item in result["promoted"]:
+        lines.append(
+            f"  {item['entry_code']} piece {item['piece_code']}"
+            f" -> shelf {item['shelf_no']}"
+        )
+    for item in result["skipped"]:
+        lines.append(f"  skipped {item['entry_code']}: {item['reason']}")
+    return "\n".join(lines)
+
+
+def queue_sweep_text(result: dict[str, Any]) -> str:
+    return (
+        f"queue sweep {result['on']}:"
+        f" requeued {', '.join(result['requeued']) or 'none'},"
+        f" dropped {', '.join(result['dropped']) or 'none'},"
+        f" expired {', '.join(result['expired']) or 'none'}"
+    )
+
+
+def queue_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    live = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["live_by_kind"].items()))
+        or "none"
+    )
+    stale = ", ".join(summary["stale_waiting"]) or "none"
+    return (
+        f"firing queue: {summary['entries']} entries ({by_status}),"
+        f" live by kind: {live}, stale over 14d: {stale},"
+        f" rush fees {format_money(int(summary['rush_fees_cents']))}"
+    )

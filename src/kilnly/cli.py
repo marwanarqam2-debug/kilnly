@@ -51,6 +51,7 @@ from . import (
     handlers_parties,
     handlers_pieces,
     handlers_provenance,
+    handlers_queue,
     handlers_receiving,
     handlers_reclaim,
     handlers_repairs,
@@ -139,6 +140,7 @@ HANDLERS: dict[str, Handler] = {
     "shift": handlers_volunteers.shift_handler,
     "chemistry": handlers_chemistry.chemistry_handler,
     "element": handlers_elements.element_handler,
+    "queue": handlers_queue.queue_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -438,6 +440,10 @@ READ_ONLY = {
     ("element", "balance"),
     ("element", "due"),
     ("element", "summary"),
+    ("queue", "show"),
+    ("queue", "list"),
+    ("queue", "estimate"),
+    ("queue", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

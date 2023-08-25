@@ -2924,6 +2924,48 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v50: firing queue entries and events.
+    [
+        """
+        CREATE TABLE queue_entries (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('bisque', 'glaze', 'crystalline', 'luster', 'raku',
+                 'other')),
+            status TEXT NOT NULL DEFAULT 'waiting'
+                CHECK (status IN ('waiting', 'offered', 'loaded',
+                                  'cancelled', 'expired')),
+            rush INTEGER NOT NULL DEFAULT 0 CHECK (rush IN (0, 1)),
+            rush_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (rush_fee_cents >= 0),
+            queued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            offered_load_id INTEGER REFERENCES loads(id),
+            offer_deadline TEXT,
+            offers_missed INTEGER NOT NULL DEFAULT 0
+                CHECK (offers_missed >= 0),
+            loaded_load_id INTEGER REFERENCES loads(id),
+            closed_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE queue_events (
+            id INTEGER PRIMARY KEY,
+            entry_id INTEGER NOT NULL REFERENCES queue_entries(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('joined', 'boosted', 'cancelled', 'skipped', 'promoted',
+                 'offered', 'confirmed', 'offer_lapsed', 'dropped',
+                 'expired')),
+            on_date TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3068,5 +3110,7 @@ TABLES = frozenset(
         "glaze_analysis_oxides",
         "kiln_element_zones",
         "element_readings",
+        "queue_entries",
+        "queue_events",
     }
 )
