@@ -262,6 +262,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Kiln element health**: per-zone resistance drift against baseline with ok/watch/replace-due/critical bands, automatic maintenance tasks, replacement prediction, zone-balance checks, and load/firing gating when a zone is critical or failed.
 
+- **Firing queue**: per-kind queues with a published priority score (membership tier, member kind, wait, paid rush), wait estimates from real shelf capacity, promotion into planned loads with skip reasons, head-of-queue offers with deadlines and strikes, and expiry sweeping.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

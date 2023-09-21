@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.51.0] - 2023-12-24
+
+### Added
+
+- Firing queue: ware queues per firing kind only in a loadable lifecycle stage, once at a time and never while packed in an open load, with a published priority score (membership tier, member kind, capped wait days, paid rush boost invoiced exactly once) and position/wait estimates from footprints ahead against the usable shelf capacity of kilns actually able to fire
+- Promotion packs a planned load from the head of its kind's queue through the real packing rules, skipping unfit ware with recorded reasons; head-of-queue offers carry a two-day deadline, lapsed offers requeue with a strike and three strikes drop the entry, and entries expire after thirty days in the sweep
+
 ## [0.50.0] - 2023-12-24
 
 ### Added
