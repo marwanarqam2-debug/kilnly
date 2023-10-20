@@ -18,6 +18,7 @@ from typing import Any
 
 from . import (
     __version__,
+    handlers_abandoned,
     handlers_access,
     handlers_bookings,
     handlers_buckets,
@@ -141,6 +142,7 @@ HANDLERS: dict[str, Handler] = {
     "chemistry": handlers_chemistry.chemistry_handler,
     "element": handlers_elements.element_handler,
     "queue": handlers_queue.queue_handler,
+    "abandoned": handlers_abandoned.abandoned_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -444,6 +446,10 @@ READ_ONLY = {
     ("queue", "list"),
     ("queue", "estimate"),
     ("queue", "summary"),
+    ("abandoned", "show"),
+    ("abandoned", "list"),
+    ("abandoned", "candidates"),
+    ("abandoned", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

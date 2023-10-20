@@ -2966,6 +2966,51 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v51: abandoned ware cases and events.
+    [
+        """
+        CREATE TABLE abandoned_cases (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'claim_pending', 'claimed',
+                                  'disposed', 'withdrawn')),
+            opened_on TEXT NOT NULL,
+            last_activity_on TEXT,
+            deadline_on TEXT NOT NULL,
+            notices_sent INTEGER NOT NULL DEFAULT 0
+                CHECK (notices_sent BETWEEN 0 AND 3),
+            last_notice_on TEXT,
+            daily_fee_cents INTEGER NOT NULL DEFAULT 50
+                CHECK (daily_fee_cents BETWEEN 0 AND 500),
+            storage_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (storage_fee_cents >= 0),
+            claimed_on TEXT,
+            disposal_method TEXT
+                CHECK (disposal_method IN
+                    ('reclaim', 'donate', 'studio_sale', 'destroy')),
+            proceeds_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (proceeds_cents >= 0),
+            closed_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE abandoned_events (
+            id INTEGER PRIMARY KEY,
+            case_id INTEGER NOT NULL REFERENCES abandoned_cases(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('opened', 'notice', 'claimed', 'collected',
+                 'claim_withdrawn', 'disposed', 'withdrawn')),
+            on_date TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3112,5 +3157,7 @@ TABLES = frozenset(
         "element_readings",
         "queue_entries",
         "queue_events",
+        "abandoned_cases",
+        "abandoned_events",
     }
 )

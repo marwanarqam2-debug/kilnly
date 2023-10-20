@@ -4346,3 +4346,67 @@ def queue_summary_text(summary: dict[str, Any]) -> str:
         f" live by kind: {live}, stale over 14d: {stale},"
         f" rush fees {format_money(int(summary['rush_fees_cents']))}"
     )
+
+
+def abandoned_case_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | piece {row['piece_code']} ({row['piece_status']})"
+        f" | owner {row['member_code']} | {row['status']}"
+        f" | opened {row['opened_on']} deadline {row['deadline_on']}"
+        f" | notices {row['notices_sent']}/3"
+    )
+
+
+def abandoned_case_text(row: dict[str, Any]) -> str:
+    lines = [abandoned_case_line(row)]
+    if row["last_activity_on"]:
+        lines.append(f"  last activity {row['last_activity_on']}")
+    if row["status"] in ("open", "claim_pending"):
+        lines.append(
+            "  storage if claimed today:"
+            f" {format_money(int(row['storage_fee_today_cents']))}"
+        )
+    if row.get("invoice_id"):
+        lines.append(
+            f"  storage invoice #{row['invoice_id']} ({row['invoice_state']})"
+            f" {format_money(int(row['storage_fee_cents']))}"
+        )
+    if row["status"] == "disposed":
+        lines.append(
+            f"  disposed by {row['disposal_method']} on {row['closed_on']}"
+            + (
+                f", proceeds owed {format_money(int(row['proceeds_cents']))}"
+                if row["proceeds_cents"]
+                else ""
+            )
+        )
+    for event in row["events"]:
+        lines.append(
+            f"  {event['on_date']} {event['kind']}"
+            + (f": {event['detail']}" if event["detail"] else "")
+        )
+    return "\n".join(lines)
+
+
+def abandoned_candidate_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['piece_code']} ({row['piece_status']})"
+        f" | owner {row['member_code']}"
+        f" | last activity {row['last_activity_on']}"
+        f" | idle {row['idle_days']}d"
+    )
+
+
+def abandoned_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"abandoned ware: {summary['cases']} cases ({by_status}),"
+        f" due a notice: {', '.join(summary['due_notice']) or 'none'},"
+        f" ready to dispose:"
+        f" {', '.join(summary['ready_to_dispose']) or 'none'},"
+        f" storage fees {format_money(int(summary['storage_fees_cents']))},"
+        f" proceeds owed {format_money(int(summary['proceeds_owed_cents']))},"
+        f" idle candidates {summary['candidates']}"
+    )
