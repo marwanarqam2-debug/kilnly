@@ -119,6 +119,8 @@ src/kilnly/
   handlers_elements.py element CLI handlers
   firing_queue.py  firing queue priority, promotion, offers, expiry
   handlers_queue.py queue CLI handlers
+  abandoned.py  abandoned ware cases, notices, claims, disposal
+  handlers_abandoned.py abandoned CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

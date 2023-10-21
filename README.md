@@ -264,6 +264,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Firing queue**: per-kind queues with a published priority score (membership tier, member kind, wait, paid rush), wait estimates from real shelf capacity, promotion into planned loads with skip reasons, head-of-queue offers with deadlines and strikes, and expiry sweeping.
 
+- **Abandoned ware**: idle-ware cases with staged notices, a final-notice deadline extension, capped storage invoiced once on owner claim with release gated on payment, and disposal (reclaim/donate/studio sale/destroy) gated on deadline and two notices; candidate scan and summary included.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

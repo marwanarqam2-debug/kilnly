@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.52.0] - 2023-12-24
+
+### Added
+
+- Abandoned ware and lost property: cases open only on idle in-studio ware (not packed, consigned or queued), three staged notices at least fourteen days apart with the final notice extending the deadline, owner claim with capped storage invoiced exactly once and release gated on payment, unpaid claims lapsing back to open, and disposal gated on deadline plus two notices with methods fitted to the ware (reclaim unfired, donate bisque/finished, studio sale of finished ware with proceeds owed to the owner, destroy), plus an idle-ware candidate scan and ageing summary
+
 ## [0.51.0] - 2023-12-24
 
 ### Added
