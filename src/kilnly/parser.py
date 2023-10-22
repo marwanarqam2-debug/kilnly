@@ -3042,6 +3042,43 @@ def build_parser() -> argparse.ArgumentParser:
     sub = abandoned_sub.add_parser("summary", help="abandoned ware summary")
     sub.add_argument("--on", default="", help="ISO report date")
 
+    auction_cmd = commands.add_parser("auction", help="ware auctions")
+    auction_sub = auction_cmd.add_subparsers(dest="subcommand", required=True)
+    add = auction_sub.add_parser("create", help="list finished ware")
+    add.add_argument("code", help="auction code")
+    add.add_argument("--piece", required=True)
+    add.add_argument("--start", required=True, help="start price, dollars")
+    add.add_argument("--reserve", default="", help="reserve, dollars")
+    add.add_argument("--buy-now", default="", help="buy-now price, dollars")
+    add.add_argument("--commission", default="", help="studio commission %")
+    add.add_argument("--starts", default="", help="ISO start date")
+    add.add_argument("--ends", default="", help="ISO end date")
+    sub = auction_sub.add_parser("show", help="show one auction")
+    sub.add_argument("ref", help="auction code or id")
+    listing = auction_sub.add_parser("list", help="list auctions")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--seller", default="")
+    sub = auction_sub.add_parser("bid", help="place a proxy maximum bid")
+    sub.add_argument("ref", help="auction code or id")
+    sub.add_argument("--bidder", required=True)
+    sub.add_argument("--max", required=True, help="maximum bid, dollars")
+    sub.add_argument("--on", default="", help="ISO bid date")
+    for action, help_text in (
+        ("close", "close after the end date"),
+        ("settle", "settle a paid sale"),
+        ("default", "default an unpaid winner"),
+        ("second-chance", "offer to the runner-up"),
+    ):
+        sub = auction_sub.add_parser(action, help=help_text)
+        sub.add_argument("ref", help="auction code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = auction_sub.add_parser("cancel", help="cancel before any bid")
+    sub.add_argument("ref", help="auction code or id")
+    sub.add_argument("--reason", default="")
+    sub.add_argument("--on", default="", help="ISO cancel date")
+    sub = auction_sub.add_parser("summary", help="auction summary")
+    sub.add_argument("--on", default="", help="ISO report date")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

@@ -20,6 +20,7 @@ from . import (
     __version__,
     handlers_abandoned,
     handlers_access,
+    handlers_auctions,
     handlers_bookings,
     handlers_buckets,
     handlers_casting,
@@ -143,6 +144,7 @@ HANDLERS: dict[str, Handler] = {
     "element": handlers_elements.element_handler,
     "queue": handlers_queue.queue_handler,
     "abandoned": handlers_abandoned.abandoned_handler,
+    "auction": handlers_auctions.auction_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -450,6 +452,9 @@ READ_ONLY = {
     ("abandoned", "list"),
     ("abandoned", "candidates"),
     ("abandoned", "summary"),
+    ("auction", "show"),
+    ("auction", "list"),
+    ("auction", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

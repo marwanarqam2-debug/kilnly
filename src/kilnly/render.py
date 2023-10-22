@@ -4410,3 +4410,64 @@ def abandoned_summary_text(summary: dict[str, Any]) -> str:
         f" proceeds owed {format_money(int(summary['proceeds_owed_cents']))},"
         f" idle candidates {summary['candidates']}"
     )
+
+
+def auction_line(row: dict[str, Any]) -> str:
+    leader = f" leader {row['leader_code']}" if row["leader_code"] else ""
+    return (
+        f"{row['code']} | piece {row['piece_code']} by {row['seller_code']}"
+        f" | {row['status']} | price"
+        f" {format_money(int(row['current_price_cents']))}"
+        f" ({row['bid_count']} bids{leader})"
+        f" | reserve {'met' if row['reserve_met'] else 'not met'}"
+        f" | ends {row['ends_on']}"
+    )
+
+
+def auction_text(row: dict[str, Any]) -> str:
+    lines = [auction_line(row)]
+    lines.append(
+        f"  start {format_money(int(row['start_cents']))}"
+        + (
+            f", reserve {format_money(int(row['reserve_cents']))}"
+            if row["reserve_cents"]
+            else ", no reserve"
+        )
+        + (
+            f", buy-now {format_money(int(row['buy_now_cents']))}"
+            if row["buy_now_cents"]
+            else ""
+        )
+        + f", commission {format_tenths(int(row['commission_tenths']))}"
+    )
+    if row["extensions"]:
+        lines.append(f"  extended {row['extensions']}x by closing-day bids")
+    if row["status"] in ("sold_pending", "second_chance_pending", "settled"):
+        lines.append(
+            f"  hammer {format_money(int(row['hammer_cents']))}"
+            f", invoice {row['invoice_state']}"
+        )
+    if row["status"] == "settled":
+        lines.append(
+            f"  commission {format_money(int(row['commission_cents']))},"
+            f" maker net {format_money(int(row['seller_net_cents']))}"
+        )
+    for event in row["events"]:
+        lines.append(
+            f"  {event['on_date']} {event['kind']}"
+            + (f": {event['detail']}" if event["detail"] else "")
+        )
+    return "\n".join(lines)
+
+
+def auction_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"auctions: {summary['auctions']} ({by_status}),"
+        f" ending soon: {', '.join(summary['ending_soon']) or 'none'},"
+        f" hammer total {format_money(int(summary['hammer_total_cents']))},"
+        f" commission {format_money(int(summary['commission_total_cents']))},"
+        f" sell-through {format_tenths(int(summary['sell_through_tenths']))}"
+    )

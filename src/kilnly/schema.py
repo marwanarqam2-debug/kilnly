@@ -3011,6 +3011,65 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v52: ware auctions, proxy bids and events.
+    [
+        """
+        CREATE TABLE auctions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            seller_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'live'
+                CHECK (status IN ('live', 'sold_pending',
+                    'second_chance_pending', 'settled', 'unsold',
+                    'defaulted', 'cancelled')),
+            start_cents INTEGER NOT NULL CHECK (start_cents > 0),
+            reserve_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (reserve_cents >= 0),
+            buy_now_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (buy_now_cents >= 0),
+            commission_tenths INTEGER NOT NULL DEFAULT 100
+                CHECK (commission_tenths BETWEEN 0 AND 500),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            extensions INTEGER NOT NULL DEFAULT 0
+                CHECK (extensions BETWEEN 0 AND 3),
+            winner_id INTEGER REFERENCES members(id),
+            second_chance_bidder_id INTEGER REFERENCES members(id),
+            hammer_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (hammer_cents >= 0),
+            commission_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (commission_cents >= 0),
+            seller_net_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (seller_net_cents >= 0),
+            closed_on TEXT,
+            settled_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE auction_bids (
+            id INTEGER PRIMARY KEY,
+            auction_id INTEGER NOT NULL REFERENCES auctions(id),
+            bidder_id INTEGER NOT NULL REFERENCES members(id),
+            max_cents INTEGER NOT NULL CHECK (max_cents > 0),
+            bid_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE auction_events (
+            id INTEGER PRIMARY KEY,
+            auction_id INTEGER NOT NULL REFERENCES auctions(id),
+            kind TEXT NOT NULL CHECK (kind IN
+                ('listed', 'bid', 'extended', 'sold_pending', 'unsold',
+                 'cancelled', 'settled', 'defaulted', 'second_chance')),
+            on_date TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3159,5 +3218,8 @@ TABLES = frozenset(
         "queue_events",
         "abandoned_cases",
         "abandoned_events",
+        "auctions",
+        "auction_bids",
+        "auction_events",
     }
 )
