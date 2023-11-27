@@ -121,6 +121,8 @@ src/kilnly/
   handlers_queue.py queue CLI handlers
   abandoned.py  abandoned ware cases, notices, claims, disposal
   handlers_abandoned.py abandoned CLI handlers
+  auctions.py  ware auctions, proxy bidding, settlement
+  handlers_auctions.py auction CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

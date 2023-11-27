@@ -266,6 +266,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Abandoned ware**: idle-ware cases with staged notices, a final-notice deadline extension, capped storage invoiced once on owner claim with release gated on payment, and disposal (reclaim/donate/studio sale/destroy) gated on deadline and two notices; candidate scan and summary included.
 
+- **Ware auctions**: proxy maximum bidding with a published increment ladder, reserve jump, buy-now, anti-sniping extensions, once-only hammer invoicing with settlement gated on payment, commission split, winner default and second-chance offers to the runner-up.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

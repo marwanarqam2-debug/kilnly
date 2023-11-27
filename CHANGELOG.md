@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.53.0] - 2023-12-24
+
+### Added
+
+- Ware auctions with proxy (maximum) bidding: only finished ware free of consignment, layaway, set, wholesale, exhibition and abandoned-case claims can be listed, one live auction per piece, the maker cannot bid, increments follow a published ladder, the price is the least that keeps the leader ahead and jumps to the reserve when the leader maximum reaches it, buy-now ends the auction at the buy-now price, closing-day bids extend the close (anti-sniping, at most three times), unsold under reserve frees the piece, the winner is invoiced exactly once and the piece becomes sold only on payment with studio commission and maker net recorded, and an unpaid winner defaults after fourteen days with a second-chance offer to the runner-up at their maximum
+
 ## [0.52.0] - 2023-12-24
 
 ### Added
