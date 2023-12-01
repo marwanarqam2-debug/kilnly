@@ -3070,6 +3070,55 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v53: glaze colour targets and spectrophotometer readings.
+    [
+        """
+        CREATE TABLE colour_targets (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            glaze_id INTEGER REFERENCES glazes(id),
+            l_hundredths INTEGER NOT NULL
+                CHECK (l_hundredths BETWEEN 0 AND 10000),
+            a_hundredths INTEGER NOT NULL
+                CHECK (a_hundredths BETWEEN -12800 AND 12700),
+            b_hundredths INTEGER NOT NULL
+                CHECK (b_hundredths BETWEEN -12800 AND 12700),
+            tolerance_hundredths INTEGER NOT NULL DEFAULT 200
+                CHECK (tolerance_hundredths BETWEEN 10 AND 2000),
+            illuminant TEXT NOT NULL DEFAULT 'd65'
+                CHECK (illuminant IN ('d65', 'd50', 'a')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE colour_readings (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            target_id INTEGER REFERENCES colour_targets(id),
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            tile_id INTEGER REFERENCES test_tiles(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            l_hundredths INTEGER NOT NULL
+                CHECK (l_hundredths BETWEEN 0 AND 10000),
+            a_hundredths INTEGER NOT NULL
+                CHECK (a_hundredths BETWEEN -12800 AND 12700),
+            b_hundredths INTEGER NOT NULL
+                CHECK (b_hundredths BETWEEN -12800 AND 12700),
+            illuminant TEXT NOT NULL DEFAULT 'd65'
+                CHECK (illuminant IN ('d65', 'd50', 'a')),
+            instrument TEXT NOT NULL DEFAULT '',
+            delta_e_hundredths INTEGER
+                CHECK (delta_e_hundredths >= 0),
+            verdict TEXT NOT NULL DEFAULT 'unrated'
+                CHECK (verdict IN ('pass', 'marginal', 'fail', 'unrated')),
+            measured_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3221,5 +3270,7 @@ TABLES = frozenset(
         "auctions",
         "auction_bids",
         "auction_events",
+        "colour_targets",
+        "colour_readings",
     }
 )
