@@ -4471,3 +4471,100 @@ def auction_summary_text(summary: dict[str, Any]) -> str:
         f" commission {format_money(int(summary['commission_total_cents']))},"
         f" sell-through {format_tenths(int(summary['sell_through_tenths']))}"
     )
+
+
+def _lab_text(row: dict[str, Any]) -> str:
+    lab = row["lab"]
+    return f"L*{lab[0]:.2f} a*{lab[1]:.2f} b*{lab[2]:.2f}"
+
+
+def colour_target_line(row: dict[str, Any]) -> str:
+    glaze = f" glaze {row['glaze_code']}" if row["glaze_code"] else ""
+    return (
+        f"{row['code']} | {row['name']}{glaze} | {_lab_text(row)}"
+        f" | tolerance dE {int(row['tolerance_hundredths']) / 100:.2f}"
+        f" | {row['illuminant']} | {row['status']}"
+        f" | {row['reading_count']} readings"
+    )
+
+
+def colour_target_text(row: dict[str, Any]) -> str:
+    return colour_target_line(row)
+
+
+def colour_reading_line(row: dict[str, Any]) -> str:
+    delta = (
+        f" dE {int(row['delta_e_hundredths']) / 100:.2f}"
+        if row["delta_e_hundredths"] is not None
+        else ""
+    )
+    target = f" vs {row['target_code']}" if row["target_code"] else ""
+    return (
+        f"{row['code']} | glaze {row['glaze_code']}{target}"
+        f" | {_lab_text(row)}{delta} | {row['verdict']}"
+        f" | {row['measured_on']}"
+    )
+
+
+def colour_reading_text(row: dict[str, Any]) -> str:
+    lines = [colour_reading_line(row)]
+    if row["tile_code"]:
+        lines.append(f"  measured on tile {row['tile_code']}")
+    if row["piece_code"]:
+        lines.append(f"  measured on piece {row['piece_code']}")
+    if row["instrument"]:
+        lines.append(f"  instrument {row['instrument']} ({row['illuminant']})")
+    return "\n".join(lines)
+
+
+def colour_match_line(row: dict[str, Any]) -> str:
+    glaze = f" glaze {row['glaze_code']}" if row["glaze_code"] else ""
+    return (
+        f"{row['target_code']} | {row['name']}{glaze}"
+        f" | dE {int(row['delta_e_hundredths']) / 100:.2f}"
+        f" | {row['verdict']}"
+    )
+
+
+def colour_consistency_text(result: dict[str, Any]) -> str:
+    if not result["readings"]:
+        return f"{result['glaze_code']}: no colour readings"
+    mean = result["mean_lab"]
+    return (
+        f"{result['glaze_code']}: {result['readings']} readings,"
+        f" mean L*{mean[0]:.2f} a*{mean[1]:.2f} b*{mean[2]:.2f},"
+        f" worst pair dE"
+        f" {int(result['worst_pair_delta_e_hundredths']) / 100:.2f},"
+        f" drift dE {int(result['drift_delta_e_hundredths']) / 100:.2f},"
+        f" {result['verdict']}"
+    )
+
+
+def colour_report_text(result: dict[str, Any]) -> str:
+    by_verdict = (
+        ", ".join(f"{k} {v}" for k, v in sorted(result["by_verdict"].items())) or "none"
+    )
+    mean = (
+        f"{int(result['mean_delta_e_hundredths']) / 100:.2f}"
+        if result["mean_delta_e_hundredths"] is not None
+        else "-"
+    )
+    return (
+        f"{result['target_code']} {result['name']}:"
+        f" {result['readings']} readings ({by_verdict}),"
+        f" mean dE {mean} vs tolerance"
+        f" {int(result['tolerance_hundredths']) / 100:.2f},"
+        f" recommendation: {result['recommendation']}"
+    )
+
+
+def colour_summary_text(summary: dict[str, Any]) -> str:
+    by_verdict = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_verdict"].items()))
+        or "none"
+    )
+    return (
+        f"colour lab: {summary['active_targets']}/{summary['targets']}"
+        f" active targets, {summary['readings']} readings ({by_verdict}),"
+        f" pass rate {format_tenths(int(summary['pass_rate_tenths']))}"
+    )
