@@ -123,6 +123,8 @@ src/kilnly/
   handlers_abandoned.py abandoned CLI handlers
   auctions.py  ware auctions, proxy bidding, settlement
   handlers_auctions.py auction CLI handlers
+  colour.py        CIELAB targets, CIEDE2000 readings, consistency
+  handlers_colour.py colour CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

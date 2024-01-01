@@ -268,6 +268,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Ware auctions**: proxy maximum bidding with a published increment ladder, reserve jump, buy-now, anti-sniping extensions, once-only hammer invoicing with settlement gated on payment, commission split, winner default and second-chance offers to the runner-up.
 
+- **Colour lab**: CIELAB targets and spectrophotometer readings with CIEDE2000 verdicts, per-glaze consistency and drift, three-reading approval, and unknown-colour matching against active targets.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

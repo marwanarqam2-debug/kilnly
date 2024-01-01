@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.54.0] - 2023-12-24
+
+### Added
+
+- Glaze colour lab: CIELAB colour targets with tolerance and illuminant optionally tied to a glaze, spectrophotometer readings on fired test tiles or glaze-fired/finished ware only (tile readings must name the tile's glaze, target readings must share its illuminant), CIEDE2000 distance with pass/marginal/fail verdicts, per-glaze consistency (mean, spread, worst pair, drift), target approval needing three non-failing readings with mean inside tolerance, and matching an unknown measured colour against active targets
+
 ## [0.53.0] - 2023-12-24
 
 ### Added
