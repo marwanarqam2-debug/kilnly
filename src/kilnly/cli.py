@@ -21,6 +21,7 @@ from . import (
     handlers_abandoned,
     handlers_access,
     handlers_auctions,
+    handlers_blends,
     handlers_bookings,
     handlers_buckets,
     handlers_casting,
@@ -147,6 +148,7 @@ HANDLERS: dict[str, Handler] = {
     "abandoned": handlers_abandoned.abandoned_handler,
     "auction": handlers_auctions.auction_handler,
     "colour": handlers_colour.colour_handler,
+    "blend": handlers_blends.blend_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -464,6 +466,10 @@ READ_ONLY = {
     ("colour", "consistency"),
     ("colour", "report"),
     ("colour", "summary"),
+    ("blend", "show"),
+    ("blend", "list"),
+    ("blend", "report"),
+    ("blend", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

@@ -4568,3 +4568,83 @@ def colour_summary_text(summary: dict[str, Any]) -> str:
         f" active targets, {summary['readings']} readings ({by_verdict}),"
         f" pass rate {format_tenths(int(summary['pass_rate_tenths']))}"
     )
+
+
+def blend_experiment_line(row: dict[str, Any]) -> str:
+    base = f" base {row['base_glaze_code']}" if row["base_glaze_code"] else ""
+    best = (
+        f" best {row['best_point']} ({row['best_rating']}/5)"
+        if row["best_point"]
+        else ""
+    )
+    return (
+        f"{row['code']} | {row['name']} | {row['kind']}{base}"
+        f" on {row['clay_code']} cone {row['cone']} | {row['status']}"
+        f" | {row['assessed_count']}/{row['point_count']} assessed{best}"
+    )
+
+
+def blend_experiment_text(row: dict[str, Any]) -> str:
+    lines = [blend_experiment_line(row)]
+    if row["kind"] == "line":
+        lines.append(
+            f"  {row['material_a']} {format_tenths(int(row['from_tenths']))}"
+            f" to {format_tenths(int(row['to_tenths']))}"
+            f" in {row['steps']} steps, {row['batch_grams']} g batches"
+        )
+    else:
+        lines.append(
+            f"  corners {row['material_a']} / {row['material_b']}"
+            f" / {row['material_c']}, {row['divisions']} divisions,"
+            f" {row['batch_grams']} g batches"
+        )
+    for point in row["points"]:
+        shares = "/".join(format_tenths(int(s)) for s in point["shares_tenths"])
+        grams = "/".join(f"{g}g" for g in point["grams"])
+        rating = (
+            f" rated {point['rating']}/5 {point['surface']}"
+            if point["rating"] is not None
+            else ""
+        )
+        lines.append(f"  {point['label']} {shares} ({grams}){rating}")
+    return "\n".join(lines)
+
+
+def blend_promoted_text(row: dict[str, Any]) -> str:
+    ingredients = ", ".join(
+        f"{i['material']} {format_tenths(int(i['pct_tenths']))}"
+        for i in row["ingredients"]
+    )
+    return (
+        f"{row['code']} | {row['name']} | draft glaze cone"
+        f" {row['cone_min']}-{row['cone_max']} {row['finish']}"
+        f" | {ingredients}"
+    )
+
+
+def blend_report_text(result: dict[str, Any]) -> str:
+    centroid = (
+        " centroid " + "/".join(f"{v:.1f}%" for v in result["centroid_pct"])
+        if result["centroid_pct"]
+        else ""
+    )
+    promotable = (
+        " promotable " + ", ".join(result["promotable"]) if result["promotable"] else ""
+    )
+    return (
+        f"{result['code']} {result['name']}: {result['kind']}"
+        f" cone {result['cone']}, {result['assessed']}/{result['points']}"
+        f" assessed, best {result['best_point'] or '-'}"
+        f"{centroid}{promotable}"
+    )
+
+
+def blend_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"blends: {summary['experiments']} experiments ({by_status}),"
+        f" {summary['assessed_points']}/{summary['points']} points assessed"
+        f" ({format_tenths(int(summary['assessed_rate_tenths']))})"
+    )
