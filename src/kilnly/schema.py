@@ -3119,6 +3119,54 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v54: glaze blend experiments (line and triaxial) and their points.
+    [
+        """
+        CREATE TABLE blend_experiments (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('line', 'triaxial')),
+            base_glaze_id INTEGER REFERENCES glazes(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            cone TEXT NOT NULL,
+            cone_rank INTEGER NOT NULL,
+            material_a TEXT NOT NULL,
+            material_b TEXT NOT NULL DEFAULT '',
+            material_c TEXT NOT NULL DEFAULT '',
+            from_tenths INTEGER NOT NULL DEFAULT 0,
+            to_tenths INTEGER NOT NULL DEFAULT 0,
+            steps INTEGER NOT NULL DEFAULT 0,
+            divisions INTEGER NOT NULL DEFAULT 0,
+            batch_grams INTEGER NOT NULL DEFAULT 100
+                CHECK (batch_grams BETWEEN 10 AND 5000),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN
+                    ('planned', 'mixed', 'fired', 'assessed', 'abandoned')),
+            fired_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE blend_points (
+            id INTEGER PRIMARY KEY,
+            experiment_id INTEGER NOT NULL REFERENCES blend_experiments(id),
+            label TEXT NOT NULL,
+            a_tenths INTEGER NOT NULL CHECK (a_tenths BETWEEN 0 AND 1000),
+            b_tenths INTEGER NOT NULL CHECK (b_tenths BETWEEN 0 AND 1000),
+            c_tenths INTEGER NOT NULL CHECK (c_tenths BETWEEN 0 AND 1000),
+            batch_grams INTEGER NOT NULL,
+            rating INTEGER CHECK (rating BETWEEN 1 AND 5),
+            surface TEXT NOT NULL DEFAULT '',
+            colour_note TEXT NOT NULL DEFAULT '',
+            defects TEXT NOT NULL DEFAULT '',
+            assessed_on TEXT,
+            promoted_glaze_id INTEGER REFERENCES glazes(id),
+            UNIQUE (experiment_id, label),
+            CHECK (a_tenths + b_tenths + c_tenths = 1000)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3272,5 +3320,7 @@ TABLES = frozenset(
         "auction_events",
         "colour_targets",
         "colour_readings",
+        "blend_experiments",
+        "blend_points",
     }
 )
