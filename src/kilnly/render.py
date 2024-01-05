@@ -4648,3 +4648,93 @@ def blend_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['assessed_points']}/{summary['points']} points assessed"
         f" ({format_tenths(int(summary['assessed_rate_tenths']))})"
     )
+
+
+def bodyblend_line(row: dict[str, Any]) -> str:
+    cone = (
+        f"cone {row['cone_min']}-{row['cone_max']}"
+        if row["cone_overlap"]
+        else "no shared cone"
+    )
+    shrink = (
+        format_tenths(int(row["shrinkage_tenths"]))
+        if row["shrinkage_tenths"] is not None
+        else "-"
+    )
+    return (
+        f"{row['code']} | {row['name']} | {row['status']} | {cone}"
+        f" | shrinkage {shrink}"
+        f" | recipe {format_tenths(int(row['recipe_tenths']))}"
+        f" | {row['batch_count']} batches"
+    )
+
+
+def bodyblend_text(row: dict[str, Any]) -> str:
+    lines = [bodyblend_line(row)]
+    for component in row["components"]:
+        lines.append(
+            f"  {component['clay_code']}"
+            f" {format_tenths(int(component['pct_tenths']))}"
+        )
+    if row["absorption_tenths"] is not None:
+        lines.append(
+            f"  absorption {format_tenths(int(row['absorption_tenths']))},"
+            f" grog {format_tenths(int(row['grog_tenths']))},"
+            f" {format_money(int(row['price_cents_per_kg']))}/kg,"
+            f" age {row['aging_days']} days"
+        )
+    return "\n".join(lines)
+
+
+def bodyblend_batch_line(row: dict[str, Any]) -> str:
+    ready = f" ready {row['ready_on']}" if row["ready_on"] else ""
+    return (
+        f"{row['code']} | {row['blend_code']} | {row['status']}"
+        f" | {row['remaining_grams']}/{row['total_grams']} g left"
+        f" | cost {format_money(int(row['cost_cents']))}{ready}"
+    )
+
+
+def bodyblend_batch_text(row: dict[str, Any]) -> str:
+    lines = [bodyblend_batch_line(row)]
+    for part in row["split"]:
+        lines.append(
+            f"  {part['clay_code']}"
+            f" {format_tenths(int(part['pct_tenths']))} = {part['grams']} g"
+        )
+    for draw in row["draws"]:
+        lines.append(
+            f"  drew {draw['grams']} g on {draw['drawn_on']}"
+            f" {draw['purpose']}".rstrip()
+        )
+    return "\n".join(lines)
+
+
+def bodyblend_plan_text(result: dict[str, Any]) -> str:
+    food = "food-ware ok" if result["food_ware_ok"] else "not for food ware"
+    return (
+        f"{result['code']}: throw {result['wet_mm']} mm wet for"
+        f" {result['fired_mm']} mm fired"
+        f" (shrinkage {format_tenths(int(result['shrinkage_tenths']))}),"
+        f" cone {result['cone_min']}-{result['cone_max']}, {food}"
+    )
+
+
+def bodyblend_compare_text(result: dict[str, Any]) -> str:
+    diffs = ", ".join(
+        f"{field} {value:+d}" for field, value in sorted(result["differences"].items())
+    )
+    return f"{result['first']} -> {result['second']}: {diffs or 'identical'}"
+
+
+def bodyblend_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["batches_by_status"].items()))
+        or "none"
+    )
+    return (
+        f"clay blends: {summary['active_blends']}/{summary['blends']} active,"
+        f" {summary['batches']} batches ({by_status}),"
+        f" {summary['ready_grams']} g ready,"
+        f" shelf value {format_money(int(summary['shelf_value_cents']))}"
+    )

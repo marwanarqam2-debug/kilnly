@@ -3173,6 +3173,60 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("ref", help="experiment code or id")
     blend_sub.add_parser("summary", help="blend summary")
 
+    bodyblend_cmd = commands.add_parser("bodyblend", help="clay body blends")
+    bb_sub = bodyblend_cmd.add_subparsers(dest="subcommand", required=True)
+    add = bb_sub.add_parser("add", help="draft a house clay body")
+    add.add_argument("code", help="blend code")
+    add.add_argument("--name", required=True)
+    add.add_argument("--aging-days", type=int, default=14)
+    add.add_argument("--notes", default="")
+    sub = bb_sub.add_parser("show", help="show one blend")
+    sub.add_argument("ref", help="blend code or id")
+    listing = bb_sub.add_parser("list", help="list blends")
+    listing.add_argument("--status", default="")
+    sub = bb_sub.add_parser("component-add", help="add a clay to a draft")
+    sub.add_argument("ref", help="blend code or id")
+    sub.add_argument("--clay", required=True)
+    sub.add_argument("--pct", required=True)
+    sub = bb_sub.add_parser("component-remove", help="remove a clay")
+    sub.add_argument("ref", help="blend code or id")
+    sub.add_argument("--clay", required=True)
+    for verb, help_text in (
+        ("activate", "activate a complete recipe"),
+        ("retire", "retire a blend"),
+        ("batch-show", "show one batch"),
+        ("batch-discard", "discard a batch"),
+    ):
+        sub = bb_sub.add_parser(verb, help=help_text)
+        sub.add_argument("ref", help="code or id")
+    add = bb_sub.add_parser("batch-add", help="plan a production batch")
+    add.add_argument("code", help="batch code")
+    add.add_argument("--blend", required=True)
+    add.add_argument("--total-grams", type=int, required=True)
+    listing = bb_sub.add_parser("batch-list", help="list batches")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--blend", default="")
+    for verb, help_text in (
+        ("batch-mix", "mark a batch mixed"),
+        ("batch-ready", "mark an aged batch ready"),
+    ):
+        sub = bb_sub.add_parser(verb, help=help_text)
+        sub.add_argument("ref", help="batch code or id")
+        sub.add_argument("--on", default="", help="ISO date")
+    sub = bb_sub.add_parser("draw", help="draw clay from a ready batch")
+    sub.add_argument("ref", help="batch code or id")
+    sub.add_argument("--member", required=True)
+    sub.add_argument("--grams", type=int, required=True)
+    sub.add_argument("--purpose", default="")
+    sub.add_argument("--on", default="", help="ISO draw date")
+    sub = bb_sub.add_parser("plan", help="wet size for a fired target")
+    sub.add_argument("ref", help="blend code or id")
+    sub.add_argument("--fired-mm", type=float, required=True)
+    sub = bb_sub.add_parser("compare", help="compare two blends")
+    sub.add_argument("first", help="first blend code or id")
+    sub.add_argument("second", help="second blend code or id")
+    bb_sub.add_parser("summary", help="clay blend summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")
