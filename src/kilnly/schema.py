@@ -3167,6 +3167,57 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v55: clay body blends, production batches and draws.
+    [
+        """
+        CREATE TABLE clay_blends (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            aging_days INTEGER NOT NULL DEFAULT 14
+                CHECK (aging_days BETWEEN 0 AND 365),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE clay_blend_components (
+            id INTEGER PRIMARY KEY,
+            blend_id INTEGER NOT NULL REFERENCES clay_blends(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            pct_tenths INTEGER NOT NULL CHECK (pct_tenths BETWEEN 1 AND 999),
+            UNIQUE (blend_id, clay_id)
+        )
+        """,
+        """
+        CREATE TABLE clay_blend_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            blend_id INTEGER NOT NULL REFERENCES clay_blends(id),
+            total_grams INTEGER NOT NULL
+                CHECK (total_grams BETWEEN 1000 AND 2000000),
+            cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN
+                    ('planned', 'mixed', 'ready', 'used_up', 'discarded')),
+            mixed_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE clay_blend_draws (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES clay_blend_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            purpose TEXT NOT NULL DEFAULT '',
+            drawn_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3322,5 +3373,9 @@ TABLES = frozenset(
         "colour_readings",
         "blend_experiments",
         "blend_points",
+        "clay_blends",
+        "clay_blend_components",
+        "clay_blend_batches",
+        "clay_blend_draws",
     }
 )
