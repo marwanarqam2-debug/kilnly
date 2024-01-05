@@ -125,6 +125,8 @@ src/kilnly/
   handlers_auctions.py auction CLI handlers
   colour.py        CIELAB targets, CIEDE2000 readings, consistency
   handlers_colour.py colour CLI handlers
+  blends.py        line/triaxial blend experiments, promotion
+  handlers_blends.py blend CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.55.0] - 2023-12-24
+
+### Added
+
+- Glaze blend experiments: line blends walking one additive through an active base glaze in equal steps and triaxial grids mixing three corner materials, every point summing to exactly 100.0% with exact gram splits for its test batch, cone checks against clay and base glaze, planned/mixed/fired/assessed lifecycle with 1-5 point ratings, surface and defect notes, once-only promotion of a winning point into a draft glaze recipe (base scaled by the additive share, or the three corners), best-region centroid for triaxial grids, and experiment reports
+
 ## [0.54.0] - 2023-12-24
 
 ### Added
