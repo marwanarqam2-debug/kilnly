@@ -272,6 +272,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Blend experiments**: line and triaxial glaze grids with exact point recipes and gram splits, fired-point assessment, and once-only promotion of winners into draft glazes.
 
+- **Clay body blends**: house-body recipes with weighted properties and shared-cone activation, aged production batches with exact splits, and member draws against remaining weight.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

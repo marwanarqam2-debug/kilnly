@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.56.0] - 2023-12-24
+
+### Added
+
+- Clay body blends: house bodies of two to four active clays in exact tenths summing to 100.0% before activation, weighted shrinkage/absorption/grog/price and a firing range that is the intersection of component ranges (no shared cone, no activation), production batches with exact component gram splits and cost, aging before a batch is ready to throw, member draws that cannot overdraw and use a batch up at zero, retirement blocked while clay remains on the shelf, wet-size planning and food-ware vitrification checks, and blend comparison
+
 ## [0.55.0] - 2023-12-24
 
 ### Added

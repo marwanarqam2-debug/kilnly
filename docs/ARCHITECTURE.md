@@ -127,6 +127,8 @@ src/kilnly/
   handlers_colour.py colour CLI handlers
   blends.py        line/triaxial blend experiments, promotion
   handlers_blends.py blend CLI handlers
+  bodyblends.py    clay body blends, batches, aging, draws
+  handlers_bodyblends.py bodyblend CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
