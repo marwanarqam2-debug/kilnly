@@ -3218,6 +3218,66 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v56: damp boxes, placements, humidity readings and care events.
+    [
+        """
+        CREATE TABLE damp_boxes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'damp_box'
+                CHECK (kind IN ('damp_box', 'drying_cabinet', 'ware_cart')),
+            capacity_slots INTEGER NOT NULL DEFAULT 12
+                CHECK (capacity_slots BETWEEN 1 AND 500),
+            rh_low_tenths INTEGER NOT NULL DEFAULT 750,
+            rh_high_tenths INTEGER NOT NULL DEFAULT 900,
+            location TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            created_at TEXT NOT NULL,
+            CHECK (rh_low_tenths < rh_high_tenths)
+        )
+        """,
+        """
+        CREATE TABLE damp_placements (
+            id INTEGER PRIMARY KEY,
+            box_id INTEGER NOT NULL REFERENCES damp_boxes(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            purpose TEXT NOT NULL DEFAULT 'slow_dry'
+                CHECK (purpose IN ('slow_dry', 'hold_leather', 'equalise')),
+            placed_on TEXT NOT NULL,
+            removed_on TEXT,
+            outcome TEXT NOT NULL DEFAULT ''
+                CHECK (outcome IN
+                    ('', 'ready_to_trim', 'ready_for_bisque',
+                     'returned', 'cracked')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE damp_readings (
+            id INTEGER PRIMARY KEY,
+            box_id INTEGER NOT NULL REFERENCES damp_boxes(id),
+            rh_tenths INTEGER NOT NULL CHECK (rh_tenths BETWEEN 0 AND 1000),
+            temp_tenths INTEGER NOT NULL,
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('too_dry', 'in_band', 'too_wet')),
+            taken_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE damp_events (
+            id INTEGER PRIMARY KEY,
+            box_id INTEGER NOT NULL REFERENCES damp_boxes(id),
+            action TEXT NOT NULL
+                CHECK (action IN ('water', 'vent', 'clean', 'replaster')),
+            note TEXT NOT NULL DEFAULT '',
+            done_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3377,5 +3437,9 @@ TABLES = frozenset(
         "clay_blend_components",
         "clay_blend_batches",
         "clay_blend_draws",
+        "damp_boxes",
+        "damp_placements",
+        "damp_readings",
+        "damp_events",
     }
 )
