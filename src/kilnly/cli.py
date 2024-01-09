@@ -35,6 +35,7 @@ from . import (
     handlers_core,
     handlers_costing,
     handlers_credits,
+    handlers_dampboxes,
     handlers_digest,
     handlers_elements,
     handlers_energy,
@@ -151,6 +152,7 @@ HANDLERS: dict[str, Handler] = {
     "colour": handlers_colour.colour_handler,
     "blend": handlers_blends.blend_handler,
     "bodyblend": handlers_bodyblends.bodyblend_handler,
+    "dampbox": handlers_dampboxes.dampbox_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -479,6 +481,10 @@ READ_ONLY = {
     ("bodyblend", "plan"),
     ("bodyblend", "compare"),
     ("bodyblend", "summary"),
+    ("dampbox", "show"),
+    ("dampbox", "list"),
+    ("dampbox", "overdue"),
+    ("dampbox", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

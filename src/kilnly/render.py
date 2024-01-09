@@ -4738,3 +4738,93 @@ def bodyblend_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['ready_grams']} g ready,"
         f" shelf value {format_money(int(summary['shelf_value_cents']))}"
     )
+
+
+def dampbox_line(row: dict[str, Any]) -> str:
+    rh = (
+        f" RH {format_tenths(int(row['latest_rh_tenths']))}" f" {row['latest_verdict']}"
+        if row["latest_rh_tenths"] is not None
+        else ""
+    )
+    mould = " MOULD RISK" if row["mould_risk"] else ""
+    return (
+        f"{row['code']} | {row['name']} | {row['kind']} | {row['status']}"
+        f" | {row['occupancy']}/{row['capacity_slots']} slots{rh}{mould}"
+    )
+
+
+def dampbox_text(row: dict[str, Any]) -> str:
+    lines = [dampbox_line(row)]
+    lines.append(
+        f"  target RH {format_tenths(int(row['rh_low_tenths']))}"
+        f"-{format_tenths(int(row['rh_high_tenths']))}"
+        + (f", {row['location']}" if row["location"] else "")
+    )
+    for placement in row["placements"]:
+        lines.append(
+            f"  {placement['piece_code']} ({placement['piece_status']})"
+            f" {placement['purpose']} since {placement['placed_on']}"
+            f" (limit {placement['limit_days']} days)"
+        )
+    if row["last_care"]:
+        care = row["last_care"]
+        lines.append(f"  last care: {care['action']} on {care['done_on']}")
+    return "\n".join(lines)
+
+
+def dampbox_removal_text(row: dict[str, Any]) -> str:
+    return (
+        f"{row['piece_code']} out of {row['box_code']}: {row['outcome']}"
+        f" after {row['days_inside']} days"
+    )
+
+
+def dampbox_reading_text(row: dict[str, Any]) -> str:
+    return (
+        f"{row['box_code']} RH {format_tenths(int(row['rh_tenths']))}"
+        f" at {int(row['temp_tenths']) / 10:.1f} C: {row['verdict']}"
+        f" on {row['taken_on']}"
+    )
+
+
+def dampbox_care_text(row: dict[str, Any]) -> str:
+    note = f" ({row['note']})" if row["note"] else ""
+    return f"{row['box_code']}: {row['action']} on {row['done_on']}{note}"
+
+
+def dampbox_overdue_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"damp boxes on {result['on']}: {result['open_placements']}"
+        f" open, {len(result['overdue'])} overdue,"
+        f" {len(result['stale'])} stale"
+    ]
+    for entry in result["overdue"]:
+        lines.append(
+            f"  overdue {entry['piece_code']} in {entry['box_code']}"
+            f" {entry['days_inside']} days (limit {entry['limit_days']})"
+        )
+    for entry in result["stale"]:
+        lines.append(
+            f"  stale {entry['piece_code']} is {entry['piece_status']}"
+            f" but still placed in {entry['box_code']}"
+        )
+    return "\n".join(lines)
+
+
+def dampbox_summary_text(summary: dict[str, Any]) -> str:
+    mould = (
+        " mould risk " + ", ".join(summary["mould_risk_boxes"])
+        if summary["mould_risk_boxes"]
+        else ""
+    )
+    dry = (
+        " too dry " + ", ".join(summary["too_dry_boxes"])
+        if summary["too_dry_boxes"]
+        else ""
+    )
+    return (
+        f"damp boxes: {summary['active_boxes']}/{summary['boxes']} active,"
+        f" {summary['occupancy']}/{summary['capacity']} slots filled,"
+        f" cracked rate"
+        f" {format_tenths(int(summary['cracked_rate_tenths']))}{mould}{dry}"
+    )
