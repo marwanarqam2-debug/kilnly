@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.57.0] - 2023-12-24
+
+### Added
+
+- Damp boxes and drying cabinets: boxes with slot capacity and a target humidity band, placements of unfired ware for slow drying, holding at leather-hard or equalising with per-purpose day limits, one box per piece and full-box refusal, humidity readings judged too-dry/in-band/too-wet with mould-risk flagging after sustained readings above ninety percent, care events for watering, venting, cleaning and replastering, overdue and stale placement reports, removal outcomes including cracked rate, and retirement blocked while ware remains inside
+
 ## [0.56.0] - 2023-12-24
 
 ### Added

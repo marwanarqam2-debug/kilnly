@@ -274,6 +274,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Clay body blends**: house-body recipes with weighted properties and shared-cone activation, aged production batches with exact splits, and member draws against remaining weight.
 
+- **Damp boxes**: humidity-banded slow drying with slot capacity, purpose day limits, mould-risk readings, care log, and overdue placement reports.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

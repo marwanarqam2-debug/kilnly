@@ -129,6 +129,8 @@ src/kilnly/
   handlers_blends.py blend CLI handlers
   bodyblends.py    clay body blends, batches, aging, draws
   handlers_bodyblends.py bodyblend CLI handlers
+  dampboxes.py     damp boxes, humidity, placements, mould risk
+  handlers_dampboxes.py dampbox CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
