@@ -3278,6 +3278,68 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v57: catalogue shoots, photos, listings and listing events.
+    [
+        """
+        CREATE TABLE catalogue_shoots (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            shoot_on TEXT NOT NULL,
+            photographer_id INTEGER REFERENCES members(id),
+            location TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'done', 'cancelled')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE catalogue_photos (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            shoot_id INTEGER REFERENCES catalogue_shoots(id),
+            shot_type TEXT NOT NULL
+                CHECK (shot_type IN
+                    ('front', 'detail', 'base', 'scale',
+                     'interior', 'lifestyle')),
+            filename TEXT NOT NULL UNIQUE,
+            width_px INTEGER NOT NULL CHECK (width_px > 0),
+            height_px INTEGER NOT NULL CHECK (height_px > 0),
+            alt_text TEXT NOT NULL DEFAULT '',
+            colour_checked INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'usable'
+                CHECK (status IN ('usable', 'rejected')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE catalogue_listings (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            channel TEXT NOT NULL
+                CHECK (channel IN
+                    ('studio_shop', 'online', 'gallery', 'market')),
+            title TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (price_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN
+                    ('draft', 'published', 'paused', 'sold', 'withdrawn')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE catalogue_listing_events (
+            id INTEGER PRIMARY KEY,
+            listing_id INTEGER NOT NULL REFERENCES catalogue_listings(id),
+            event TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3441,5 +3503,9 @@ TABLES = frozenset(
         "damp_placements",
         "damp_readings",
         "damp_events",
+        "catalogue_shoots",
+        "catalogue_photos",
+        "catalogue_listings",
+        "catalogue_listing_events",
     }
 )
