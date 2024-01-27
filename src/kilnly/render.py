@@ -4828,3 +4828,71 @@ def dampbox_summary_text(summary: dict[str, Any]) -> str:
         f" cracked rate"
         f" {format_tenths(int(summary['cracked_rate_tenths']))}{mould}{dry}"
     )
+
+
+def catalogue_shoot_line(row: dict[str, Any]) -> str:
+    photographer = f" by {row['photographer_code']}" if row["photographer_code"] else ""
+    return (
+        f"{row['code']} | {row['shoot_on']} | {row['status']}{photographer}"
+        f" | {row['photo_count']} photos"
+    )
+
+
+def catalogue_photo_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['piece_code']} {row['shot_type']}"
+        f" | {row['filename']} {row['width_px']}x{row['height_px']}"
+        f" {row['resolution']} | {row['status']}"
+    )
+
+
+def catalogue_checklist_text(result: dict[str, Any]) -> str:
+    shots = ", ".join(f"{k} {v}" for k, v in result["shots"].items()) or "none"
+    problems = "; ".join(result["problems"]) if result["problems"] else "complete"
+    return f"{result['piece_code']}: shots {shots}; {problems}"
+
+
+def catalogue_listing_line(row: dict[str, Any]) -> str:
+    stale = " STALE" if row["stale"] else ""
+    return (
+        f"{row['code']} | {row['piece_code']} on {row['channel']}"
+        f" | {row['status']} | {format_money(int(row['price_cents']))}"
+        f" | {row['title']}{stale}"
+    )
+
+
+def catalogue_listing_text(row: dict[str, Any]) -> str:
+    lines = [catalogue_listing_line(row)]
+    if row["description"]:
+        lines.append(f"  {row['description']}")
+    for event in row["events"]:
+        detail = f" {event['detail']}" if event["detail"] else ""
+        lines.append(f"  {event['event']}{detail}")
+    return "\n".join(lines)
+
+
+def catalogue_completeness_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"finished ware: {result['finished_pieces']} pieces,"
+        f" {result['photo_complete']} photo-complete,"
+        f" {result['published_somewhere']} published somewhere"
+    ]
+    for row in result["rows"]:
+        if not row["published_channels"]:
+            problems = "; ".join(row["problems"]) or "ready to list"
+            lines.append(f"  {row['piece_code']}: {problems}")
+    return "\n".join(lines)
+
+
+def catalogue_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"catalogue: {summary['listings']} listings ({by_status}),"
+        f" {summary['photos']} photos"
+        f" ({summary['print_ready_photos']} print-ready),"
+        f" published value"
+        f" {format_money(int(summary['published_value_cents']))},"
+        f" {summary['stale_listings']} stale"
+    )

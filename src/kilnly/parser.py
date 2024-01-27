@@ -3266,6 +3266,57 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--on", default="", help="ISO report date")
     damp_sub.add_parser("summary", help="damp box summary")
 
+    catalogue_cmd = commands.add_parser("catalogue", help="photography and listings")
+    cat_sub = catalogue_cmd.add_subparsers(dest="subcommand", required=True)
+    add = cat_sub.add_parser("shoot-add", help="plan a photo shoot")
+    add.add_argument("code", help="shoot code")
+    add.add_argument("--on", default="", help="ISO shoot date")
+    add.add_argument("--photographer", default="")
+    add.add_argument("--location", default="")
+    for verb, help_text in (
+        ("shoot-done", "complete a shoot"),
+        ("shoot-cancel", "cancel a shoot"),
+        ("photo-reject", "reject a photo"),
+        ("listing-show", "show one listing"),
+        ("publish", "publish a listing"),
+        ("pause", "pause a listing"),
+        ("withdraw", "withdraw a listing"),
+        ("mark-sold", "mark a listing sold"),
+    ):
+        sub = cat_sub.add_parser(verb, help=help_text)
+        sub.add_argument("ref", help="code or id")
+    add = cat_sub.add_parser("photo-add", help="record a photograph")
+    add.add_argument("code", help="photo code")
+    add.add_argument("--piece", required=True)
+    add.add_argument("--shot-type", required=True)
+    add.add_argument("--filename", required=True)
+    add.add_argument("--width-px", type=int, required=True)
+    add.add_argument("--height-px", type=int, required=True)
+    add.add_argument("--shoot", default="")
+    add.add_argument("--alt-text", default="")
+    add.add_argument("--colour-checked", action="store_true")
+    listing = cat_sub.add_parser("photo-list", help="list photos")
+    listing.add_argument("--piece", default="")
+    listing.add_argument("--shot-type", default="")
+    sub = cat_sub.add_parser("checklist", help="photo checklist for a piece")
+    sub.add_argument("--piece", required=True)
+    add = cat_sub.add_parser("listing-add", help="draft a listing")
+    add.add_argument("code", help="listing code")
+    add.add_argument("--piece", required=True)
+    add.add_argument("--channel", required=True)
+    add.add_argument("--title", default="")
+    add.add_argument("--description", default="")
+    add.add_argument("--price", default="")
+    listing = cat_sub.add_parser("listing-list", help="list listings")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--channel", default="")
+    sub = cat_sub.add_parser("price", help="change a listing price")
+    sub.add_argument("ref", help="listing code or id")
+    sub.add_argument("--price", required=True)
+    cat_sub.add_parser("stale", help="published listings for gone ware")
+    cat_sub.add_parser("completeness", help="finished ware readiness")
+    cat_sub.add_parser("summary", help="catalogue summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")
