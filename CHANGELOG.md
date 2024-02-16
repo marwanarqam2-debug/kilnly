@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.58.0] - 2023-12-24
+
+### Added
+
+- Photography and catalogue listings: photo shoots with a member photographer, photographs of glaze-fired or finished ware by shot type with unique filenames, resolution verdicts (print-ready, web-ready, too small) and alt text, a front/detail/scale photo checklist, per-channel listings whose publishing is gated on a finished priced piece, written title and description and a complete checklist, one live listing per piece per channel, recorded price-change events, pause/withdraw/mark-sold following the piece, stale-listing detection when ware sells or breaks, and a completeness report for finished ware
+
 ## [0.57.0] - 2023-12-24
 
 ### Added

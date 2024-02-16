@@ -131,6 +131,8 @@ src/kilnly/
   handlers_bodyblends.py bodyblend CLI handlers
   dampboxes.py     damp boxes, humidity, placements, mould risk
   handlers_dampboxes.py dampbox CLI handlers
+  catalogue.py     shoots, photos, listings, stale detection
+  handlers_catalogue.py catalogue CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

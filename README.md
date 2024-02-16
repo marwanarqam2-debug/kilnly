@@ -276,6 +276,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Damp boxes**: humidity-banded slow drying with slot capacity, purpose day limits, mould-risk readings, care log, and overdue placement reports.
 
+- **Catalogue**: photo shoots and shot-type photographs with resolution verdicts, checklist-gated per-channel listings, price events, and stale-listing detection.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
