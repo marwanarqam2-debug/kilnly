@@ -3340,6 +3340,39 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v58: firing watch shifts and check-ins.
+    [
+        """
+        CREATE TABLE watch_shifts (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            role TEXT NOT NULL DEFAULT 'relief'
+                CHECK (role IN ('lead', 'relief')),
+            starts_at TEXT NOT NULL,
+            ends_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN
+                    ('scheduled', 'on_duty', 'completed',
+                     'no_show', 'cancelled')),
+            handover_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (ends_at > starts_at)
+        )
+        """,
+        """
+        CREATE TABLE watch_checkins (
+            id INTEGER PRIMARY KEY,
+            shift_id INTEGER NOT NULL REFERENCES watch_shifts(id),
+            at TEXT NOT NULL,
+            observation TEXT NOT NULL DEFAULT 'normal'
+                CHECK (observation IN ('normal', 'concern', 'alarm')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3507,5 +3540,7 @@ TABLES = frozenset(
         "catalogue_photos",
         "catalogue_listings",
         "catalogue_listing_events",
+        "watch_shifts",
+        "watch_checkins",
     }
 )
