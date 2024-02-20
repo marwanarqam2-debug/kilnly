@@ -4896,3 +4896,54 @@ def catalogue_summary_text(summary: dict[str, Any]) -> str:
         f" {format_money(int(summary['published_value_cents']))},"
         f" {summary['stale_listings']} stale"
     )
+
+
+def watch_shift_line(row: dict[str, Any]) -> str:
+    alarms = f" {row['alarm_count']} alarms" if row["alarm_count"] else ""
+    return (
+        f"{row['code']} | {row['member_code']} {row['role']}"
+        f" on {row['firing_code']} | {row['starts_at']} to {row['ends_at']}"
+        f" | {row['status']} | {len(row['checkins'])} check-ins{alarms}"
+    )
+
+
+def watch_checkin_text(row: dict[str, Any]) -> str:
+    note = f" ({row['note']})" if row["note"] else ""
+    return f"{row['shift_code']} check-in {row['at']}:" f" {row['observation']}{note}"
+
+
+def watch_coverage_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"{result['firing_code']} ({result['firing_status']}):"
+        f" {result['shifts']} shifts,"
+        f" {result['covered_minutes']} minutes covered,"
+        f" longest gap {result['longest_gap_minutes']} minutes,"
+        f" {result['alarms']} alarms, {result['no_shows']} no-shows"
+    ]
+    for gap in result["gaps"]:
+        lines.append(f"  gap {gap['from']} to {gap['to']} ({gap['minutes']} min)")
+    if result["on_duty"]:
+        lines.append("  on duty: " + ", ".join(result["on_duty"]))
+    return "\n".join(lines)
+
+
+def watch_overdue_text(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "no overdue check-ins"
+    return "\n".join(
+        f"overdue {row['shift_code']} {row['member_code']}"
+        f" on {row['firing_code']}: last seen {row['last_seen']}"
+        f" ({row['minutes_since']} min ago)"
+        for row in rows
+    )
+
+
+def watch_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"firing watch: {summary['shifts']} shifts ({by_status}),"
+        f" {summary['attended_minutes']} attended minutes,"
+        f" {summary['checkins']} check-ins, {summary['alarms']} alarms"
+    )

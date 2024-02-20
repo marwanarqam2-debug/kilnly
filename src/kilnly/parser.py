@@ -3317,6 +3317,40 @@ def build_parser() -> argparse.ArgumentParser:
     cat_sub.add_parser("completeness", help="finished ware readiness")
     cat_sub.add_parser("summary", help="catalogue summary")
 
+    watch_cmd = commands.add_parser("watch", help="firing watch roster")
+    watch_sub = watch_cmd.add_subparsers(dest="subcommand", required=True)
+    add = watch_sub.add_parser("shift-add", help="roster an attendant")
+    add.add_argument("code", help="shift code")
+    add.add_argument("--firing", required=True)
+    add.add_argument("--member", required=True)
+    add.add_argument("--starts-at", required=True, help="ISO datetime")
+    add.add_argument("--ends-at", required=True, help="ISO datetime")
+    add.add_argument("--role", default="relief")
+    listing = watch_sub.add_parser("shift-list", help="list shifts")
+    listing.add_argument("--firing", default="")
+    listing.add_argument("--status", default="")
+    for verb, help_text in (
+        ("start", "start a shift"),
+        ("no-show", "record a no-show"),
+        ("cancel", "cancel a shift"),
+    ):
+        sub = watch_sub.add_parser(verb, help=help_text)
+        sub.add_argument("ref", help="shift code or id")
+    sub = watch_sub.add_parser("complete", help="complete a shift")
+    sub.add_argument("ref", help="shift code or id")
+    sub.add_argument("--handover-note", default="")
+    sub = watch_sub.add_parser("check-in", help="record an observation")
+    sub.add_argument("ref", help="shift code or id")
+    sub.add_argument("--at", required=True, help="ISO datetime")
+    sub.add_argument("--observation", default="normal")
+    sub.add_argument("--note", default="")
+    sub = watch_sub.add_parser("coverage", help="watch coverage report")
+    sub.add_argument("--firing", required=True)
+    sub.add_argument("--at", default="", help="ISO datetime")
+    sub = watch_sub.add_parser("overdue", help="overdue check-ins")
+    sub.add_argument("--at", required=True, help="ISO datetime")
+    watch_sub.add_parser("summary", help="watch summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

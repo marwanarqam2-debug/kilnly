@@ -72,6 +72,7 @@ from . import (
     handlers_tools,
     handlers_volunteers,
     handlers_waste,
+    handlers_watch,
     handlers_wholesale,
 )
 from .errors import KilnlyError, ValidationError
@@ -155,6 +156,7 @@ HANDLERS: dict[str, Handler] = {
     "bodyblend": handlers_bodyblends.bodyblend_handler,
     "dampbox": handlers_dampboxes.dampbox_handler,
     "catalogue": handlers_catalogue.catalogue_handler,
+    "watch": handlers_watch.watch_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -494,6 +496,10 @@ READ_ONLY = {
     ("catalogue", "stale"),
     ("catalogue", "completeness"),
     ("catalogue", "summary"),
+    ("watch", "shift-list"),
+    ("watch", "coverage"),
+    ("watch", "overdue"),
+    ("watch", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
