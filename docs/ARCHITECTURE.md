@@ -135,6 +135,8 @@ src/kilnly/
   handlers_catalogue.py catalogue CLI handlers
   watch.py         firing watch shifts, check-ins, coverage
   handlers_watch.py watch CLI handlers
+  relining.py      lining inspections, relining projects, curing
+  handlers_relining.py relining CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

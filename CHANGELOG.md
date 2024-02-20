@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.60.0] - 2023-12-24
+
+### Added
+
+- Kiln lining inspections and relining projects: inspections count cracked and spalled bricks with a computed sound/monitor/repair-soon/reline-now verdict (spalling or mortar loss alone can force the verdict), a due report for kilns never inspected, overdue, or demanding work, partial/full relining projects where a full reline needs inspection evidence or written justification, one open project per kiln, starting work puts the kiln in maintenance, bricks/mortar/labour accumulation capped at 120% of planned bricks, scope-based mortar curing (2 days partial, 7 full) before a cone-checked cure firing whose failure returns the project to work counted, and completion returning the kiln to active with service date stamped and materials-plus-labour cost against budget
+
 ## [0.59.0] - 2023-12-24
 
 ### Added

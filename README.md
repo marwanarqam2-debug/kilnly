@@ -280,6 +280,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Firing watch**: rostered attendance shifts with check-ins, alarm observations, live-firing handover notes, coverage gaps, and overdue check-in detection.
 
+- **Kiln relining**: lining inspections with computed verdicts from cracked/spalled bricks and mortar loss, due reports, evidence-gated full relines, cure periods and cure firings, and cost-versus-budget completion that returns the kiln to service.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
