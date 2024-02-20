@@ -3373,6 +3373,74 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v60: kiln lining inspections and relining projects.
+    [
+        """
+        CREATE TABLE lining_inspections (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            inspector_id INTEGER REFERENCES members(id),
+            on_date TEXT NOT NULL,
+            bricks_checked INTEGER NOT NULL CHECK (bricks_checked > 0),
+            cracked INTEGER NOT NULL DEFAULT 0 CHECK (cracked >= 0),
+            spalled INTEGER NOT NULL DEFAULT 0 CHECK (spalled >= 0),
+            mortar_loss_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (mortar_loss_tenths BETWEEN 0 AND 1000),
+            damaged_tenths INTEGER NOT NULL CHECK (damaged_tenths >= 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN
+                    ('sound', 'monitor', 'repair_soon', 'reline_now')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (cracked + spalled <= bricks_checked)
+        )
+        """,
+        """
+        CREATE TABLE relining_projects (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            scope TEXT NOT NULL DEFAULT 'partial'
+                CHECK (scope IN ('partial', 'full')),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN
+                    ('planned', 'in_progress', 'curing', 'cure_fired',
+                     'completed', 'cancelled')),
+            planned_on TEXT NOT NULL,
+            started_on TEXT,
+            curing_since TEXT,
+            cure_cone TEXT,
+            cure_fired_on TEXT,
+            completed_on TEXT,
+            bricks_planned INTEGER NOT NULL CHECK (bricks_planned > 0),
+            bricks_used INTEGER NOT NULL DEFAULT 0 CHECK (bricks_used >= 0),
+            mortar_kg_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (mortar_kg_tenths >= 0),
+            labour_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (labour_minutes >= 0),
+            material_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (material_cost_cents >= 0),
+            budget_cents INTEGER NOT NULL DEFAULT 0 CHECK (budget_cents >= 0),
+            labour_rate_cents_per_hour INTEGER NOT NULL DEFAULT 0
+                CHECK (labour_rate_cents_per_hour >= 0),
+            cure_failures INTEGER NOT NULL DEFAULT 0
+                CHECK (cure_failures >= 0),
+            justification TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE relining_events (
+            id INTEGER PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES relining_projects(id),
+            kind TEXT NOT NULL,
+            on_date TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3542,5 +3610,8 @@ TABLES = frozenset(
         "catalogue_listing_events",
         "watch_shifts",
         "watch_checkins",
+        "lining_inspections",
+        "relining_projects",
+        "relining_events",
     }
 )
