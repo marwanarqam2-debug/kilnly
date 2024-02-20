@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.59.0] - 2023-12-24
+
+### Added
+
+- Firing watch roster: attendance shifts binding an active member to a firing as lead or relief for at most twelve hours with no overlapping roster for a member, timestamped check-ins (normal, concern, alarm) only from the attendant on duty and only inside the shift window, handover notes required to complete a shift while the firing is still live, recorded no-shows and cancellations, a coverage report replaying shifts into covered minutes, unattended gaps and who is on duty at a moment, and an overdue check-in finder past a three-hour cadence
+
 ## [0.58.0] - 2023-12-24
 
 ### Added

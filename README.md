@@ -278,6 +278,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Catalogue**: photo shoots and shot-type photographs with resolution verdicts, checklist-gated per-channel listings, price events, and stale-listing detection.
 
+- **Firing watch**: rostered attendance shifts with check-ins, alarm observations, live-firing handover notes, coverage gaps, and overdue check-in detection.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
