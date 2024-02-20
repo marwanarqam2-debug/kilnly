@@ -61,6 +61,7 @@ from . import (
     handlers_queue,
     handlers_receiving,
     handlers_reclaim,
+    handlers_relining,
     handlers_repairs,
     handlers_residencies,
     handlers_returns,
@@ -157,6 +158,7 @@ HANDLERS: dict[str, Handler] = {
     "dampbox": handlers_dampboxes.dampbox_handler,
     "catalogue": handlers_catalogue.catalogue_handler,
     "watch": handlers_watch.watch_handler,
+    "relining": handlers_relining.relining_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -500,6 +502,11 @@ READ_ONLY = {
     ("watch", "coverage"),
     ("watch", "overdue"),
     ("watch", "summary"),
+    ("relining", "inspection-list"),
+    ("relining", "due"),
+    ("relining", "project-list"),
+    ("relining", "project-show"),
+    ("relining", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

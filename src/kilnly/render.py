@@ -4947,3 +4947,74 @@ def watch_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['attended_minutes']} attended minutes,"
         f" {summary['checkins']} check-ins, {summary['alarms']} alarms"
     )
+
+
+def lining_inspection_line(row: dict[str, Any]) -> str:
+    inspector = f" by {row['inspector_code']}" if row["inspector_code"] else ""
+    return (
+        f"{row['code']} | kiln {row['kiln_code']} on {row['on_date']}{inspector}"
+        f" | {row['cracked']} cracked, {row['spalled']} spalled of"
+        f" {row['bricks_checked']} checked"
+        f" ({format_tenths(int(row['damaged_tenths']))}% damaged),"
+        f" mortar loss {format_tenths(int(row['mortar_loss_tenths']))}%"
+        f" | verdict {row['verdict']}"
+    )
+
+
+def lining_due_text(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "no kilns due a lining inspection"
+    lines = []
+    for row in rows:
+        last = row["last_inspected_on"] or "never"
+        lines.append(
+            f"kiln {row['kiln_code']}: {row['reason']}" f" (last inspected {last})"
+        )
+    return "\n".join(lines)
+
+
+def relining_project_line(row: dict[str, Any]) -> str:
+    cure = f", cure ready {row['cure_ready_on']}" if row["cure_ready_on"] else ""
+    return (
+        f"{row['code']} | kiln {row['kiln_code']} {row['scope']} reline"
+        f" | {row['status']} | bricks {row['bricks_used']}/"
+        f"{row['bricks_planned']} | cost"
+        f" {format_money(int(row['total_cost_cents']))} of budget"
+        f" {format_money(int(row['budget_cents']))}{cure}"
+    )
+
+
+def relining_project_text(row: dict[str, Any]) -> str:
+    lines = [
+        relining_project_line(row),
+        f"  mortar {format_tenths(int(row['mortar_kg_tenths']))} kg,"
+        f" labour {row['labour_minutes']} minutes"
+        f" ({format_money(int(row['labour_cost_cents']))}),"
+        f" materials {format_money(int(row['material_cost_cents']))},"
+        f" budget variance"
+        f" {format_money(int(row['budget_variance_cents']))},"
+        f" cure failures {row['cure_failures']}",
+    ]
+    for event in row["events"]:
+        note = f" ({event['note']})" if event["note"] else ""
+        lines.append(f"  {event['on_date']} {event['kind']}{note}")
+    return "\n".join(lines)
+
+
+def relining_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    stalled = (
+        f", stalled {', '.join(summary['stalled_projects'])}"
+        if summary["stalled_projects"]
+        else ""
+    )
+    return (
+        f"relining: {summary['inspections']} inspections,"
+        f" {len(summary['kilns_due'])} kilns due,"
+        f" {summary['projects']} projects ({by_status}){stalled},"
+        f" completed cost"
+        f" {format_money(int(summary['completed_cost_cents']))},"
+        f" {summary['cure_failures']} cure failures"
+    )
