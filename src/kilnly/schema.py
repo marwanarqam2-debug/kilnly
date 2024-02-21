@@ -3373,7 +3373,7 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
-    # v60: kiln lining inspections and relining projects.
+    # v59: kiln lining inspections and relining projects.
     [
         """
         CREATE TABLE lining_inspections (
@@ -3438,6 +3438,53 @@ MIGRATIONS: list[list[str]] = [
             on_date TEXT NOT NULL,
             note TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v60: surface decoration sessions and steps.
+    [
+        """
+        CREATE TABLE decoration_sessions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            decorator_id INTEGER NOT NULL REFERENCES members(id),
+            technique TEXT NOT NULL
+                CHECK (technique IN
+                    ('slip_trailing', 'sgraffito', 'mishima', 'stamping',
+                     'underglaze', 'wax_resist', 'decal', 'lustre')),
+            design_name TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN
+                    ('planned', 'in_progress', 'completed', 'abandoned')),
+            planned_on TEXT NOT NULL,
+            started_on TEXT,
+            completed_on TEXT,
+            rate_cents_per_hour INTEGER NOT NULL DEFAULT 0
+                CHECK (rate_cents_per_hour >= 0),
+            materials_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (materials_cost_cents >= 0),
+            food_safe_materials INTEGER NOT NULL DEFAULT 0
+                CHECK (food_safe_materials IN (0, 1)),
+            refire_cone TEXT,
+            abandon_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE decoration_steps (
+            id INTEGER PRIMARY KEY,
+            session_id INTEGER NOT NULL
+                REFERENCES decoration_sessions(id),
+            seq INTEGER NOT NULL CHECK (seq > 0),
+            kind TEXT NOT NULL,
+            colour TEXT NOT NULL DEFAULT '',
+            coats INTEGER NOT NULL DEFAULT 1 CHECK (coats > 0),
+            minutes INTEGER NOT NULL DEFAULT 0 CHECK (minutes >= 0),
+            on_date TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (session_id, seq)
         )
         """,
     ],
@@ -3613,5 +3660,7 @@ TABLES = frozenset(
         "lining_inspections",
         "relining_projects",
         "relining_events",
+        "decoration_sessions",
+        "decoration_steps",
     }
 )
