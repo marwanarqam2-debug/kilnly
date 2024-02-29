@@ -5018,3 +5018,73 @@ def relining_summary_text(summary: dict[str, Any]) -> str:
         f" {format_money(int(summary['completed_cost_cents']))},"
         f" {summary['cure_failures']} cure failures"
     )
+
+
+def decoration_session_line(row: dict[str, Any]) -> str:
+    design = f" '{row['design_name']}'" if row["design_name"] else ""
+    refire = f", refire cone {row['refire_cone']}" if row["refire_cone"] else ""
+    return (
+        f"{row['code']} | {row['technique']}{design} on {row['piece_code']}"
+        f" ({row['piece_status']}) by {row['decorator_code']}"
+        f" | {row['status']} | {row['step_count']} steps,"
+        f" {row['total_minutes']} minutes, value added"
+        f" {format_money(int(row['value_added_cents']))}{refire}"
+    )
+
+
+def decoration_session_text(row: dict[str, Any]) -> str:
+    lines = [decoration_session_line(row)]
+    for step in row["steps"]:
+        colour = f" {step['colour']}" if step["colour"] else ""
+        lines.append(
+            f"  {step['seq']}. {step['on_date']} {step['kind']}{colour}"
+            f" x{step['coats']} ({step['minutes']} min)"
+        )
+    return "\n".join(lines)
+
+
+def decoration_step_text(row: dict[str, Any]) -> str:
+    colour = f" {row['colour']}" if row["colour"] else ""
+    return (
+        f"{row['session_code']} step {row['seq']}: {row['kind']}{colour}"
+        f" x{row['coats']} on {row['on_date']} ({row['minutes']} min)"
+    )
+
+
+def decoration_history_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"{result['piece_code']} ({result['piece_status']}):"
+        f" {len(result['sessions'])} decoration sessions,"
+        f" {result['total_minutes']} minutes, value added"
+        f" {format_money(int(result['value_added_cents']))}"
+    ]
+    lines.extend("  " + decoration_session_line(s) for s in result["sessions"])
+    return "\n".join(lines)
+
+
+def decoration_workload_text(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "no decoration work recorded"
+    return "\n".join(
+        f"{row['decorator_code']}: {row['open_sessions']} open,"
+        f" {row['completed_sessions']} completed,"
+        f" {row['total_minutes']} minutes, value added"
+        f" {format_money(int(row['value_added_cents']))}"
+        for row in rows
+    )
+
+
+def decoration_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    overdue = (
+        f", overdue planned {', '.join(summary['overdue_planned'])}"
+        if summary["overdue_planned"]
+        else ""
+    )
+    return (
+        f"decoration: {summary['sessions']} sessions ({by_status}){overdue},"
+        f" {summary['total_minutes']} minutes, completed value"
+        f" {format_money(int(summary['completed_value_cents']))}"
+    )

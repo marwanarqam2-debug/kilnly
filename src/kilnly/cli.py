@@ -37,6 +37,7 @@ from . import (
     handlers_costing,
     handlers_credits,
     handlers_dampboxes,
+    handlers_decoration,
     handlers_digest,
     handlers_elements,
     handlers_energy,
@@ -159,6 +160,7 @@ HANDLERS: dict[str, Handler] = {
     "catalogue": handlers_catalogue.catalogue_handler,
     "watch": handlers_watch.watch_handler,
     "relining": handlers_relining.relining_handler,
+    "decoration": handlers_decoration.decoration_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -507,6 +509,11 @@ READ_ONLY = {
     ("relining", "project-list"),
     ("relining", "project-show"),
     ("relining", "summary"),
+    ("decoration", "session-list"),
+    ("decoration", "session-show"),
+    ("decoration", "history"),
+    ("decoration", "workload"),
+    ("decoration", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }
