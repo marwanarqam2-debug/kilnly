@@ -282,6 +282,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Kiln relining**: lining inspections with computed verdicts from cracked/spalled bricks and mortar loss, due reports, evidence-gated full relines, cure periods and cure firings, and cost-versus-budget completion that returns the kiln to service.
 
+- **Surface decoration**: technique sessions gated by ware stage (leather-hard carving, bisque wax resist, overglaze decal/lustre with refire-cone and food-safety rules), coat-capped steps, and value-added, history and workload reports.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

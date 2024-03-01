@@ -137,6 +137,8 @@ src/kilnly/
   handlers_watch.py watch CLI handlers
   relining.py      lining inspections, relining projects, curing
   handlers_relining.py relining CLI handlers
+  decoration.py    decoration techniques, sessions, steps, value
+  handlers_decoration.py decoration CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

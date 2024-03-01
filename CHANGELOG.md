@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.61.0] - 2023-12-24
+
+### Added
+
+- Surface decoration sessions: eight techniques bound to the ware lifecycle stage they are physically possible at (slip/sgraffito/mishima/stamping on leather-hard, underglaze on trimmed-to-bisque, wax resist on bisque, decal/lustre overglaze on glaze-fired or finished), stage re-checked when a planned session starts, overglaze refire cone refused above 018 and food-ware lustre/decal gated on food-safe materials, one open session per piece, technique-specific steps with colour required for pigment work and per-technique coat caps, completion requiring steps and recorded minutes, labour-plus-materials value added, and piece history, decorator workload, overdue-planned and repeated-design reports
+
 ## [0.60.0] - 2023-12-24
 
 ### Added
