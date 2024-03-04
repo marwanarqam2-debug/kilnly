@@ -7,6 +7,11 @@ from typing import Any
 from .values import format_money, format_tenths
 
 
+def _kg(tenths: int) -> str:
+    """Kilograms stored as tenths, without the percent sign."""
+    return format_tenths(tenths).removesuffix("%")
+
+
 def member_line(member: dict[str, Any]) -> str:
     parts = [
         f"#{member['id']} {member['code']}",
@@ -4987,7 +4992,7 @@ def relining_project_line(row: dict[str, Any]) -> str:
 def relining_project_text(row: dict[str, Any]) -> str:
     lines = [
         relining_project_line(row),
-        f"  mortar {format_tenths(int(row['mortar_kg_tenths']))} kg,"
+        f"  mortar {_kg(int(row['mortar_kg_tenths']))} kg,"
         f" labour {row['labour_minutes']} minutes"
         f" ({format_money(int(row['labour_cost_cents']))}),"
         f" materials {format_money(int(row['material_cost_cents']))},"
@@ -5087,4 +5092,52 @@ def decoration_summary_text(summary: dict[str, Any]) -> str:
         f"decoration: {summary['sessions']} sessions ({by_status}){overdue},"
         f" {summary['total_minutes']} minutes, completed value"
         f" {format_money(int(summary['completed_value_cents']))}"
+    )
+
+
+def stoke_event_line(row: dict[str, Any]) -> str:
+    extras = []
+    if row["fuel_kg_tenths"]:
+        extras.append(f"{_kg(int(row['fuel_kg_tenths']))} kg")
+    if row["setting_pct"] is not None:
+        extras.append(f"setting {row['setting_pct']}%")
+    if row["temperature_c"] is not None:
+        extras.append(f"{row['temperature_c']} C")
+    suffix = f" ({', '.join(extras)})" if extras else ""
+    return (
+        f"{row['code']} | {row['at']} {row['kind']}{suffix}"
+        f" on {row['firing_code']} by {row['member_code']}"
+    )
+
+
+def atmosphere_report_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"{result['firing_code']} ({result['fuel']} kiln"
+        f" {result['kiln_code']}, {result['firing_status']}):"
+        f" {result['events']} events, {result['stokes']} stokes,"
+        f" {_kg(int(result['fuel_kg_tenths']))} kg fuel,"
+        f" reduction {result['reduction_minutes']} minutes,"
+        f" damper moves {result['damper_moves']},"
+        f" peak {result['peak_temperature_c']} C"
+    ]
+    if result["longest_stoke_gap_minutes"] is not None:
+        lines.append(
+            f"  stoke rhythm: average gap"
+            f" {result['average_stoke_gap_minutes']} min, longest"
+            f" {result['longest_stoke_gap_minutes']} min"
+        )
+    for warning in result["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
+
+
+def stoking_summary_text(summary: dict[str, Any]) -> str:
+    by_kind = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_kind"].items())) or "none"
+    )
+    return (
+        f"stoking: {summary['events']} events ({by_kind}) across"
+        f" {summary['firings_logged']} firings,"
+        f" {_kg(int(summary['fuel_kg_tenths']))} kg fuel,"
+        f" crew {', '.join(summary['crew']) or 'none'}"
     )

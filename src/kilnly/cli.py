@@ -70,6 +70,7 @@ from . import (
     handlers_sets,
     handlers_shelves,
     handlers_shipping,
+    handlers_stoking,
     handlers_tiles,
     handlers_tools,
     handlers_volunteers,
@@ -161,6 +162,7 @@ HANDLERS: dict[str, Handler] = {
     "watch": handlers_watch.watch_handler,
     "relining": handlers_relining.relining_handler,
     "decoration": handlers_decoration.decoration_handler,
+    "stoking": handlers_stoking.stoking_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -514,6 +516,9 @@ READ_ONLY = {
     ("decoration", "history"),
     ("decoration", "workload"),
     ("decoration", "summary"),
+    ("stoking", "list"),
+    ("stoking", "report"),
+    ("stoking", "summary"),
     ("digest", ""),
     ("data", "verify"),
 }

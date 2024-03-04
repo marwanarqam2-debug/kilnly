@@ -3460,6 +3460,27 @@ def build_parser() -> argparse.ArgumentParser:
     sub = decoration_sub.add_parser("summary", help="decoration summary")
     sub.add_argument("--on", default="", help="ISO date")
 
+    stoking_cmd = commands.add_parser(
+        "stoking", help="wood/gas stoking and atmosphere log"
+    )
+    stoking_sub = stoking_cmd.add_subparsers(dest="subcommand", required=True)
+    add = stoking_sub.add_parser("log", help="log an atmosphere event")
+    add.add_argument("code", help="event code")
+    add.add_argument("--firing", required=True)
+    add.add_argument("--member", required=True)
+    add.add_argument("--kind", required=True)
+    add.add_argument("--at", required=True, help="ISO datetime")
+    add.add_argument("--fuel-kg", default="0")
+    add.add_argument("--setting-pct", type=int, default=None)
+    add.add_argument("--temperature-c", type=int, default=None)
+    add.add_argument("--note", default="")
+    listing = stoking_sub.add_parser("list", help="list atmosphere events")
+    listing.add_argument("--firing", default="")
+    listing.add_argument("--kind", default="")
+    sub = stoking_sub.add_parser("report", help="atmosphere report")
+    sub.add_argument("--firing", required=True)
+    stoking_sub.add_parser("summary", help="stoking summary")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")
