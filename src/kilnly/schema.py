@@ -3488,6 +3488,28 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v61: stoking and atmosphere events for wood/gas firings.
+    [
+        """
+        CREATE TABLE stoke_events (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN
+                    ('stoke', 'burner', 'damper', 'ash_poke', 'salt_soda',
+                     'reduction_start', 'reduction_end')),
+            at TEXT NOT NULL,
+            fuel_kg_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (fuel_kg_tenths >= 0),
+            setting_pct INTEGER CHECK (setting_pct BETWEEN 0 AND 100),
+            temperature_c INTEGER CHECK (temperature_c BETWEEN 0 AND 1600),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3662,5 +3684,6 @@ TABLES = frozenset(
         "relining_events",
         "decoration_sessions",
         "decoration_steps",
+        "stoke_events",
     }
 )
