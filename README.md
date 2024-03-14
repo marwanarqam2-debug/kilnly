@@ -284,6 +284,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Surface decoration**: technique sessions gated by ware stage (leather-hard carving, bisque wax resist, overglaze decal/lustre with refire-cone and food-safety rules), coat-capped steps, and value-added, history and workload reports.
 
+- **Stoking and atmosphere**: wood/gas crew logbook with fuel-weighted stokes, damper/burner settings, temperature-gated salt/soda, paired reduction periods, and stoke-rhythm and stall reporting.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.62.0] - 2023-12-24
+
+### Added
+
+- Stoking and kiln atmosphere log for wood and gas firings: timestamped crew events (stoke by fuel weight, burner/damper settings, ash pokes, salt/soda, reduction start/end) refused on electric kilns and cross-fuel (no burner on wood, no stoke on gas), only during the firing phase, in strict time order, salt/soda gated on a recorded temperature of at least 1000 C, reduction as a paired state that cannot start twice or end unstarted, and an atmosphere report replaying fuel totals, stoke rhythm with stall warnings past ninety-minute gaps, reduction minutes, open-reduction warnings, damper/burner moves, peak temperature and fuel per hour
+
 ## [0.61.0] - 2023-12-24
 
 ### Added

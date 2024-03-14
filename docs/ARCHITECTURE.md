@@ -139,6 +139,8 @@ src/kilnly/
   handlers_relining.py relining CLI handlers
   decoration.py    decoration techniques, sessions, steps, value
   handlers_decoration.py decoration CLI handlers
+  stoking.py       stoking, damper, reduction atmosphere log
+  handlers_stoking.py stoking CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
