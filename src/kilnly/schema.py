@@ -3510,6 +3510,50 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v62: repeat production series with measured tolerance verdicts.
+    [
+        """
+        CREATE TABLE production_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            form TEXT NOT NULL,
+            target_count INTEGER NOT NULL CHECK (target_count BETWEEN 2 AND 500),
+            target_height_mm INTEGER NOT NULL
+                CHECK (target_height_mm BETWEEN 10 AND 1000),
+            target_diameter_mm INTEGER NOT NULL
+                CHECK (target_diameter_mm BETWEEN 10 AND 1000),
+            target_weight_grams INTEGER NOT NULL
+                CHECK (target_weight_grams BETWEEN 10 AND 50000),
+            tolerance_pct INTEGER NOT NULL DEFAULT 5
+                CHECK (tolerance_pct BETWEEN 1 AND 20),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN
+                    ('planned', 'throwing', 'trimming', 'complete', 'abandoned')),
+            started_on TEXT NOT NULL,
+            due_on TEXT,
+            completed_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE production_entries (
+            id INTEGER PRIMARY KEY,
+            run_id INTEGER NOT NULL REFERENCES production_runs(id),
+            piece_id INTEGER NOT NULL UNIQUE REFERENCES pieces(id),
+            height_mm INTEGER CHECK (height_mm BETWEEN 5 AND 1200),
+            diameter_mm INTEGER CHECK (diameter_mm BETWEEN 5 AND 1200),
+            weight_grams INTEGER CHECK (weight_grams BETWEEN 5 AND 60000),
+            verdict TEXT NOT NULL DEFAULT 'pending'
+                CHECK (verdict IN
+                    ('pending', 'pass', 'undersize', 'oversize', 'mixed')),
+            created_at TEXT NOT NULL,
+            UNIQUE (run_id, piece_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3685,5 +3729,7 @@ TABLES = frozenset(
         "decoration_sessions",
         "decoration_steps",
         "stoke_events",
+        "production_runs",
+        "production_entries",
     }
 )
