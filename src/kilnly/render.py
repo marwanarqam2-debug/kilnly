@@ -5141,3 +5141,57 @@ def stoking_summary_text(summary: dict[str, Any]) -> str:
         f" {_kg(int(summary['fuel_kg_tenths']))} kg fuel,"
         f" crew {', '.join(summary['crew']) or 'none'}"
     )
+
+
+def series_run_line(row: dict[str, Any]) -> str:
+    due = f", due {row['due_on']}" if row["due_on"] else ""
+    return (
+        f"{row['code']} | {row['status']} {row['form']} x{row['target_count']}"
+        f" for {row['member_code']} in {row['clay_code']}: fired"
+        f" {row['target_height_mm']}x{row['target_diameter_mm']} mm"
+        f" {row['target_weight_grams']} g +/-{row['tolerance_pct']}%,"
+        f" throw wet {row['wet_height_mm']}x{row['wet_diameter_mm']} mm"
+        f" {row['wet_weight_grams']} g{due}"
+    )
+
+
+def series_measure_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['piece_code']} in {row['run_code']}:"
+        f" {row['height_mm']}x{row['diameter_mm']} mm"
+        f" {row['weight_grams']} g -> {row['verdict']}"
+    )
+
+
+def series_report_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"{result['run_code']} ({result['status']} {result['form']} for"
+        f" {result['member_code']}): {result['passing']}/"
+        f"{result['target_count']} passing, {result['entered']} entered,"
+        f" {result['measured']} measured, yield {result['yield_pct']}%,"
+        f" {result['remaining']} remaining"
+    ]
+    if result["mean_height_deviation_mm"] is not None:
+        lines.append(
+            f"  mean deviation: height"
+            f" {result['mean_height_deviation_mm']:+d} mm, diameter"
+            f" {result['mean_diameter_deviation_mm']:+d} mm, weight"
+            f" {result['mean_weight_deviation_grams']:+d} g;"
+            f" throw wet {result['wet_height_mm']}x"
+            f"{result['wet_diameter_mm']} mm {result['wet_weight_grams']} g"
+        )
+    for warning in result["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
+
+
+def series_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"series: {summary['runs']} runs ({by_status}),"
+        f" {summary['pieces_passing']}/{summary['pieces_entered']}"
+        f" pieces passing, yield {summary['yield_pct']}%,"
+        f" open {', '.join(summary['open_runs']) or 'none'}"
+    )
