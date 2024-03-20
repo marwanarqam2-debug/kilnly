@@ -286,6 +286,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Stoking and atmosphere**: wood/gas crew logbook with fuel-weighted stokes, damper/burner settings, temperature-gated salt/soda, paired reduction periods, and stoke-rhythm and stall reporting.
 
+- **Repeat production series**: runs of one form to a fired size and tolerance, wet size derived from clay shrinkage, maker/clay/form-matched wet pieces measured into pass/undersize/oversize/mixed verdicts, completion gated on passing count, yield and deviation-drift reports.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.63.0] - 2023-12-24
+
+### Added
+
+- Repeat production series: runs declare fired height/diameter/weight targets with a tolerance band, wet throwing size derived from the clay body's shrinkage, pieces enter only if maker/clay/form match and the ware is still wet and uncounted elsewhere, measured verdicts pass/undersize/oversize/mixed per dimension, completion gated on the target count of passing pieces, and a yield report with mean deviations, drift-direction warnings, pace and past-due alerts
+
 ## [0.62.0] - 2023-12-24
 
 ### Added
