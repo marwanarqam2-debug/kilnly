@@ -3554,6 +3554,42 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v63: joining and assembly jobs for handles, spouts and lids.
+    [
+        """
+        CREATE TABLE assembly_jobs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            part_kind TEXT NOT NULL
+                CHECK (part_kind IN
+                    ('handle', 'spout', 'lid', 'foot', 'knob', 'lug', 'other')),
+            method TEXT NOT NULL DEFAULT 'score_slip'
+                CHECK (method IN
+                    ('score_slip', 'slip_only', 'coil_join', 'sprig')),
+            parts_count INTEGER NOT NULL DEFAULT 1
+                CHECK (parts_count BETWEEN 1 AND 12),
+            body_moisture_tenths INTEGER NOT NULL
+                CHECK (body_moisture_tenths BETWEEN 50 AND 400),
+            part_moisture_tenths INTEGER NOT NULL
+                CHECK (part_moisture_tenths BETWEEN 50 AND 400),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN
+                    ('planned', 'joined', 'wrapped', 'complete',
+                     'failed', 'cancelled')),
+            planned_on TEXT NOT NULL,
+            joined_on TEXT,
+            wrapped_on TEXT,
+            unwrap_on TEXT,
+            inspected_on TEXT,
+            crack_mm INTEGER CHECK (crack_mm BETWEEN 0 AND 500),
+            outcome TEXT NOT NULL DEFAULT ''
+                CHECK (outcome IN ('', 'sound', 'hairline', 'cracked')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3729,6 +3765,7 @@ TABLES = frozenset(
         "decoration_sessions",
         "decoration_steps",
         "stoke_events",
+        "assembly_jobs",
         "production_runs",
         "production_entries",
     }
