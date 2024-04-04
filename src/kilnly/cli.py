@@ -20,6 +20,7 @@ from . import (
     __version__,
     handlers_abandoned,
     handlers_access,
+    handlers_assembly,
     handlers_auctions,
     handlers_blends,
     handlers_bodyblends,
@@ -165,6 +166,7 @@ HANDLERS: dict[str, Handler] = {
     "decoration": handlers_decoration.decoration_handler,
     "stoking": handlers_stoking.stoking_handler,
     "series": handlers_series.series_handler,
+    "assembly": handlers_assembly.assembly_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -525,6 +527,11 @@ READ_ONLY = {
     ("series", "list"),
     ("series", "report"),
     ("series", "summary"),
+    ("assembly", "show"),
+    ("assembly", "list"),
+    ("assembly", "due"),
+    ("assembly", "piece"),
+    ("assembly", "report"),
     ("digest", ""),
     ("data", "verify"),
 }

@@ -5195,3 +5195,51 @@ def series_summary_text(summary: dict[str, Any]) -> str:
         f" pieces passing, yield {summary['yield_pct']}%,"
         f" open {', '.join(summary['open_runs']) or 'none'}"
     )
+
+
+def assembly_job_line(row: dict[str, Any]) -> str:
+    extra = ""
+    if row["status"] == "wrapped":
+        extra = f", unwrap {row['unwrap_on']}"
+    if row["outcome"]:
+        extra = f", {row['outcome']} crack {row['crack_mm']} mm"
+    return (
+        f"{row['code']} | {row['status']} {row['part_kind']} x{row['parts_count']}"
+        f" on {row['piece_code']} by {row['method']}, moisture gap"
+        f" {format_tenths(int(row['moisture_gap_tenths']))}{extra}"
+    )
+
+
+def assembly_piece_text(result: dict[str, Any]) -> str:
+    lines = [
+        f"{result['piece_code']} ({result['piece_status']}):"
+        f" {len(result['jobs'])} assembly jobs, open"
+        f" {', '.join(result['open_jobs']) or 'none'}, failed"
+        f" {', '.join(result['failed_jobs']) or 'none'},"
+        f" ready to dry: {'yes' if result['ready_to_dry'] else 'no'}"
+    ]
+    lines.extend(f"  {assembly_job_line(job)}" for job in result["jobs"])
+    return "\n".join(lines)
+
+
+def assembly_report_text(report: dict[str, Any]) -> str:
+    overall = report["overall"]
+    lines = [
+        f"assembly: {report['jobs']} jobs, {overall['inspected']} inspected,"
+        f" {overall['failed']} failed ({overall['failure_pct']}%),"
+        f" {report['hairlines']} hairlines"
+    ]
+    for kind, rate in sorted(report["by_part_kind"].items()):
+        lines.append(
+            f"  {kind}: {rate['failed']}/{rate['inspected']} failed"
+            f" ({rate['failure_pct']}%)"
+        )
+    if report["mean_gap_failed_tenths"] is not None:
+        lines.append(
+            f"  mean moisture gap: sound"
+            f" {format_tenths(int(report['mean_gap_sound_tenths'] or 0))},"
+            f" failed {format_tenths(int(report['mean_gap_failed_tenths']))}"
+        )
+    for warning in report["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
