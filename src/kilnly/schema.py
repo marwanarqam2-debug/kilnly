@@ -3590,6 +3590,47 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v64: thermocouples and calibrations with offset verdicts.
+    [
+        """
+        CREATE TABLE thermocouples (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            zone TEXT NOT NULL
+                CHECK (zone IN ('top', 'middle', 'bottom', 'door', 'flue')),
+            sensor_type TEXT NOT NULL DEFAULT 'K'
+                CHECK (sensor_type IN ('K', 'S', 'R', 'N', 'J')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'replace_due', 'retired')),
+            installed_on TEXT NOT NULL,
+            interval_days INTEGER NOT NULL DEFAULT 180
+                CHECK (interval_days BETWEEN 30 AND 730),
+            retired_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE calibrations (
+            id INTEGER PRIMARY KEY,
+            sensor_id INTEGER NOT NULL REFERENCES thermocouples(id),
+            method TEXT NOT NULL
+                CHECK (method IN
+                    ('ice_point', 'boiling', 'reference_probe',
+                     'cone_reference')),
+            reference_c INTEGER NOT NULL,
+            reading_c INTEGER NOT NULL
+                CHECK (reading_c BETWEEN -50 AND 1500),
+            offset_c INTEGER NOT NULL,
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('pass', 'adjust', 'replace')),
+            calibrated_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3765,6 +3806,8 @@ TABLES = frozenset(
         "decoration_sessions",
         "decoration_steps",
         "stoke_events",
+        "thermocouples",
+        "calibrations",
         "assembly_jobs",
         "production_runs",
         "production_entries",
