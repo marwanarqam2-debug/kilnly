@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.64.0] - 2023-12-24
+
+### Added
+
+- Joining and assembly jobs for handles, spouts, lids, feet, knobs and lugs: part clay must match the piece's body, body/part moisture gap capped at 3.0% with slip-only joins allowed only within 1.0%, assembly gated to leather-hard ware with one open job per part kind, slow drying under wrap for thickness-derived days before unwrap, inspection by crack length (sound, hairline up to 10 mm, cracked failure), due-unwrap and per-piece readiness reports, and failure-rate reporting by part kind and method with mean moisture gap on sound versus failed joins
+
 ## [0.63.0] - 2023-12-24
 
 ### Added

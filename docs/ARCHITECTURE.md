@@ -143,6 +143,8 @@ src/kilnly/
   handlers_stoking.py stoking CLI handlers
   series.py        repeat production runs, tolerance verdicts, yield
   handlers_series.py series CLI handlers
+  assembly.py      joining jobs, moisture rules, wrap drying, inspection
+  handlers_assembly.py assembly CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

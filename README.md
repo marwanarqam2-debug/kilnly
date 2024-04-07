@@ -288,6 +288,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Repeat production series**: runs of one form to a fired size and tolerance, wet size derived from clay shrinkage, maker/clay/form-matched wet pieces measured into pass/undersize/oversize/mixed verdicts, completion gated on passing count, yield and deviation-drift reports.
 
+- **Joining and assembly**: handles/spouts/lids joined only at leather-hard in the same clay body, moisture-gap rules by method (slip-only within 1.0%, nothing over 3.0%), thickness-derived slow drying under wrap, crack-length inspection outcomes, and failure-rate-by-part/method reporting.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
