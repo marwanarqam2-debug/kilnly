@@ -5243,3 +5243,73 @@ def assembly_report_text(report: dict[str, Any]) -> str:
     for warning in report["warnings"]:
         lines.append(f"  warning: {warning}")
     return "\n".join(lines)
+
+
+def sensor_line(row: dict[str, Any]) -> str:
+    last = (
+        f", last offset {row['last_offset_c']:+d} C"
+        f" ({row['last_verdict']}) due {row['calibration_due_on']}"
+        if row["last_calibrated_on"]
+        else ", never calibrated"
+    )
+    return (
+        f"{row['code']} | {row['status']} type {row['sensor_type']}"
+        f" {row['zone']} on {row['kiln_code']}, fitted"
+        f" {row['installed_on']}{last}"
+    )
+
+
+def sensor_due_line(row: dict[str, Any]) -> str:
+    return f"{sensor_line(row)} [{row['reason']}]"
+
+
+def calibration_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['sensor_code']} {row['calibrated_on']} {row['method']}:"
+        f" reference {row['reference_c']} C, reading {row['reading_c']} C,"
+        f" offset {row['offset_c']:+d} C -> {row['verdict']}"
+    )
+
+
+def corrected_reading_text(result: dict[str, Any]) -> str:
+    basis = (
+        f"offset {result['offset_c']:+d} C ({result['verdict']})"
+        if result["calibrated"]
+        else "uncalibrated, no correction"
+    )
+    return (
+        f"{result['sensor_code']} ({result['kiln_code']} {result['zone']}):"
+        f" raw {result['raw_c']} C -> corrected {result['corrected_c']} C"
+        f" [{basis}]"
+    )
+
+
+def drift_report_text(report: dict[str, Any]) -> str:
+    lines = []
+    for sensor in report["sensors"]:
+        drift = (
+            f", drift {sensor['drift_c']:+d} C" if sensor["drift_c"] is not None else ""
+        )
+        lines.append(
+            f"{sensor['sensor_code']} ({sensor['kiln_code']}"
+            f" {sensor['zone']}, {sensor['status']}):"
+            f" {sensor['calibrations']} calibrations, latest offset"
+            f" {sensor['latest_offset_c']}{drift}"
+        )
+    if not lines:
+        lines.append("no thermocouples")
+    for warning in report["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
+
+
+def calibration_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"thermocouples: {summary['sensors']} ({by_status}), due"
+        f" {', '.join(summary['due']) or 'none'}, replace"
+        f" {', '.join(summary['replace_due']) or 'none'}, never calibrated"
+        f" {', '.join(summary['never_calibrated']) or 'none'}"
+    )
