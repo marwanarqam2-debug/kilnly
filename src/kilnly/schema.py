@@ -3631,6 +3631,56 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v66: ware bats with flatness inspections and piece assignments.
+    [
+        """
+        CREATE TABLE ware_bats (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            material TEXT NOT NULL
+                CHECK (material IN ('plaster', 'wood', 'plastic',
+                    'fibreboard', 'canvas_board')),
+            diameter_mm INTEGER NOT NULL CHECK (diameter_mm BETWEEN 100 AND 700),
+            pin_spacing_mm INTEGER NOT NULL DEFAULT 254
+                CHECK (pin_spacing_mm IN (0, 152, 254, 305)),
+            thickness_mm INTEGER NOT NULL DEFAULT 12
+                CHECK (thickness_mm BETWEEN 3 AND 60),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'warped', 'damaged', 'retired')),
+            acquired_on TEXT NOT NULL,
+            retired_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE bat_inspections (
+            id INTEGER PRIMARY KEY,
+            bat_id INTEGER NOT NULL REFERENCES ware_bats(id),
+            deviation_tenths INTEGER NOT NULL
+                CHECK (deviation_tenths BETWEEN 0 AND 200),
+            cracked INTEGER NOT NULL DEFAULT 0 CHECK (cracked IN (0, 1)),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('pass', 'watch', 'warped', 'damaged')),
+            inspected_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE bat_assignments (
+            id INTEGER PRIMARY KEY,
+            bat_id INTEGER NOT NULL REFERENCES ware_bats(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            assigned_on TEXT NOT NULL,
+            released_on TEXT,
+            release_reason TEXT
+                CHECK (release_reason IN ('trimmed', 'dried',
+                    'transferred', 'broken_piece')),
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3811,5 +3861,8 @@ TABLES = frozenset(
         "assembly_jobs",
         "production_runs",
         "production_entries",
+        "bat_assignments",
+        "bat_inspections",
+        "ware_bats",
     }
 )
