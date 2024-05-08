@@ -145,6 +145,8 @@ src/kilnly/
   handlers_series.py series CLI handlers
   assembly.py      joining jobs, moisture rules, wrap drying, inspection
   handlers_assembly.py assembly CLI handlers
+  calibration.py   thermocouples, offset verdicts, drift and due reports
+  handlers_calibration.py thermocouple CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

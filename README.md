@@ -290,6 +290,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Joining and assembly**: handles/spouts/lids joined only at leather-hard in the same clay body, moisture-gap rules by method (slip-only within 1.0%, nothing over 3.0%), thickness-derived slow drying under wrap, crack-length inspection outcomes, and failure-rate-by-part/method reporting.
 
+- **Thermocouple calibration**: one live sensor per kiln zone, reference-method calibrations with offset verdicts (pass/adjust/replace), corrected readings refused for failing sensors, due/never-calibrated lists and offset-drift reporting.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

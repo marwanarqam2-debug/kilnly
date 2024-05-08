@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.65.0] - 2023-12-24
+
+### Added
+
+- Thermocouple calibration: sensors registered per kiln zone and type with one live sensor per zone, calibrations against ice-point/boiling/reference-probe/cone references with method-plausible reference bands, offset verdicts pass within 5 C, adjust within 25 C with the correction applied to raw readings, and replace beyond that with corrected readings refused, date-ordered history, retirement freeing the zone, a due list (never calibrated, overdue by interval, replace-due) and a drift report comparing first and latest offsets with replacement warnings
+
 ## [0.64.0] - 2023-12-24
 
 ### Added
