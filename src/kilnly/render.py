@@ -5313,3 +5313,78 @@ def calibration_summary_text(summary: dict[str, Any]) -> str:
         f" {', '.join(summary['replace_due']) or 'none'}, never calibrated"
         f" {', '.join(summary['never_calibrated']) or 'none'}"
     )
+
+
+def bat_line(row: dict[str, Any]) -> str:
+    carrying = (
+        f", carrying {row['current_piece_code']} since {row['assigned_on']}"
+        if row["current_piece_code"]
+        else ", free"
+    )
+    inspected = (
+        f", deviation {row['last_deviation_tenths']} tenths"
+        f" ({row['last_verdict']}) on {row['last_inspected_on']}"
+        if row["last_inspected_on"]
+        else ", never inspected"
+    )
+    pins = f"pins {row['pin_spacing_mm']}mm" if row["pin_spacing_mm"] else "no pins"
+    return (
+        f"{row['code']} | {row['status']} {row['material']}"
+        f" {row['diameter_mm']}mm, {pins}{carrying}{inspected}"
+    )
+
+
+def bat_attention_line(row: dict[str, Any]) -> str:
+    return f"{bat_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def bat_inspection_line(row: dict[str, Any]) -> str:
+    cracked = ", cracked" if row["cracked"] else ""
+    return (
+        f"{row['bat_code']} {row['inspected_on']}: deviation"
+        f" {row['deviation_tenths']} tenths{cracked} -> {row['verdict']}"
+    )
+
+
+def bat_assignment_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['bat_code']} carries {row['piece_code']}"
+        f" ({row['piece_form']}) from {row['assigned_on']}"
+    )
+
+
+def bat_release_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['bat_code']} released {row['piece_code']} on"
+        f" {row['released_on']} ({row['release_reason']}),"
+        f" held {row['held_days']} days"
+    )
+
+
+def bat_report_text(report: dict[str, Any]) -> str:
+    lines = []
+    for entry in report["materials"]:
+        lines.append(
+            f"{entry['material']}: {entry['bats']} bats"
+            f" ({entry['active']} active, {entry['carrying']} carrying),"
+            f" mean deviation {entry['mean_deviation_tenths']} tenths,"
+            f" {entry['assignments']} assignments, mean hold"
+            f" {entry['mean_held_days_tenths']} tenths of a day"
+        )
+    if not lines:
+        lines.append("no bats")
+    for warning in report["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
+
+
+def bat_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"bats: {summary['bats']} ({by_status}), free"
+        f" {', '.join(summary['free']) or 'none'}, carrying"
+        f" {', '.join(summary['carrying']) or 'none'}, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )

@@ -22,6 +22,7 @@ from . import (
     handlers_access,
     handlers_assembly,
     handlers_auctions,
+    handlers_bats,
     handlers_blends,
     handlers_bodyblends,
     handlers_bookings,
@@ -169,6 +170,7 @@ HANDLERS: dict[str, Handler] = {
     "series": handlers_series.series_handler,
     "assembly": handlers_assembly.assembly_handler,
     "thermocouple": handlers_calibration.calibration_handler,
+    "bat": handlers_bats.bat_handler,
     "digest": handlers_digest.digest_handler,
     "data": handlers_digest.data_handler,
 }
@@ -541,6 +543,12 @@ READ_ONLY = {
     ("thermocouple", "drift"),
     ("thermocouple", "summary"),
     ("thermocouple", "correct"),
+    ("bat", "summary"),
+    ("bat", "report"),
+    ("bat", "attention"),
+    ("bat", "history"),
+    ("bat", "list"),
+    ("bat", "show"),
     ("digest", ""),
     ("data", "verify"),
 }
