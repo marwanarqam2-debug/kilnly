@@ -3681,6 +3681,45 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v67: propane tanks with deliveries, readings and burn rates.
+    [
+        """
+        CREATE TABLE fuel_tanks (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            capacity_tenths_kg INTEGER NOT NULL
+                CHECK (capacity_tenths_kg BETWEEN 50 AND 50000),
+            level_tenths_kg INTEGER NOT NULL DEFAULT 0
+                CHECK (level_tenths_kg >= 0),
+            supplier TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'in_service'
+                CHECK (status IN ('in_service', 'empty', 'retired')),
+            installed_on TEXT NOT NULL,
+            last_hydro_on TEXT,
+            hydro_interval_days INTEGER NOT NULL DEFAULT 1825
+                CHECK (hydro_interval_days BETWEEN 365 AND 3650),
+            retired_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE fuel_events (
+            id INTEGER PRIMARY KEY,
+            tank_id INTEGER NOT NULL REFERENCES fuel_tanks(id),
+            kind TEXT NOT NULL CHECK (kind IN ('delivery', 'reading')),
+            amount_tenths_kg INTEGER NOT NULL,
+            level_after_tenths_kg INTEGER NOT NULL
+                CHECK (level_after_tenths_kg >= 0),
+            price_cents INTEGER NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
+            leak_check_ok INTEGER CHECK (leak_check_ok IN (0, 1)),
+            event_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3861,6 +3900,8 @@ TABLES = frozenset(
         "assembly_jobs",
         "production_runs",
         "production_entries",
+        "fuel_events",
+        "fuel_tanks",
         "bat_assignments",
         "bat_inspections",
         "ware_bats",
