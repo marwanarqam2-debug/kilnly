@@ -292,6 +292,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Thermocouple calibration**: one live sensor per kiln zone, reference-method calibrations with offset verdicts (pass/adjust/replace), corrected readings refused for failing sensors, due/never-calibrated lists and offset-drift reporting.
 
+- **Ware bats**: flatness inspections with pass/watch/warped/damaged verdicts, one-piece assignments with foot-margin and canvas form rules, held-too-long and inspection-overdue attention, and a per-material report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.66.0] - 2023-12-24
+
+### Added
+
+- Ware bats with material, diameter and pin-spacing rules, flatness inspections with pass/watch/warped/damaged verdicts
+- One-piece-per-bat assignments with foot-margin and canvas-board form rules, release reasons and held-days
+- Bat attention list (warped, damaged, never/overdue inspection, held too long), material report and summary
+
 ## [0.65.0] - 2023-12-24
 
 ### Added

@@ -147,6 +147,8 @@ src/kilnly/
   handlers_assembly.py assembly CLI handlers
   calibration.py   thermocouples, offset verdicts, drift and due reports
   handlers_calibration.py thermocouple CLI handlers
+  bats.py          ware bats, flatness verdicts, piece assignments
+  handlers_bats.py bat CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
