@@ -3720,6 +3720,44 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v68: overglaze decals with stock, firing bands and food safety.
+    [
+        """
+        CREATE TABLE decals (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            motifs_per_sheet INTEGER NOT NULL
+                CHECK (motifs_per_sheet BETWEEN 1 AND 200),
+            sheets_on_hand INTEGER NOT NULL DEFAULT 0
+                CHECK (sheets_on_hand >= 0),
+            fire_min_c INTEGER NOT NULL DEFAULT 750
+                CHECK (fire_min_c BETWEEN 500 AND 1100),
+            fire_max_c INTEGER NOT NULL DEFAULT 850
+                CHECK (fire_max_c BETWEEN 500 AND 1100),
+            food_safe INTEGER NOT NULL DEFAULT 0 CHECK (food_safe IN (0, 1)),
+            supplier TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'discontinued')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE decal_applications (
+            id INTEGER PRIMARY KEY,
+            decal_id INTEGER NOT NULL REFERENCES decals(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            motifs_used INTEGER NOT NULL CHECK (motifs_used BETWEEN 1 AND 200),
+            fired_c INTEGER NOT NULL,
+            outcome TEXT NOT NULL DEFAULT 'fired_ok'
+                CHECK (outcome IN ('fired_ok', 'faded', 'blistered', 'peeled')),
+            applied_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3900,6 +3938,8 @@ TABLES = frozenset(
         "assembly_jobs",
         "production_runs",
         "production_entries",
+        "decal_applications",
+        "decals",
         "fuel_events",
         "fuel_tanks",
         "bat_assignments",
