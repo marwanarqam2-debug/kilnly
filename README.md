@@ -294,6 +294,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Ware bats**: flatness inspections with pass/watch/warped/damaged verdicts, one-piece assignments with foot-margin and canvas form rules, held-too-long and inspection-overdue attention, and a per-material report.
 
+- **Propane fuel**: tanks bound to gas kilns, deliveries that cannot overfill, readings with consumption and leak checks, hydro-test tracking, and a burn-rate report with days of supply and cost per kilogram.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

@@ -149,6 +149,8 @@ src/kilnly/
   handlers_calibration.py thermocouple CLI handlers
   bats.py          ware bats, flatness verdicts, piece assignments
   handlers_bats.py bat CLI handlers
+  fuel.py          propane tanks, deliveries, readings, burn rates
+  handlers_fuel.py fuel CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

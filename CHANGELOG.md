@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.67.0] - 2023-12-24
+
+### Added
+
+- Propane tanks bound to gas kilns with capacity, level, supplier and hydrostatic test intervals
+- Deliveries that cannot overfill and readings with consumption, unexplained-gain flags and leak checks
+- Fuel attention list (empty, low, hydro overdue, leak failed), burn-rate and days-of-supply report with cost per kg
+
 ## [0.66.0] - 2023-12-24
 
 ### Added
