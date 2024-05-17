@@ -5388,3 +5388,68 @@ def bat_summary_text(summary: dict[str, Any]) -> str:
         f" {', '.join(summary['carrying']) or 'none'}, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def tank_line(row: dict[str, Any]) -> str:
+    hydro = (
+        f", hydro due {row['hydro_due_on']}"
+        if row["hydro_due_on"]
+        else ", never hydro tested"
+    )
+    return (
+        f"{row['code']} | {row['status']} on {row['kiln_code']}, level"
+        f" {row['level_tenths_kg']}/{row['capacity_tenths_kg']} tenths kg"
+        f" ({row['level_pct']}%){hydro}"
+    )
+
+
+def tank_attention_line(row: dict[str, Any]) -> str:
+    return f"{tank_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def fuel_event_line(row: dict[str, Any]) -> str:
+    price = f", {row['price_cents']} cents" if row["price_cents"] else ""
+    return (
+        f"{row['tank_code']} {row['event_on']} {row['kind']}:"
+        f" {row['amount_tenths_kg']} tenths kg, level after"
+        f" {row['level_after_tenths_kg']}{price}"
+    )
+
+
+def fuel_reading_line(row: dict[str, Any]) -> str:
+    gain = " [unexplained gain]" if row["unexplained_gain"] else ""
+    leak = "" if row["leak_check_ok"] else " [leak check failed]"
+    return (
+        f"{row['tank_code']} {row['event_on']} reading: level"
+        f" {row['level_after_tenths_kg']} tenths kg ({row['level_pct']}%),"
+        f" consumed {row['consumed_tenths_kg']}{gain}{leak}"
+    )
+
+
+def burn_report_text(report: dict[str, Any]) -> str:
+    lines = []
+    for tank in report["tanks"]:
+        lines.append(
+            f"{tank['tank_code']} ({tank['kiln_code']}, {tank['status']}):"
+            f" level {tank['level_pct']}%, consumed"
+            f" {tank['consumed_tenths_kg']} tenths over"
+            f" {tank['span_days']} days, daily {tank['daily_tenths_kg']},"
+            f" days of supply {tank['days_of_supply']},"
+            f" {tank['cents_per_kg']} cents/kg"
+        )
+    if not lines:
+        lines.append("no fuel tanks")
+    for warning in report["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
+
+
+def fuel_summary_text(summary: dict[str, Any]) -> str:
+    by_status = (
+        ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items())) or "none"
+    )
+    return (
+        f"fuel tanks: {summary['tanks']} ({by_status}), total level"
+        f" {summary['total_level_tenths_kg']} tenths kg, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
