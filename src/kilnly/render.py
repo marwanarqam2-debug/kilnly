@@ -5453,3 +5453,50 @@ def fuel_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['total_level_tenths_kg']} tenths kg, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def decal_line(row: dict[str, Any]) -> str:
+    safe = "food-safe" if row["food_safe"] else "not food-safe"
+    return (
+        f"{row['code']} | {row['status']} {row['name']}, {safe}, fires"
+        f" {row['fire_min_c']}-{row['fire_max_c']} C,"
+        f" {row['motifs_remaining']} motifs left"
+        f" ({row['applications']} applications)"
+    )
+
+
+def decal_attention_line(row: dict[str, Any]) -> str:
+    return f"{decal_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def decal_application_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['decal_code']} on {row['piece_code']} {row['applied_on']}:"
+        f" {row['motifs_used']} motifs fired at {row['fired_c']} C"
+        f" -> {row['outcome']}"
+    )
+
+
+def decal_report_text(report: dict[str, Any]) -> str:
+    lines = []
+    for design in report["designs"]:
+        lines.append(
+            f"{design['decal_code']} ({design['status']}):"
+            f" {design['applications']} applications,"
+            f" {design['motifs_remaining']} motifs left,"
+            f" success {design['success_pct']}%"
+        )
+    if not lines:
+        lines.append("no decals")
+    for warning in report["warnings"]:
+        lines.append(f"  warning: {warning}")
+    return "\n".join(lines)
+
+
+def decal_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"decals: {summary['designs']} designs ({summary['active']} active,"
+        f" {summary['food_safe']} food-safe),"
+        f" {summary['motifs_remaining']} motifs remaining, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
