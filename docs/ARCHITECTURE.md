@@ -151,6 +151,8 @@ src/kilnly/
   handlers_bats.py bat CLI handlers
   fuel.py          propane tanks, deliveries, readings, burn rates
   handlers_fuel.py fuel CLI handlers
+  decals.py        overglaze decals, motif stock, food safety
+  handlers_decals.py decal CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.68.0] - 2023-12-24
+
+### Added
+
+- Overglaze decal designs with motif stock, firing temperature bands and food-safety flags
+- Applications only on glaze-fired or finished ware, non-food-safe designs refused on food ware, stock consumed per motif
+- Decal attention list (out of stock, low stock, never used), usage and success-rate report and summary
+
 ## [0.67.0] - 2023-12-24
 
 ### Added

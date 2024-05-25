@@ -296,6 +296,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Propane fuel**: tanks bound to gas kilns, deliveries that cannot overfill, readings with consumption and leak checks, hydro-test tracking, and a burn-rate report with days of supply and cost per kilogram.
 
+- **Overglaze decals**: motif stock and firing bands per design, applications only on glaze-fired ware with non-food-safe designs refused on food ware, plus low-stock attention and a success-rate report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
