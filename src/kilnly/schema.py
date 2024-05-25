@@ -3758,6 +3758,57 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v69: raku sessions with hot pulls and reduction bins.
+    [
+        """
+        CREATE TABLE raku_sessions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            lead_member_id INTEGER NOT NULL REFERENCES members(id),
+            safety_member_id INTEGER NOT NULL REFERENCES members(id),
+            scheduled_on TEXT NOT NULL,
+            target_temp_c INTEGER NOT NULL DEFAULT 950
+                CHECK (target_temp_c BETWEEN 850 AND 1100),
+            reduction_material TEXT NOT NULL DEFAULT 'sawdust'
+                CHECK (reduction_material IN
+                    ('sawdust', 'newspaper', 'straw', 'leaves', 'none')),
+            bin_count INTEGER NOT NULL DEFAULT 1
+                CHECK (bin_count BETWEEN 1 AND 20),
+            fee_cents_per_piece INTEGER NOT NULL DEFAULT 0
+                CHECK (fee_cents_per_piece >= 0),
+            ppe_checked INTEGER NOT NULL DEFAULT 0 CHECK (ppe_checked IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'firing', 'reducing',
+                    'cooling', 'completed', 'cancelled')),
+            started_on TEXT,
+            completed_on TEXT,
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE raku_pieces (
+            id INTEGER PRIMARY KEY,
+            session_id INTEGER NOT NULL REFERENCES raku_sessions(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            technique TEXT NOT NULL DEFAULT 'crackle'
+                CHECK (technique IN ('crackle', 'copper_matte', 'naked',
+                    'horsehair', 'ferric')),
+            pull_temp_c INTEGER,
+            reduction_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (reduction_minutes BETWEEN 0 AND 180),
+            outcome TEXT NOT NULL DEFAULT 'pending'
+                CHECK (outcome IN ('pending', 'success', 'cracked',
+                    'shattered', 'underfired', 'overfired')),
+            crackle_rating INTEGER CHECK (crackle_rating BETWEEN 0 AND 5),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (session_id, piece_id)
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3945,5 +3996,7 @@ TABLES = frozenset(
         "bat_assignments",
         "bat_inspections",
         "ware_bats",
+        "raku_sessions",
+        "raku_pieces",
     }
 )
