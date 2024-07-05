@@ -3722,6 +3722,62 @@ def build_parser() -> argparse.ArgumentParser:
     decal_sub.add_parser("report", help="decal usage report")
     decal_sub.add_parser("summary", help="decal summary")
 
+    raku_cmd = commands.add_parser("raku", help="raku firing sessions")
+    raku_sub = raku_cmd.add_subparsers(dest="subcommand", required=True)
+    add = raku_sub.add_parser("add", help="plan a raku session")
+    add.add_argument("code", help="session code")
+    add.add_argument("--kiln", required=True)
+    add.add_argument("--lead", required=True)
+    add.add_argument("--safety", required=True)
+    add.add_argument("--on", required=True, help="ISO date")
+    add.add_argument("--target-temp-c", type=int, default=950)
+    add.add_argument("--material", default="sawdust")
+    add.add_argument("--bins", type=int, default=1)
+    add.add_argument("--fee-cents", type=int, default=0)
+    add.add_argument("--note", default="")
+    sub = raku_sub.add_parser("add-piece", help="enter a piece")
+    sub.add_argument("code")
+    sub.add_argument("--piece", required=True)
+    sub.add_argument("--technique", default="crackle")
+    for name, help_text in (
+        ("check-ppe", "record the PPE check"),
+        ("reduce", "begin reduction"),
+        ("cool", "begin cooling"),
+        ("show", "show a session"),
+        ("pieces", "pieces in a session"),
+    ):
+        sub = raku_sub.add_parser(name, help=help_text)
+        sub.add_argument("code")
+    for name, help_text in (
+        ("start", "start firing"),
+        ("complete", "complete the session"),
+    ):
+        sub = raku_sub.add_parser(name, help=help_text)
+        sub.add_argument("code")
+        sub.add_argument("--on", required=True, help="ISO date")
+    sub = raku_sub.add_parser("pull", help="pull a piece hot")
+    sub.add_argument("code")
+    sub.add_argument("--piece", required=True)
+    sub.add_argument("--temp-c", type=int, required=True)
+    sub = raku_sub.add_parser("result", help="record a piece result")
+    sub.add_argument("code")
+    sub.add_argument("--piece", required=True)
+    sub.add_argument("--outcome", required=True)
+    sub.add_argument("--reduction-minutes", type=int, default=0)
+    sub.add_argument("--crackle-rating", type=int, default=None)
+    sub.add_argument("--note", default="")
+    sub = raku_sub.add_parser("cancel", help="cancel a planned session")
+    sub.add_argument("code")
+    sub.add_argument("--reason", required=True)
+    listing = raku_sub.add_parser("list", help="list raku sessions")
+    listing.add_argument("--status", default="")
+    listing.add_argument("--kiln", default="")
+    sub = raku_sub.add_parser("attention", help="sessions needing attention")
+    sub.add_argument("--on", required=True, help="ISO date")
+    raku_sub.add_parser("report", help="raku technique report")
+    sub = raku_sub.add_parser("summary", help="raku summary")
+    sub.add_argument("--on", required=True, help="ISO date")
+
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")

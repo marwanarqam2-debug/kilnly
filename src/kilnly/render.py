@@ -5500,3 +5500,59 @@ def decal_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['motifs_remaining']} motifs remaining, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def raku_line(row: dict[str, Any]) -> str:
+    ppe = "PPE checked" if row["ppe_checked"] else "PPE not checked"
+    return (
+        f"{row['code']} | {row['status']} {row['scheduled_on']} on"
+        f" {row['kiln_code']}, lead {row['lead_code']}, safety"
+        f" {row['safety_code']}, target {row['target_temp_c']} C,"
+        f" {row['reduction_material']} x{row['bin_count']} bins,"
+        f" {row['pieces']} pieces ({row['successes']} success), {ppe},"
+        f" fees {row['fees_cents']} cents"
+    )
+
+
+def raku_attention_line(row: dict[str, Any]) -> str:
+    return f"{raku_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def raku_entry_line(row: dict[str, Any]) -> str:
+    pull = f"pulled {row['pull_temp_c']} C" if row["pull_temp_c"] else "not pulled"
+    rating = (
+        f", crackle {row['crackle_rating']}/5"
+        if row["crackle_rating"] is not None
+        else ""
+    )
+    return (
+        f"{row['session_code']} {row['piece_code']} {row['technique']}:"
+        f" {pull}, {row['reduction_minutes']} min reduction"
+        f" -> {row['outcome']}{rating}"
+    )
+
+
+def raku_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{t['technique']}: {t['pieces']} pieces, {t['success_pct']}%"
+        f" success, mean crackle {t['mean_crackle']},"
+        f" mean reduction {t['mean_reduction_minutes']} min"
+        for t in report["techniques"]
+    ]
+    if not lines:
+        lines.append("no completed raku sessions")
+    lines.append(
+        f"completed sessions {report['completed_sessions']},"
+        f" fees {report['fees_cents']} cents"
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def raku_summary_text(summary: dict[str, Any]) -> str:
+    by_status = ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items()))
+    return (
+        f"raku sessions: {summary['sessions']} ({by_status}),"
+        f" {summary['pieces']} pieces, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
