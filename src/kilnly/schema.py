@@ -3809,6 +3809,72 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v70: wild clay batches, processing steps, tests and draws.
+    [
+        """
+        CREATE TABLE wild_clay_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            source_name TEXT NOT NULL,
+            location TEXT NOT NULL DEFAULT '',
+            collector_member_id INTEGER NOT NULL REFERENCES members(id),
+            collected_on TEXT NOT NULL,
+            permission_expires_on TEXT NOT NULL,
+            raw_tenths_kg INTEGER NOT NULL CHECK (raw_tenths_kg > 0),
+            raw_colour TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'collected'
+                CHECK (status IN ('collected', 'processing', 'testing',
+                    'approved', 'rejected', 'exhausted')),
+            contaminant_screen TEXT NOT NULL DEFAULT 'not_done'
+                CHECK (contaminant_screen IN ('not_done', 'passed', 'failed')),
+            reject_reason TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wild_clay_steps (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES wild_clay_batches(id),
+            step TEXT NOT NULL
+                CHECK (step IN ('soak', 'levigate', 'sieve', 'dry', 'wedge')),
+            step_on TEXT NOT NULL,
+            input_tenths_kg INTEGER NOT NULL CHECK (input_tenths_kg > 0),
+            output_tenths_kg INTEGER NOT NULL CHECK (output_tenths_kg >= 0),
+            mesh INTEGER CHECK (mesh BETWEEN 20 AND 200),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wild_clay_tests (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES wild_clay_batches(id),
+            cone TEXT NOT NULL,
+            cone_rank INTEGER NOT NULL,
+            shrinkage_tenths INTEGER NOT NULL
+                CHECK (shrinkage_tenths BETWEEN 0 AND 400),
+            absorption_tenths INTEGER NOT NULL
+                CHECK (absorption_tenths BETWEEN 0 AND 400),
+            fired_colour TEXT NOT NULL DEFAULT '',
+            bloated INTEGER NOT NULL DEFAULT 0 CHECK (bloated IN (0, 1)),
+            cracked INTEGER NOT NULL DEFAULT 0 CHECK (cracked IN (0, 1)),
+            tested_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wild_clay_draws (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES wild_clay_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            amount_tenths_kg INTEGER NOT NULL CHECK (amount_tenths_kg > 0),
+            drawn_on TEXT NOT NULL,
+            purpose TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -3998,5 +4064,9 @@ TABLES = frozenset(
         "ware_bats",
         "raku_sessions",
         "raku_pieces",
+        "wild_clay_batches",
+        "wild_clay_steps",
+        "wild_clay_tests",
+        "wild_clay_draws",
     }
 )
