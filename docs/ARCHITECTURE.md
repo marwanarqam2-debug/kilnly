@@ -153,6 +153,8 @@ src/kilnly/
   handlers_fuel.py fuel CLI handlers
   decals.py        overglaze decals, motif stock, food safety
   handlers_decals.py decal CLI handlers
+  raku.py          raku sessions, hot pulls, reduction bins
+  handlers_raku.py raku CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

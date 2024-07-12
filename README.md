@@ -298,6 +298,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Overglaze decals**: motif stock and firing bands per design, applications only on glaze-fired ware with non-food-safe designs refused on food ware, plus low-stock attention and a success-rate report.
 
+- **Raku sessions**: gas/wood kiln sessions with lead plus separate safety officer, PPE gate, technique-gated piece entry with food ware refused, hot pulls near target, reduction bins, crackle ratings, attention and technique success report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

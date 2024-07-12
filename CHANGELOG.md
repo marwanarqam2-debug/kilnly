@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.69.0] - 2023-12-24
+
+### Added
+
+- Raku firing sessions on gas/wood kilns with a lead and a different safety officer, PPE check before firing, reduction bins holding six pieces each, and per-piece fees
+- Technique-gated entry (crackle/copper-matte/ferric on glazed ware, horsehair/naked from bisque), food ware refused outright, hot pulls within 75 C of target, reduction and cooling phases, crackle ratings and recorded outcomes before completion
+- Attention list (past date, PPE unchecked, no pieces, in progress), technique success/crackle/reduction report with warnings and summary
+
 ## [0.68.0] - 2023-12-24
 
 ### Added
