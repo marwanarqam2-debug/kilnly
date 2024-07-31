@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.11.0] - 2023-12-25
+
+### Added
+
+- Exact Decimal arithmetic everywhere a fee or packing verdict depends on it: Decimal pi disc areas and cylinder volumes (loads, kilns, buckets, saggar), half-up money rounding in one place, exact decimal parsing for percents and specific gravity with float arguments converted through their shortest repr
+- Operational logging (observability.py): stdlib logging under the kilnly namespace, stderr always, optional 0600 KILNLY_LOG_FILE, level from --verbose or KILNLY_LOG_LEVEL, every commit and rollback logged with action, entity and actor
+- Real multiprocess concurrency test: four processes writing one on-disk database, exactly one winner racing the same code, audit rows and integrity verified
+
 ## [1.10.0] - 2023-12-25
 
 ### Added

@@ -44,6 +44,21 @@ docker run --rm -v kilnly-data:/data -e KILNLY_ACTOR=front-desk \
     kilnly member add M1 --name "Maya Potter" --kind teacher
 ```
 
+## Configuration and logging
+
+Environment variables (command-line flags win): `KILNLY_DB`,
+`KILNLY_ACTOR`, `KILNLY_LOG_LEVEL` (`DEBUG`/`INFO`/`WARNING`/
+`ERROR`/`CRITICAL`, default `WARNING`; `--verbose` forces `INFO`)
+and `KILNLY_LOG_FILE` (append log records to a file created `0600`,
+like the database). Logs go to stderr, never stdout, so `--json`
+output stays machine-readable; every committed or rolled-back
+mutation is logged with its action, entity and actor.
+
+Money is integer USD cents, percentages are integer tenths, and
+geometry that feeds packing or firing fees (disc areas, cylinder
+volumes) is computed with `Decimal` pi — no binary-float rounding
+anywhere a fee or a shelf-fit verdict depends on it.
+
 ## Exit codes
 
 - `0` — the request was answered

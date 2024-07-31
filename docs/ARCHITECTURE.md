@@ -204,13 +204,22 @@ src/kilnly/
   render_reports.py analytical report renderers (planner, faults)
   retention.py     member retention cohorts, lifetime value and at-risk analysis
   grouped_rows     batched child-row fetch in store.py
+  observability.py logging setup: levels, stderr, optional 0600 file
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
 ## Invariants
 
 - Money is integer USD cents; one-decimal percents are integer
-  tenths. No floats are stored.
+  tenths. No floats are stored, and none are computed with where a
+  fee or packing verdict depends on it: disc areas and cylinder
+  volumes use Decimal pi (values.py), money rounding is half-up in
+  one place, and decimal input is parsed exactly (float arguments
+  convert through their shortest repr, never the binary expansion).
+- Logging is stdlib `logging` under the `kilnly` namespace,
+  configured once by observability.py: stderr always, optional
+  0600 file, level from --verbose / KILNLY_LOG_LEVEL. Store.write
+  logs every commit and rollback with action, entity and actor.
 - Pyrometric cones are stored as label plus rank (022 coolest,
   14 hottest); comparisons always use rank.
 - Every mutation runs under `BEGIN IMMEDIATE` and writes its audit
