@@ -84,6 +84,7 @@ from . import (
     handlers_waste,
     handlers_watch,
     handlers_wholesale,
+    handlers_wildclay,
 )
 from .errors import KilnlyError, ValidationError
 from .parser import build_parser
@@ -175,6 +176,7 @@ HANDLERS: dict[str, Handler] = {
     "thermocouple": handlers_calibration.calibration_handler,
     "decal": handlers_decals.decal_handler,
     "raku": handlers_raku.raku_handler,
+    "wildclay": handlers_wildclay.wildclay_handler,
     "fuel": handlers_fuel.fuel_handler,
     "bat": handlers_bats.bat_handler,
     "digest": handlers_digest.digest_handler,
@@ -562,6 +564,12 @@ READ_ONLY = {
     ("raku", "pieces"),
     ("raku", "list"),
     ("raku", "show"),
+    ("wildclay", "summary"),
+    ("wildclay", "report"),
+    ("wildclay", "attention"),
+    ("wildclay", "history"),
+    ("wildclay", "list"),
+    ("wildclay", "show"),
     ("fuel", "summary"),
     ("fuel", "report"),
     ("fuel", "attention"),

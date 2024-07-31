@@ -5556,3 +5556,79 @@ def raku_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['pieces']} pieces, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def wildclay_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['source_name']}, dug"
+        f" {row['collected_on']} by {row['collector_code']},"
+        f" raw {row['raw_tenths_kg']} tenths kg, processed"
+        f" {row['processed_tenths_kg']} (yield {row['yield_pct']}%),"
+        f" screen {row['contaminant_screen']}, tests {row['tests']}"
+        f" ({row['passing_tests']} passing), available"
+        f" {row['available_tenths_kg']} tenths kg"
+    )
+
+
+def wildclay_attention_line(row: dict[str, Any]) -> str:
+    return f"{wildclay_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def wildclay_step_line(row: dict[str, Any]) -> str:
+    mesh = f" mesh {row['mesh']}" if row["mesh"] else ""
+    return (
+        f"{row['batch_code']} {row['step']}{mesh} {row['step_on']}:"
+        f" {row['input_tenths_kg']} -> {row['output_tenths_kg']} tenths kg"
+    )
+
+
+def wildclay_test_line(row: dict[str, Any]) -> str:
+    verdict = "passing" if row["passing"] else "failing"
+    return (
+        f"{row['batch_code']} cone {row['cone']}: shrinkage"
+        f" {row['shrinkage_tenths']} tenths %, absorption"
+        f" {row['absorption_tenths']} tenths % -> {verdict}"
+    )
+
+
+def wildclay_draw_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['batch_code']} drawn {row['amount_tenths_kg']} tenths kg"
+        f" by {row['member_code']} {row['drawn_on']},"
+        f" {row['available_tenths_kg']} left"
+    )
+
+
+def wildclay_history_text(history: dict[str, Any]) -> str:
+    lines = [wildclay_line(history["batch"])]
+    lines.extend("  " + wildclay_step_line(s) for s in history["steps"])
+    lines.extend("  " + wildclay_test_line(t) for t in history["tests"])
+    lines.extend(
+        f"  drawn {d['amount_tenths_kg']} tenths kg by"
+        f" {d['member_code']} {d['drawn_on']}"
+        for d in history["draws"]
+    )
+    return "\n".join(lines)
+
+
+def wildclay_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{b['batch_code']} ({b['status']}) {b['source_name']}: yield"
+        f" {b['yield_pct']}%, tests {b['passing_tests']}/{b['tests']}"
+        f" passing, mean shrinkage {b['mean_shrinkage_tenths']} tenths %,"
+        f" available {b['available_tenths_kg']} tenths kg"
+        for b in report["batches"]
+    ]
+    if not lines:
+        lines.append("no wild clay batches")
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def wildclay_summary_text(summary: dict[str, Any]) -> str:
+    by_status = ", ".join(f"{k} {v}" for k, v in sorted(summary["by_status"].items()))
+    return (
+        f"wild clay batches: {summary['batches']} ({by_status}),"
+        f" {summary['available_tenths_kg']} tenths kg approved available,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
