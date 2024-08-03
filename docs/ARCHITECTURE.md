@@ -155,6 +155,8 @@ src/kilnly/
   handlers_decals.py decal CLI handlers
   raku.py          raku sessions, hot pulls, reduction bins
   handlers_raku.py raku CLI handlers
+  wildclay.py      wild clay batches, processing, tests, approval
+  handlers_wildclay.py wildclay CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

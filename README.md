@@ -300,6 +300,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Raku sessions**: gas/wood kiln sessions with lead plus separate safety officer, PPE gate, technique-gated piece entry with food ware refused, hot pulls near target, reduction bins, crackle ratings, attention and technique success report.
 
+- **Wild clay**: dug batches under permission, weighed soak/levigate/sieve/dry/wedge processing with yield, cone test bars, contaminant screen gate, approval and draw-down, attention and yield report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

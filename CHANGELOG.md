@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.70.0] - 2023-12-24
+
+### Added
+
+- Wild clay batches dug under landowner permission (collection after expiry refused) with collector, source and raw weight
+- Processing soak -> levigate -> sieve (named mesh) -> dry -> wedge with weighed inputs/outputs, no step creating clay, and computed yield
+- Test bars by cone with shrinkage/absorption/bloating/cracking verdicts, contaminant screen, approval only with two cones and a passing bar, draw-down to exhaustion, attention and yield report
+
 ## [0.69.0] - 2023-12-24
 
 ### Added
