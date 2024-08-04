@@ -225,7 +225,7 @@ def cashflow_text(report: dict[str, Any]) -> str:
     if report["coverage_tenths"] is not None:
         lines.append(
             "coverage"
-            f" {format_tenths(int(report["coverage_tenths"]))} of liabilities"
+            f" {format_tenths(int(report['coverage_tenths']))} of liabilities"
         )
     return "\n".join(lines)
 
