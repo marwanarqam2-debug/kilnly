@@ -200,7 +200,7 @@ def _check_piece_available(store: Store, piece: dict[str, Any]) -> None:
             " ware goes on layaway"
         )
     consigned = store.one(
-        "SELECT id FROM consignments WHERE piece_id = ?" " AND status = 'consigned'",
+        "SELECT id FROM consignments WHERE piece_id = ? AND status = 'consigned'",
         (piece["id"],),
     )
     if consigned is not None:
@@ -247,7 +247,7 @@ def _check_piece_available(store: Store, piece: dict[str, Any]) -> None:
     live = live_plan_for_piece(store, int(piece["id"]))
     if live is not None:
         raise ConflictError(
-            f"piece {piece['code']} is already on layaway plan" f" {live['code']}"
+            f"piece {piece['code']} is already on layaway plan {live['code']}"
         )
 
 
@@ -291,7 +291,7 @@ def create_plan(
             price = price_cents or int(piece["price_cents"])
             if price <= 0:
                 raise ValidationError(
-                    "layaway needs a price (set one at finish or pass" " --price)"
+                    "layaway needs a price (set one at finish or pass --price)"
                 )
             grading.require_saleable(store, piece, price)
             minimum = minimum_deposit_cents(price)
@@ -302,7 +302,7 @@ def create_plan(
                 )
             if deposit_cents >= price:
                 raise ValidationError(
-                    "deposit covers the whole price; that is a sale," " not layaway"
+                    "deposit covers the whole price; that is a sale, not layaway"
                 )
             cursor = store.conn.execute(
                 "INSERT INTO layaway_plans (code, piece_id, member_id,"
@@ -445,7 +445,7 @@ def record_payment(
         plan = get_plan(store, ref)
         if plan["status"] != "active":
             raise TransitionError(
-                f"plan {plan['code']} is {plan['status']}; it takes" " no more payments"
+                f"plan {plan['code']} is {plan['status']}; it takes no more payments"
             )
         if when < parse_date(str(plan["started_on"])):
             raise ValidationError("payment date is before the plan started")
@@ -636,8 +636,7 @@ def mark_default(
             forfeit_cents=int(plan["deposit_cents"]),
             when=when,
             note=note.strip()
-            or f"installment {overdue[0]['seq']} unpaid since"
-            f" {overdue[0]['due_on']}",
+            or f"installment {overdue[0]['seq']} unpaid since {overdue[0]['due_on']}",
         )
 
 

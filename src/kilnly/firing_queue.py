@@ -427,7 +427,7 @@ def boost_entry(
         )
         billing.issue_invoice(store, actor, int(invoice["id"]), issued_on=when)
         store.conn.execute(
-            "UPDATE queue_entries SET rush = 1, rush_fee_cents = ?" " WHERE id = ?",
+            "UPDATE queue_entries SET rush = 1, rush_fee_cents = ? WHERE id = ?",
             (fee_cents, entry["id"]),
         )
         _event(store, int(entry["id"]), "boosted", when, f"fee {fee_cents} cents")
@@ -450,8 +450,7 @@ def cancel_entry(
         if entry["status"] not in LIVE_STATUSES:
             raise TransitionError(f"cannot cancel a {entry['status']} queue entry")
         store.conn.execute(
-            "UPDATE queue_entries SET status = 'cancelled',"
-            " closed_on = ? WHERE id = ?",
+            "UPDATE queue_entries SET status = 'cancelled', closed_on = ? WHERE id = ?",
             (when.isoformat(), entry["id"]),
         )
         _event(store, int(entry["id"]), "cancelled", when, reason.strip())

@@ -604,7 +604,7 @@ def glaze_approval(store: Store, glaze_ref: str) -> dict[str, Any]:
         if int(rate["major_or_worse"]) and int(rate["rate_tenths"]) >= 500:
             approved = False
             reasons.append(
-                f"{rate['kind']} is major on at least half the" " assessed tiles"
+                f"{rate['kind']} is major on at least half the assessed tiles"
             )
     if approved:
         best = best_tile(store, str(glaze["id"]))

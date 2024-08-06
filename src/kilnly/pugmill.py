@@ -307,7 +307,7 @@ def record_run(
         mill = get_mill(store, ref)
         if mill["status"] != "active":
             raise TransitionError(
-                f"mill {mill['code']} is {mill['status']};" " runs need an active mill"
+                f"mill {mill['code']} is {mill['status']}; runs need an active mill"
             )
         if mill["service_due"]:
             raise TransitionError(

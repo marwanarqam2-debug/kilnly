@@ -216,8 +216,7 @@ def _invoice_period(
         actor,
         invoice_id=invoice_id,
         description=(
-            f"Residency {residency['code']} monthly fee,"
-            f" period from {on.isoformat()}"
+            f"Residency {residency['code']} monthly fee, period from {on.isoformat()}"
         ),
         amount_cents=fee_cents,
         source_type="residency_period",
@@ -286,8 +285,7 @@ def create_residency(
         raise ValidationError("monthly fee must be positive")
     if deposit_cents < monthly_fee_cents:
         raise ValidationError(
-            "deposit must cover at least one month's fee"
-            f" ({monthly_fee_cents} cents)"
+            f"deposit must cover at least one month's fee ({monthly_fee_cents} cents)"
         )
     if firing_credit_cents < 0 or shelf_overage_cents < 0 or wheel_overage_cents < 0:
         raise ValidationError("allowances and overage rates must not be negative")
@@ -489,7 +487,7 @@ def pause_residency(
         if when > parse_date(str(residency["ends_on"])):
             raise ValidationError("pause date is after the term ends")
         store.conn.execute(
-            "UPDATE residencies SET status = 'paused', paused_on = ?" " WHERE id = ?",
+            "UPDATE residencies SET status = 'paused', paused_on = ? WHERE id = ?",
             (when.isoformat(), residency["id"]),
         )
     return get_residency(store, int(residency["id"]))

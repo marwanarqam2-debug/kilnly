@@ -276,7 +276,7 @@ def inspect_bat(
 def list_inspections(store: Store, ref: str | int) -> list[dict[str, Any]]:
     bat = get_bat(store, ref)
     rows = store.all(
-        "SELECT * FROM bat_inspections WHERE bat_id = ?" " ORDER BY inspected_on, id",
+        "SELECT * FROM bat_inspections WHERE bat_id = ? ORDER BY inspected_on, id",
         (bat["id"],),
     )
     return [{**row, "bat_code": bat["code"]} for row in rows]

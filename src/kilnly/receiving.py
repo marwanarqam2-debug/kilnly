@@ -199,8 +199,7 @@ def add_delivery_line(
                     " it cannot be received"
                 )
             existing = store.one(
-                "SELECT id FROM material_lots WHERE material_id = ?"
-                " AND lot_code = ?",
+                "SELECT id FROM material_lots WHERE material_id = ? AND lot_code = ?",
                 (material["id"], lot_code),
             )
             if existing is not None:
@@ -301,7 +300,7 @@ def receive_delivery(
                     (lot_id, movement_id),
                 )
             store.conn.execute(
-                "UPDATE delivery_lines SET lot_id = ?, movement_id = ?" " WHERE id = ?",
+                "UPDATE delivery_lines SET lot_id = ?, movement_id = ? WHERE id = ?",
                 (lot_id, movement_id, line["id"]),
             )
         store.conn.execute(

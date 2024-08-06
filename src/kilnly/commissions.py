@@ -66,8 +66,7 @@ def deposit_for(quoted_cents: int) -> int:
 
 def _charge_invoice(store: Store, source_type: str, commission_id: int) -> Any:
     row = store.one(
-        "SELECT invoice_id FROM invoice_lines"
-        " WHERE source_type = ? AND source_id = ?",
+        "SELECT invoice_id FROM invoice_lines WHERE source_type = ? AND source_id = ?",
         (source_type, commission_id),
     )
     if row is None:
@@ -329,8 +328,7 @@ def _invoice_charge(
         actor,
         invoice_id=int(invoice["id"]),
         description=(
-            f"commission {commission['code']} {label}"
-            f" for {commission['client_name']}"
+            f"commission {commission['code']} {label} for {commission['client_name']}"
         ),
         amount_cents=amount_cents,
         source_type=source_type,
@@ -349,8 +347,7 @@ def accept_commission(
             raise TransitionError(f"cannot accept a {commission['status']} commission")
         members.require_active(store, int(commission["member_id"]))
         store.conn.execute(
-            "UPDATE commissions SET status = 'accepted', accepted_on = ?"
-            " WHERE id = ?",
+            "UPDATE commissions SET status = 'accepted', accepted_on = ? WHERE id = ?",
             (when.isoformat(), commission["id"]),
         )
         _invoice_charge(
@@ -447,7 +444,7 @@ def unlink_piece(
             )
         piece = pieces.get_piece(store, piece_ref)
         cursor = store.conn.execute(
-            "DELETE FROM commission_pieces" " WHERE commission_id = ? AND piece_id = ?",
+            "DELETE FROM commission_pieces WHERE commission_id = ? AND piece_id = ?",
             (commission["id"], piece["id"]),
         )
         if cursor.rowcount == 0:

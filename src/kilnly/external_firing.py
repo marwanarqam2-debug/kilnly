@@ -242,8 +242,7 @@ def add_job(
     target_rank = cone_rank(target_cone)
     if bool(member_ref) == bool(customer_name.strip()):
         raise ValidationError(
-            "name exactly one customer: a member (--member) or a"
-            " walk-in (--customer)"
+            "name exactly one customer: a member (--member) or a walk-in (--customer)"
         )
     if contact and "@" in contact:
         optional_email(contact)
@@ -494,8 +493,7 @@ def _transition(
         job = get_job(store, ref, on=on)
         if job["status"] not in allowed:
             raise TransitionError(
-                f"cannot {action} a {job['status']} job"
-                f" (needs {' or '.join(allowed)})"
+                f"cannot {action} a {job['status']} job (needs {' or '.join(allowed)})"
             )
         fields = {"status": target, **(updates or {})}
         update_row(
@@ -904,12 +902,11 @@ def invoice_job(
             )
         if job["member_id"] is None:
             raise TransitionError(
-                "walk-in customers settle at the counter; only members" " are invoiced"
+                "walk-in customers settle at the counter; only members are invoiced"
             )
         if job["invoice_id"] is not None:
             raise ConflictError(
-                f"job {job['code']} is already invoiced on invoice"
-                f" #{job['invoice_id']}"
+                f"job {job['code']} is already invoiced on invoice #{job['invoice_id']}"
             )
         invoice = billing.create_invoice(store, actor, member_ref=int(job["member_id"]))
         fee = max(int(job["price_cents"]) - int(job["compensation_cents"]), 0)

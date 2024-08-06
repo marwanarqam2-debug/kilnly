@@ -38,12 +38,12 @@ def planner_capacity_text(plan: dict[str, Any]) -> str:
             )
         else:
             lines.append(
-                f"  kiln {kiln['code']}: unavailable" f" ({kiln['unavailable_reason']})"
+                f"  kiln {kiln['code']}: unavailable ({kiln['unavailable_reason']})"
             )
     for group in plan["demand_by_cone_group"]:
         overdue = f", {group['overdue']} overdue" if group["overdue"] else ""
         lines.append(
-            f"  demand {group['cone_group']}: {group['pieces']} piece(s)" f"{overdue}"
+            f"  demand {group['cone_group']}: {group['pieces']} piece(s){overdue}"
         )
     for pipe in plan["pipeline_not_queued"]:
         if pipe["pieces"]:

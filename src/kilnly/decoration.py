@@ -293,8 +293,7 @@ def _require_status(
 ) -> None:
     if session["status"] not in allowed:
         raise TransitionError(
-            f"session {session['code']} is {session['status']};"
-            f" cannot {action} it now"
+            f"session {session['code']} is {session['status']}; cannot {action} it now"
         )
 
 

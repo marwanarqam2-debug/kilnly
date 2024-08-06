@@ -104,7 +104,7 @@ def _structural_checks(store: Store) -> list[dict[str, Any]]:
             "schema_version",
             "error",
             0 if version == SCHEMA_VERSION else 1,
-            f"database schema v{version}, this Kilnly expects " f"v{SCHEMA_VERSION}",
+            f"database schema v{version}, this Kilnly expects v{SCHEMA_VERSION}",
         )
     )
     present = {
@@ -232,7 +232,7 @@ def _money_checks(store: Store, on: date) -> list[dict[str, Any]]:
             "commission_deposit",
             "error",
             "commission deposits never exceed the quoted price",
-            "SELECT id FROM commissions" " WHERE deposit_cents > quoted_cents",
+            "SELECT id FROM commissions WHERE deposit_cents > quoted_cents",
         ),
         _counted(
             store,
@@ -264,7 +264,7 @@ def _studio_checks(store: Store, on: date) -> list[dict[str, Any]]:
             "booking_stale",
             "warning",
             "past bookings are closed out, not left booked",
-            "SELECT id FROM bookings WHERE status = 'booked'" " AND on_date < ?",
+            "SELECT id FROM bookings WHERE status = 'booked' AND on_date < ?",
             (iso,),
         ),
         _counted(
@@ -282,7 +282,7 @@ def _studio_checks(store: Store, on: date) -> list[dict[str, Any]]:
             "shelf_rental_expired_active",
             "warning",
             "shelf rentals past their end date are closed",
-            "SELECT id FROM shelf_rentals WHERE status = 'active'" " AND ends_on < ?",
+            "SELECT id FROM shelf_rentals WHERE status = 'active' AND ends_on < ?",
             (iso,),
         ),
         _counted(
@@ -290,15 +290,14 @@ def _studio_checks(store: Store, on: date) -> list[dict[str, Any]]:
             "pass_visits",
             "error",
             "passes never record more visits than they sold",
-            "SELECT id FROM passes WHERE visits_used > visits_total"
-            " OR visits_used < 0",
+            "SELECT id FROM passes WHERE visits_used > visits_total OR visits_used < 0",
         ),
         _counted(
             store,
             "pass_expired_active",
             "warning",
             "expired passes are closed, not still active",
-            "SELECT id FROM passes WHERE status = 'active'" " AND expires_on < ?",
+            "SELECT id FROM passes WHERE status = 'active' AND expires_on < ?",
             (iso,),
         ),
         _counted(

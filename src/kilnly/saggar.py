@@ -482,7 +482,7 @@ def set_saggar_status(
         saggar = get_saggar(store, ref)
         if saggar["status"] == "retired" and status != "retired":
             raise TransitionError(
-                f"saggar {saggar['code']} is retired; retirement" " is final"
+                f"saggar {saggar['code']} is retired; retirement is final"
             )
         update_row(
             store,

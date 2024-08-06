@@ -16,9 +16,9 @@ from kilnly.store import Store, rows_by_id
 def count_selects(store: Store, fn) -> tuple[object, int]:  # type: ignore[no-untyped-def]
     seen: list[str] = []
     store.conn.set_trace_callback(
-        lambda sql: seen.append(sql)
-        if sql.lstrip().upper().startswith("SELECT")
-        else None
+        lambda sql: (
+            seen.append(sql) if sql.lstrip().upper().startswith("SELECT") else None
+        )
     )
     try:
         result = fn()

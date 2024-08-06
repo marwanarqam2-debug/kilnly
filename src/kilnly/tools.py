@@ -309,8 +309,7 @@ def checkout_tool(
             member = members.require_active(store, member_ref)
             if tool["status"] != "available":
                 raise TransitionError(
-                    f"tool {tool['code']} is {tool['status']}; it cannot"
-                    " be checked out"
+                    f"tool {tool['code']} is {tool['status']}; it cannot be checked out"
                 )
             if tool["condition"] in ("poor", "damaged"):
                 raise TransitionError(
@@ -392,7 +391,7 @@ def renew_loan(
         tool = get_tool(store, int(loan["tool_id"]))
         new_due = due + timedelta(days=int(tool["loan_days"]))
         store.conn.execute(
-            "UPDATE tool_loans SET due_on = ?, renewals = renewals + 1" " WHERE id = ?",
+            "UPDATE tool_loans SET due_on = ?, renewals = renewals + 1 WHERE id = ?",
             (new_due.isoformat(), loan["id"]),
         )
     return get_loan(store, int(loan["id"]))
@@ -463,8 +462,7 @@ def return_tool(
         )
         if damage and not note.strip():
             raise ValidationError(
-                "a tool returned in worse condition needs a note"
-                " saying what happened"
+                "a tool returned in worse condition needs a note saying what happened"
             )
         _close_loan(
             store,
@@ -586,7 +584,7 @@ def start_maintenance(
                 " on the shelf goes to maintenance"
             )
         store.conn.execute(
-            "UPDATE studio_tools SET status = 'maintenance', notes = ?" " WHERE id = ?",
+            "UPDATE studio_tools SET status = 'maintenance', notes = ? WHERE id = ?",
             (note.strip(), tool["id"]),
         )
     return get_tool(store, int(tool["id"]))

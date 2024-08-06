@@ -122,7 +122,7 @@ def get_schedule(store: Store, ref: str | int) -> dict[str, Any]:
     if row is None:
         raise NotFoundError(f"schedule not found: {ref}")
     segments = store.all(
-        "SELECT * FROM schedule_segments WHERE schedule_id = ?" " ORDER BY position",
+        "SELECT * FROM schedule_segments WHERE schedule_id = ? ORDER BY position",
         (row["id"],),
     )
     return _decorate(row, segments)
@@ -279,7 +279,7 @@ def require_active(store: Store, ref: str | int) -> dict[str, Any]:
     schedule = get_schedule(store, ref)
     if schedule["status"] != "active":
         raise TransitionError(
-            f"schedule {schedule['code']} is {schedule['status']}," " not active"
+            f"schedule {schedule['code']} is {schedule['status']}, not active"
         )
     return schedule
 

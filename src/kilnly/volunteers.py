@@ -254,8 +254,7 @@ def change_status(
         }[action]
         strikes = 0 if action == "reinstate" else int(volunteer["strikes"])
         store.conn.execute(
-            "UPDATE volunteers SET status = ?, strikes = ?,"
-            " status_on = ? WHERE id = ?",
+            "UPDATE volunteers SET status = ?, strikes = ?, status_on = ? WHERE id = ?",
             (target, strikes, when.isoformat(), volunteer["id"]),
         )
     return get_volunteer(store, ref)
@@ -502,7 +501,7 @@ def cancel_signup(
                 f"{volunteer['code']} is not signed up for {shift['code']}"
             )
         store.conn.execute(
-            "UPDATE volunteer_signups SET status = 'cancelled'" " WHERE id = ?",
+            "UPDATE volunteer_signups SET status = 'cancelled' WHERE id = ?",
             (signup["id"],),
         )
         # Same-day (or later) cancellation is a strike; earlier is free.
@@ -533,7 +532,7 @@ def record_attendance(
         )
         if signup is None:
             raise NotFoundError(
-                f"{volunteer['code']} has no live signup for" f" {shift['code']}"
+                f"{volunteer['code']} has no live signup for {shift['code']}"
             )
         day = parse_date(str(shift["shift_on"]))
         if recorded < day:
@@ -542,7 +541,7 @@ def record_attendance(
             if actual_minutes:
                 raise ValidationError("a no-show worked no minutes")
             store.conn.execute(
-                "UPDATE volunteer_signups SET status = 'no_show'" " WHERE id = ?",
+                "UPDATE volunteer_signups SET status = 'no_show' WHERE id = ?",
                 (signup["id"],),
             )
             _strike(store, int(volunteer["id"]))
@@ -645,7 +644,7 @@ def redeem_credit(
         balance = int(volunteer["credit_balance_cents"])
         if amount_cents > balance:
             raise ValidationError(
-                f"credit balance is {balance} cents;" f" cannot redeem {amount_cents}"
+                f"credit balance is {balance} cents; cannot redeem {amount_cents}"
             )
         cursor = store.conn.execute(
             "INSERT INTO volunteer_credit_ledger (volunteer_id, kind,"
@@ -663,7 +662,7 @@ def redeem_credit(
             issued_on=redeemed,
         )
         store.conn.execute(
-            "UPDATE volunteer_credit_ledger SET gift_card_code = ?" " WHERE id = ?",
+            "UPDATE volunteer_credit_ledger SET gift_card_code = ? WHERE id = ?",
             (card["code"], ledger_id),
         )
     result = get_volunteer(store, ref)

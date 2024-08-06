@@ -376,7 +376,7 @@ def schedule_session(
                 )
             if str(clash["room"]).lower() == room.lower():
                 raise ConflictError(
-                    f"room {room} is taken by {clash['course_code']}" " at that time"
+                    f"room {room} is taken by {clash['course_code']} at that time"
                 )
         session_no = (
             int(
@@ -429,7 +429,7 @@ def cancel_session(
                 " unheld session with no attendance cancels"
             )
         store.conn.execute(
-            "UPDATE course_sessions SET status = 'cancelled', note = ?" " WHERE id = ?",
+            "UPDATE course_sessions SET status = 'cancelled', note = ? WHERE id = ?",
             (note.strip(), session["id"]),
         )
     return get_course(store, int(course["id"]))
@@ -513,8 +513,7 @@ def enroll(
         course = get_course(store, ref)
         if course["status"] != "open":
             raise TransitionError(
-                f"course {course['code']} is {course['status']};"
-                " enrollment is closed"
+                f"course {course['code']} is {course['status']}; enrollment is closed"
             )
         member = members.require_active(store, member_ref)
         if int(member["id"]) == int(course["instructor_id"]):
@@ -528,7 +527,7 @@ def enroll(
         )
         if live is not None:
             raise ConflictError(
-                f"{member['code']} is already {live['status']}" f" in {course['code']}"
+                f"{member['code']} is already {live['status']} in {course['code']}"
             )
         status = "enrolled" if int(course["seats_left"]) > 0 else "waitlisted"
         cursor = store.conn.execute(
@@ -625,7 +624,7 @@ def cancel_enrollment(
         )
         if enrollment is None:
             raise NotFoundError(
-                f"{member['code']} holds no live enrollment" f" in {course['code']}"
+                f"{member['code']} holds no live enrollment in {course['code']}"
             )
         was_seated = enrollment["status"] == "enrolled"
         refund = 0

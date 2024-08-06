@@ -401,8 +401,7 @@ def cancel_rental(
                 "the rental has already started; end it instead of cancelling"
             )
         store.conn.execute(
-            "UPDATE shelf_rentals SET status = 'cancelled', ended_on = ?"
-            " WHERE id = ?",
+            "UPDATE shelf_rentals SET status = 'cancelled', ended_on = ? WHERE id = ?",
             (when.isoformat(), rental_id),
         )
     return get_rental(store, rental_id)

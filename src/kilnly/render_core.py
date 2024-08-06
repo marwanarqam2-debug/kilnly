@@ -103,8 +103,7 @@ def digest_text(report: dict[str, Any]) -> str:
         or "none"
     )
     lines = [
-        f"studio digest {report['since']} to {report['until']}"
-        f" ({report['days']} days)",
+        f"studio digest {report['since']} to {report['until']} ({report['days']} days)",
         f"  ware: {report['pieces_total']} pieces ({ware});"
         f" finished {report['finished_in_window']},"
         f" sold {report['sold_in_window']},"
@@ -224,8 +223,7 @@ def cashflow_text(report: dict[str, Any]) -> str:
     )
     if report["coverage_tenths"] is not None:
         lines.append(
-            "coverage"
-            f" {format_tenths(int(report['coverage_tenths']))} of liabilities"
+            f"coverage {format_tenths(int(report['coverage_tenths']))} of liabilities"
         )
     return "\n".join(lines)
 
@@ -351,7 +349,7 @@ def period_report_text(report: dict[str, Any]) -> str:
         variance = report["variance"] or {}
         if report["has_variance"]:
             moved = ", ".join(
-                f"{field.removesuffix('_cents')}" f" {format_money(int(amount))}"
+                f"{field.removesuffix('_cents')} {format_money(int(amount))}"
                 for field, amount in variance.items()
                 if amount
             )

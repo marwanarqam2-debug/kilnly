@@ -102,7 +102,7 @@ def _activity(store: Store, on: date) -> dict[int, list[tuple[date, str]]]:
         ),
         (
             "piece",
-            "SELECT member_id, thrown_on AS day FROM pieces" " WHERE thrown_on <= ?",
+            "SELECT member_id, thrown_on AS day FROM pieces WHERE thrown_on <= ?",
         ),
     )
     for kind, sql in queries:

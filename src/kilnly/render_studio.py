@@ -42,8 +42,7 @@ def availability_text(report: dict[str, Any]) -> str:
     ]
     for booking in report["bookings"]:
         lines.append(
-            f"  booked {booking['start']}-{booking['end']}"
-            f" by {booking['member_code']}"
+            f"  booked {booking['start']}-{booking['end']} by {booking['member_code']}"
         )
     for slot in report["free"]:
         lines.append(f"  free {slot['start']}-{slot['end']} ({slot['minutes']}m)")
@@ -318,9 +317,7 @@ def membership_line(membership: dict[str, Any]) -> str:
         parts.append(f"ended {membership['ends_on']}")
     for freeze in membership["freezes"]:
         if freeze["actual_until_on"] is None:
-            parts.append(
-                f"frozen {freeze['from_on']} to" f" {freeze['planned_until_on']}"
-            )
+            parts.append(f"frozen {freeze['from_on']} to {freeze['planned_until_on']}")
     return " | ".join(parts)
 
 
@@ -439,8 +436,7 @@ def cancellation_line(booking: dict[str, Any]) -> str:
     promoted = booking.get("promoted_booking")
     if promoted:
         line += (
-            f" | waitlist promoted: {promoted['member_code']}"
-            f" booking #{promoted['id']}"
+            f" | waitlist promoted: {promoted['member_code']} booking #{promoted['id']}"
         )
     invoice = booking.get("cancellation_invoice")
     if invoice:
@@ -467,7 +463,7 @@ def waitlist_line(entry: dict[str, Any]) -> str:
 
 def waitlist_expire_text(result: dict[str, Any]) -> str:
     lines = [
-        f"waitlist sweep {result['on']}: {result['expired_count']}" " entries expired"
+        f"waitlist sweep {result['on']}: {result['expired_count']} entries expired"
     ]
     lines.extend(f"  {waitlist_line(e)}" for e in result["expired"])
     return "\n".join(lines)
@@ -704,12 +700,11 @@ def cert_text(row: dict[str, Any]) -> str:
     )
     if row["invoice_id"]:
         lines.append(
-            f"  assessment invoice #{row['invoice_id']}" f" ({row['invoice_status']})"
+            f"  assessment invoice #{row['invoice_id']} ({row['invoice_status']})"
         )
     for entry in row["practice"]:
         line = (
-            f"  practice {entry['recorded_on']}"
-            f" {int(entry['hours_tenths']) / 10:.1f}h"
+            f"  practice {entry['recorded_on']} {int(entry['hours_tenths']) / 10:.1f}h"
         )
         if entry["supervisor_code"]:
             line += f" supervised by {entry['supervisor_code']}"

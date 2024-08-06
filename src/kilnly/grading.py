@@ -466,7 +466,7 @@ def disposition(
         if action == "accept":
             if row["grade"] == "reject":
                 raise TransitionError(
-                    "a reject cannot be accepted for sale; refire it or" " break it"
+                    "a reject cannot be accepted for sale; refire it or break it"
                 )
             target = "accepted"
         elif action == "refire":
@@ -482,7 +482,7 @@ def disposition(
                 )
             target = "refire"
             store.conn.execute(
-                "UPDATE pieces SET status = 'glazed', price_cents = ?" " WHERE id = ?",
+                "UPDATE pieces SET status = 'glazed', price_cents = ? WHERE id = ?",
                 (row["base_price_cents"], piece["id"]),
             )
             pieces._record_event(  # noqa: SLF001 - same package

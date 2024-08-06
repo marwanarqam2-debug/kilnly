@@ -362,7 +362,7 @@ def adjust_bucket(
                 f" {bucket['capacity_ml']} ml; {new_volume} ml overflows"
             )
         store.conn.execute(
-            "UPDATE glaze_buckets SET volume_ml = ?, sg_milli = ?" " WHERE id = ?",
+            "UPDATE glaze_buckets SET volume_ml = ?, sg_milli = ? WHERE id = ?",
             (new_volume, new_milli, bucket["id"]),
         )
         _event(
@@ -411,7 +411,7 @@ def top_up_bucket(
             / new_volume
         )
         store.conn.execute(
-            "UPDATE glaze_buckets SET volume_ml = ?, sg_milli = ?" " WHERE id = ?",
+            "UPDATE glaze_buckets SET volume_ml = ?, sg_milli = ? WHERE id = ?",
             (new_volume, blended, bucket["id"]),
         )
         _event(
@@ -489,7 +489,7 @@ def dip_piece(
                 f" this dip needs about {used} ml"
             )
         store.conn.execute(
-            "UPDATE glaze_buckets SET volume_ml = volume_ml - ?" " WHERE id = ?",
+            "UPDATE glaze_buckets SET volume_ml = volume_ml - ? WHERE id = ?",
             (used, bucket["id"]),
         )
         _event(
@@ -596,8 +596,7 @@ def bucket_attention(
             )
         if bucket["low"]:
             reasons.append(
-                f"only {bucket['volume_ml']} ml left"
-                f" ({bucket['fill_percent']}% full)"
+                f"only {bucket['volume_ml']} ml left ({bucket['fill_percent']}% full)"
             )
         if reasons:
             rows.append(

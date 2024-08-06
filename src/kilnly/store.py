@@ -341,7 +341,7 @@ class Store:
             raise ValidationError("limit must be at least 1")
         if entity:
             return self.all(
-                "SELECT * FROM audit_log WHERE entity = ?" " ORDER BY id DESC LIMIT ?",
+                "SELECT * FROM audit_log WHERE entity = ? ORDER BY id DESC LIMIT ?",
                 (entity, limit),
             )
         return self.all("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))

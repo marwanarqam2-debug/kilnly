@@ -264,8 +264,7 @@ def charge_invoice(
     UNIQUE (source_type, source_id) constraint guarantees at most one.
     """
     row = store.one(
-        "SELECT invoice_id FROM invoice_lines"
-        " WHERE source_type = ? AND source_id = ?",
+        "SELECT invoice_id FROM invoice_lines WHERE source_type = ? AND source_id = ?",
         (source_type, source_id),
     )
     if row is None:
@@ -702,7 +701,7 @@ def cashflow_forecast(
         add(due, "commissions_cents", cents, expected_for(due, cents))
 
     membership_rows = store.all(
-        "SELECT period, amount_cents FROM membership_charges" " WHERE status = 'due'",
+        "SELECT period, amount_cents FROM membership_charges WHERE status = 'due'",
         (),
     )
     for row in membership_rows:

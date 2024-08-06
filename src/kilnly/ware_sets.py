@@ -298,7 +298,7 @@ def _check_piece_joins(
     entry = composition.get(str(piece["form"]))
     if entry is None:
         raise CompatibilityError(
-            f"set {ware_set['code']} has no {piece['form']} in its" " composition"
+            f"set {ware_set['code']} has no {piece['form']} in its composition"
         )
     if entry["missing"] <= 0:
         raise ConflictError(
@@ -311,7 +311,7 @@ def _check_piece_joins(
             f"piece {piece['code']} is already in live set {live['code']}"
         )
     consigned = store.one(
-        "SELECT id FROM consignments WHERE piece_id = ?" " AND status = 'consigned'",
+        "SELECT id FROM consignments WHERE piece_id = ? AND status = 'consigned'",
         (piece["id"],),
     )
     if consigned is not None:
@@ -320,7 +320,7 @@ def _check_piece_joins(
             " join a set on the studio shelf"
         )
     layaway_plan = store.one(
-        "SELECT code FROM layaway_plans WHERE piece_id = ?" " AND status = 'active'",
+        "SELECT code FROM layaway_plans WHERE piece_id = ? AND status = 'active'",
         (piece["id"],),
     )
     if layaway_plan is not None:

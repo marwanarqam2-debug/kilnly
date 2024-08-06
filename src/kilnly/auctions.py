@@ -210,12 +210,11 @@ def get_auction(store: Store, ref: str | int) -> dict[str, Any]:
 def _unavailable_reason(store: Store, piece_id: int) -> str:
     checks = (
         (
-            "SELECT id FROM consignments WHERE piece_id = ?"
-            " AND status = 'consigned'",
+            "SELECT id FROM consignments WHERE piece_id = ? AND status = 'consigned'",
             "out on consignment",
         ),
         (
-            "SELECT id FROM layaway_plans WHERE piece_id = ?" " AND status = 'active'",
+            "SELECT id FROM layaway_plans WHERE piece_id = ? AND status = 'active'",
             "reserved on a layaway plan",
         ),
         (
@@ -293,12 +292,12 @@ def create_auction(
             )
             if live is not None:
                 raise ConflictError(
-                    f"piece {piece['code']} is already in auction" f" {live['code']}"
+                    f"piece {piece['code']} is already in auction {live['code']}"
                 )
             reason = _unavailable_reason(store, int(piece["id"]))
             if reason:
                 raise ConflictError(
-                    f"piece {piece['code']} is {reason}; it cannot" " be auctioned"
+                    f"piece {piece['code']} is {reason}; it cannot be auctioned"
                 )
             cursor = store.conn.execute(
                 "INSERT INTO auctions (code, piece_id, seller_id, status,"
@@ -362,7 +361,7 @@ def _invoice_winner(
         actor,
         invoice_id=int(invoice["id"]),
         description=(
-            f"Auction {auction['code']} piece {auction['piece_code']}" " hammer price"
+            f"Auction {auction['code']} piece {auction['piece_code']} hammer price"
         ),
         amount_cents=hammer_cents,
         source_type=source_type,
@@ -417,8 +416,7 @@ def place_bid(
         auction = get_auction(store, ref)
         if auction["status"] != "live":
             raise TransitionError(
-                f"auction {auction['code']} is {auction['status']};"
-                " bidding is closed"
+                f"auction {auction['code']} is {auction['status']}; bidding is closed"
             )
         if when < parse_date(str(auction["starts_on"])):
             raise TransitionError(f"bidding opens {auction['starts_on']}")
@@ -439,7 +437,7 @@ def place_bid(
             minimum = price + min_increment(price)
         if max_cents < minimum:
             raise ValidationError(
-                f"bid must be at least {minimum} cents" f" (current price {price})"
+                f"bid must be at least {minimum} cents (current price {price})"
             )
         store.conn.execute(
             "INSERT INTO auction_bids (auction_id, bidder_id, max_cents,"
@@ -498,8 +496,7 @@ def close_auction(
         auction = get_auction(store, ref)
         if auction["status"] != "live":
             raise TransitionError(
-                f"auction {auction['code']} is {auction['status']};"
-                " it cannot be closed"
+                f"auction {auction['code']} is {auction['status']}; it cannot be closed"
             )
         if when <= parse_date(str(auction["ends_on"])):
             raise TransitionError(
@@ -510,7 +507,7 @@ def close_auction(
         reserve = int(auction["reserve_cents"])
         if not auction["bid_count"] or price < reserve:
             store.conn.execute(
-                "UPDATE auctions SET status = 'unsold', closed_on = ?" " WHERE id = ?",
+                "UPDATE auctions SET status = 'unsold', closed_on = ? WHERE id = ?",
                 (when.isoformat(), auction["id"]),
             )
             reason = "no bids" if not auction["bid_count"] else "reserve not met"
@@ -545,7 +542,7 @@ def cancel_auction(
         if auction["bid_count"]:
             raise TransitionError("bidding has started; the auction runs to its close")
         store.conn.execute(
-            "UPDATE auctions SET status = 'cancelled', closed_on = ?" " WHERE id = ?",
+            "UPDATE auctions SET status = 'cancelled', closed_on = ? WHERE id = ?",
             (when.isoformat(), auction["id"]),
         )
         _event(store, int(auction["id"]), "cancelled", when, reason.strip())
@@ -575,7 +572,7 @@ def settle_auction(
             )
         if state != "paid":
             raise TransitionError(
-                f"the hammer invoice is {state}; settlement waits" " for payment"
+                f"the hammer invoice is {state}; settlement waits for payment"
             )
         hammer = int(auction["hammer_cents"])
         commission = hammer * int(auction["commission_tenths"]) // 1000
@@ -654,7 +651,7 @@ def default_auction(
                 f" from {(closed + timedelta(days=PAYMENT_DAYS)).isoformat()}"
             )
         store.conn.execute(
-            "UPDATE auctions SET status = 'defaulted', closed_on = ?" " WHERE id = ?",
+            "UPDATE auctions SET status = 'defaulted', closed_on = ? WHERE id = ?",
             (when.isoformat(), auction["id"]),
         )
         _event(store, int(auction["id"]), "defaulted", when)

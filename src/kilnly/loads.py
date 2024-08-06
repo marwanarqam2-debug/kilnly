@@ -414,7 +414,7 @@ def packing_report(store: Store, ref: str | int) -> dict[str, Any]:
         )
         if items and pct > 75:
             warnings.append(
-                f"shelf {shelf_no} is {pct}% packed; heat circulation" " will be uneven"
+                f"shelf {shelf_no} is {pct}% packed; heat circulation will be uneven"
             )
         if not items and load["items"]:
             warnings.append(f"shelf {shelf_no} is empty in a packed load")
@@ -605,8 +605,7 @@ def plan_load(
     ]
     if rejected:
         warnings.append(
-            f"{len(rejected)} piece(s) do not fit this plan and wait"
-            " for the next load"
+            f"{len(rejected)} piece(s) do not fit this plan and wait for the next load"
         )
     return {
         "kiln_code": kiln["code"],

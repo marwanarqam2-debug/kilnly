@@ -354,7 +354,7 @@ def set_station_status(
         station = get_station(store, ref)
         if station["status"] == "retired" and status != "retired":
             raise TransitionError(
-                f"wedging station {station['code']} is retired;" " retirement is final"
+                f"wedging station {station['code']} is retired; retirement is final"
             )
         update_row(
             store,

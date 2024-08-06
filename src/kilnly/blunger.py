@@ -446,7 +446,7 @@ def set_blunger_status(
         blunger = get_blunger(store, ref)
         if blunger["status"] == "retired" and status != "retired":
             raise TransitionError(
-                f"blunger {blunger['code']} is retired; retirement" " is final"
+                f"blunger {blunger['code']} is retired; retirement is final"
             )
         update_row(
             store,

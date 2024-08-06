@@ -135,7 +135,7 @@ def _decorate_exhibition_rows(
         "exhibition_id",
         {
             status: (
-                f"COALESCE(SUM(CASE WHEN status = '{status}'" " THEN 1 ELSE 0 END), 0)"
+                f"COALESCE(SUM(CASE WHEN status = '{status}' THEN 1 ELSE 0 END), 0)"
             )
             for status in ENTRY_STATUSES
         },
@@ -178,7 +178,7 @@ def _close_exhibition(
         exhibition = get_exhibition(store, ref)
         if exhibition["status"] != "open":
             raise TransitionError(
-                f"exhibition {exhibition['code']} is already" f" {exhibition['status']}"
+                f"exhibition {exhibition['code']} is already {exhibition['status']}"
             )
         checked_in = exhibition["entries_by_status"].get("checked_in", 0)
         if checked_in:
@@ -471,7 +471,7 @@ def decide_entry(
         exhibition = get_exhibition(store, int(entry["exhibition_id"]))
         if exhibition["status"] != "open":
             raise TransitionError(
-                f"exhibition {exhibition['code']} is" f" {exhibition['status']}"
+                f"exhibition {exhibition['code']} is {exhibition['status']}"
             )
         if decision == "accepted" and int(exhibition["places_left"]) <= 0:
             decision = "waitlisted"
@@ -524,11 +524,11 @@ def withdraw_entry(
         entry = get_entry(store, entry_id)
         if entry["status"] not in ("entered", "waitlisted", "accepted"):
             raise TransitionError(
-                f"entry #{entry_id} is {entry['status']}; it cannot" " be withdrawn"
+                f"entry #{entry_id} is {entry['status']}; it cannot be withdrawn"
             )
         was_accepted = entry["status"] == "accepted"
         store.conn.execute(
-            "UPDATE exhibition_entries SET status = 'withdrawn'" " WHERE id = ?",
+            "UPDATE exhibition_entries SET status = 'withdrawn' WHERE id = ?",
             (entry_id,),
         )
         if was_accepted:
@@ -567,7 +567,7 @@ def check_in(
         piece = pieces.get_piece(store, int(entry["piece_id"]))
         if piece["status"] != "finished":
             raise TransitionError(
-                f"piece {piece['code']} is {piece['status']}; it" " cannot be exhibited"
+                f"piece {piece['code']} is {piece['status']}; it cannot be exhibited"
             )
         store.conn.execute(
             "UPDATE exhibition_entries SET status = 'checked_in',"

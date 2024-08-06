@@ -336,7 +336,7 @@ def issue_certificate(
         record = get_record(store, ref)
         if record["status"] != "draft":
             raise TransitionError(
-                f"only a draft certificate issues; this one is" f" {record['status']}"
+                f"only a draft certificate issues; this one is {record['status']}"
             )
         mark = makers_mark.strip() or str(record["makers_mark"])
         if not mark:
@@ -402,7 +402,7 @@ def transfer(
         giver = from_owner.strip() or str(record["owner_name"])
         if giver != str(record["owner_name"]):
             raise ValidationError(
-                f"chain gap: current owner is {record['owner_name']}," f" not {giver}"
+                f"chain gap: current owner is {record['owner_name']}, not {giver}"
             )
         if to_owner == giver:
             raise ValidationError("a transfer needs a different owner")
@@ -571,7 +571,7 @@ def record_condition(
         new = CONDITIONS.index(condition)
         if kind == "damaged" and new <= current:
             raise ValidationError(
-                f"damage must worsen the condition from" f" {record['condition']}"
+                f"damage must worsen the condition from {record['condition']}"
             )
         if kind == "restored":
             if str(record["condition"]) not in ("fair", "damaged"):
@@ -632,7 +632,7 @@ def reissue(
                 actor,
                 invoice_id=int(invoice["id"]),
                 description=(
-                    f"Certificate reissue for {record['piece_code']}" f" ({reason})"
+                    f"Certificate reissue for {record['piece_code']} ({reason})"
                 ),
                 amount_cents=REISSUE_FEE_CENTS,
                 source_type="provenance_reissue",
@@ -640,8 +640,7 @@ def reissue(
             )
             billing.issue_invoice(store, actor, int(invoice["id"]), issued_on=reissued)
         store.conn.execute(
-            "UPDATE provenance_records SET cert_number = ?,"
-            " reissues = ? WHERE id = ?",
+            "UPDATE provenance_records SET cert_number = ?, reissues = ? WHERE id = ?",
             (cert_number, count, record["id"]),
         )
     return get_record(store, ref)
@@ -664,8 +663,7 @@ def revoke(
             raise TransitionError("this certificate is already revoked")
         if record["on_loan"]:
             raise TransitionError(
-                "a piece on loan cannot have its certificate revoked"
-                " until it returns"
+                "a piece on loan cannot have its certificate revoked until it returns"
             )
         _check_chronology(record, revoked)
         _event(

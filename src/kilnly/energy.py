@@ -309,8 +309,7 @@ def record_energy(
             )
             if existing is not None:
                 raise ConflictError(
-                    f"firing {firing['code']} is already metered as"
-                    f" {existing['code']}"
+                    f"firing {firing['code']} is already metered as {existing['code']}"
                 )
             kiln = kilns.get_kiln(store, int(firing["kiln_id"]))
             unit = UNITS[str(kiln["fuel"])]

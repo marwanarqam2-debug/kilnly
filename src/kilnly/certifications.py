@@ -316,7 +316,7 @@ def check_operator(
             continue
         if cert["level"] == "trainee":
             reasons.append(
-                f"{cert['code']} is trainee level and needs a" " supervising instructor"
+                f"{cert['code']} is trainee level and needs a supervising instructor"
             )
             continue
         best = cert
@@ -524,8 +524,7 @@ def renew_cert(
             )
         new_expires = max(expires, when) + timedelta(days=valid_days)
         store.conn.execute(
-            "UPDATE operator_certs SET status = 'active',"
-            " expires_on = ? WHERE id = ?",
+            "UPDATE operator_certs SET status = 'active', expires_on = ? WHERE id = ?",
             (new_expires.isoformat(), cert["id"]),
         )
         event_id = _event(
@@ -651,7 +650,7 @@ def expire_certs(
         )
         for row in rows:
             store.conn.execute(
-                "UPDATE operator_certs SET status = 'expired'" " WHERE id = ?",
+                "UPDATE operator_certs SET status = 'expired' WHERE id = ?",
                 (row["id"],),
             )
             _event(store, int(row["id"]), "expired", "validity ended", when)

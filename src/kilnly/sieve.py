@@ -268,8 +268,7 @@ def record_run(
         sieve = get_sieve(store, ref)
         if sieve["status"] != "active":
             raise TransitionError(
-                f"sieve {sieve['code']} is {sieve['status']};"
-                " runs need an active sieve"
+                f"sieve {sieve['code']} is {sieve['status']}; runs need an active sieve"
             )
         if sieve["service_due"]:
             raise TransitionError(

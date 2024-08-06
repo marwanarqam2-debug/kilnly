@@ -357,7 +357,7 @@ def record_test(
             )
         if "sieve" not in batch["steps_done"]:
             raise ValidationError(
-                "test bars from unsieved clay prove nothing about the" " processed body"
+                "test bars from unsieved clay prove nothing about the processed body"
             )
         cursor = store.conn.execute(
             "INSERT INTO wild_clay_tests (batch_id, cone, cone_rank,"
@@ -425,8 +425,7 @@ def reject_batch(
         batch = get_batch(store, ref)
         if batch["status"] in ("approved", "rejected", "exhausted"):
             raise TransitionError(
-                f"batch {batch['code']} is {batch['status']};"
-                " it cannot be rejected now"
+                f"batch {batch['code']} is {batch['status']}; it cannot be rejected now"
             )
         update_row(
             store,

@@ -308,7 +308,7 @@ def start_firing(
         session = get_session(store, ref)
         if session["status"] != "planned":
             raise TransitionError(
-                f"session {session['code']} is {session['status']}," " not planned"
+                f"session {session['code']} is {session['status']}, not planned"
             )
         if not session["ppe_checked"]:
             raise ValidationError(
@@ -377,7 +377,7 @@ def begin_reduction(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
         session = get_session(store, ref)
         if session["status"] != "firing":
             raise TransitionError(
-                f"session {session['code']} is {session['status']}," " not firing"
+                f"session {session['code']} is {session['status']}, not firing"
             )
         entries = _entries(store, int(session["id"]))
         unpulled = [e["piece_code"] for e in entries if e["pull_temp_c"] is None]
@@ -424,8 +424,7 @@ def record_result(
         entry = _find_entry(store, session, piece_ref)
         if entry["outcome"] != "pending":
             raise TransitionError(
-                f"piece {entry['piece_code']} already has outcome"
-                f" {entry['outcome']}"
+                f"piece {entry['piece_code']} already has outcome {entry['outcome']}"
             )
         if entry["technique"] != "horsehair" and reduction_minutes == 0:
             raise ValidationError("reduction minutes are required for bin-reduced ware")
@@ -457,7 +456,7 @@ def begin_cooling(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
         session = get_session(store, ref)
         if session["status"] != "reducing":
             raise TransitionError(
-                f"session {session['code']} is {session['status']}," " not reducing"
+                f"session {session['code']} is {session['status']}, not reducing"
             )
         update_row(
             store,
@@ -477,7 +476,7 @@ def complete_session(
         session = get_session(store, ref)
         if session["status"] != "cooling":
             raise TransitionError(
-                f"session {session['code']} is {session['status']}," " not cooling"
+                f"session {session['code']} is {session['status']}, not cooling"
             )
         entries = _entries(store, int(session["id"]))
         pending = [e["piece_code"] for e in entries if e["outcome"] == "pending"]

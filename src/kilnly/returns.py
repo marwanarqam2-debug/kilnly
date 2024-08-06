@@ -260,8 +260,7 @@ def open_return(
                     f" window closes after {window} days"
                 )
             live = store.one(
-                "SELECT code FROM ware_returns WHERE sale_id = ?"
-                " AND status = 'open'",
+                "SELECT code FROM ware_returns WHERE sale_id = ? AND status = 'open'",
                 (sale_id,),
             )
             if live is not None:
@@ -316,8 +315,7 @@ def assess_return(
                 " return is assessed"
             )
         store.conn.execute(
-            "UPDATE ware_returns SET condition = ?, assessment_note = ?"
-            " WHERE id = ?",
+            "UPDATE ware_returns SET condition = ?, assessment_note = ? WHERE id = ?",
             (condition, note.strip(), row["id"]),
         )
     return get_return(store, int(row["id"]))
@@ -558,7 +556,7 @@ def settle_return(
                     store,
                     row,
                     when,
-                    f"warranty replacement {row['code']}" f" for {replacement['code']}",
+                    f"warranty replacement {row['code']} for {replacement['code']}",
                 )
                 _route_piece(
                     store,

@@ -267,7 +267,7 @@ def revoke_zone(
             raise ConflictError(f"fob {fob['code']} does not open {zone}")
         if len(fob["zones"]) == 1:
             raise ValidationError(
-                "a fob needs at least one zone; suspend or return it" " instead"
+                "a fob needs at least one zone; suspend or return it instead"
             )
         store.conn.execute(
             "DELETE FROM fob_zones WHERE fob_id = ? AND zone = ?",
@@ -453,7 +453,7 @@ def report_lost(
         if fob["status"] not in ("active", "suspended"):
             raise TransitionError(f"cannot report a {fob['status']} fob lost")
         store.conn.execute(
-            "UPDATE access_fobs SET status = 'lost', status_on = ?" " WHERE id = ?",
+            "UPDATE access_fobs SET status = 'lost', status_on = ? WHERE id = ?",
             (when.isoformat(), fob["id"]),
         )
         if replacement_fee_cents > 0:

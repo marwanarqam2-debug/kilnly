@@ -27,7 +27,7 @@ MIGRATIONS_2: list[list[str]] = [
         "ALTER TABLE bookings ADD COLUMN cancelled_on TEXT",
         "ALTER TABLE bookings ADD COLUMN cancellation_fee_cents"
         " INTEGER NOT NULL DEFAULT 0 CHECK (cancellation_fee_cents >= 0)",
-        "ALTER TABLE bookings ADD COLUMN cancellation_note" " TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE bookings ADD COLUMN cancellation_note TEXT NOT NULL DEFAULT ''",
     ],
     # v24: supplier deliveries, material lots, stocktake sessions.
     [

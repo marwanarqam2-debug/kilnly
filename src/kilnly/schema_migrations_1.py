@@ -468,7 +468,7 @@ MIGRATIONS_1: list[list[str]] = [
             created_at TEXT NOT NULL
         )
         """,
-        "CREATE UNIQUE INDEX materials_name_unique" " ON materials (lower(name))",
+        "CREATE UNIQUE INDEX materials_name_unique ON materials (lower(name))",
         """
         CREATE TABLE material_movements (
             id INTEGER PRIMARY KEY,

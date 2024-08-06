@@ -199,7 +199,7 @@ def file_claim(
                 if firing is None:
                     raise NotFoundError(f"firing not found: {firing_ref}")
                 in_load = store.one(
-                    "SELECT id FROM load_items WHERE load_id = ?" " AND piece_id = ?",
+                    "SELECT id FROM load_items WHERE load_id = ? AND piece_id = ?",
                     (firing["load_id"], piece["id"]),
                 )
                 if in_load is None:
@@ -261,7 +261,7 @@ def file_claim(
             )
             if live is not None:
                 raise ConflictError(
-                    f"piece {piece['code']} already has live claim" f" {live['code']}"
+                    f"piece {piece['code']} already has live claim {live['code']}"
                 )
             declared = declared_cents or int(piece["price_cents"])
             if declared <= 0:

@@ -424,7 +424,7 @@ def auction_summary_text(summary: dict[str, Any]) -> str:
 
 def dampbox_line(row: dict[str, Any]) -> str:
     rh = (
-        f" RH {format_tenths(int(row['latest_rh_tenths']))}" f" {row['latest_verdict']}"
+        f" RH {format_tenths(int(row['latest_rh_tenths']))} {row['latest_verdict']}"
         if row["latest_rh_tenths"] is not None
         else ""
     )

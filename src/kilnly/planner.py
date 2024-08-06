@@ -504,8 +504,7 @@ def capacity_plan(
     if expiring:
         codes = ", ".join(str(p["entry_code"]) for p in expiring)
         warnings.append(
-            f"{len(expiring)} entr(ies) expire before their projected"
-            f" firing: {codes}"
+            f"{len(expiring)} entr(ies) expire before their projected firing: {codes}"
         )
     for group in demand_by_group:
         stuck = [p for p in unprojected if p["cone_group"] == group["cone_group"]]
@@ -525,8 +524,7 @@ def capacity_plan(
     queued_piece_ids = {
         int(row["piece_id"])
         for row in store.all(
-            "SELECT piece_id FROM queue_entries"
-            " WHERE status IN ('waiting', 'offered')"
+            "SELECT piece_id FROM queue_entries WHERE status IN ('waiting', 'offered')"
         )
     }
     for status, kind in _PIPELINE:

@@ -307,7 +307,7 @@ def _blockers(store: Store, period: dict[str, Any]) -> list[str]:
     )
     for row in empty:
         blockers.append(
-            f"invoice #{row['invoice_id']} was issued in the period" " with no lines"
+            f"invoice #{row['invoice_id']} was issued in the period with no lines"
         )
     return blockers
 
@@ -385,7 +385,7 @@ def close_period(
         blockers = _blockers(store, period)
         if blockers:
             raise ConflictError(
-                f"period {period['code']} cannot close:" f" {'; '.join(blockers)}"
+                f"period {period['code']} cannot close: {'; '.join(blockers)}"
             )
         warnings = _warnings(store, period)
         totals = live_totals(store, period)

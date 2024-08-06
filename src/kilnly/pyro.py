@@ -169,8 +169,7 @@ def add_reading(
     except sqlite3.IntegrityError as exc:
         raise conflict_or_validation(
             exc,
-            f"a {zone} reading at {elapsed_minutes}min already exists"
-            " for this firing",
+            f"a {zone} reading at {elapsed_minutes}min already exists for this firing",
         ) from exc
     row = store.one("SELECT * FROM firing_readings WHERE id = ?", (reading_id,))
     if row is None:  # pragma: no cover - the row was just inserted
@@ -327,7 +326,7 @@ def add_cone_pack(
             kiln = kilns.get_kiln(store, int(firing["kiln_id"]))
             if not 1 <= shelf_no <= int(kiln["shelf_count"]):
                 raise ValidationError(
-                    f"shelf must be 1-{kiln['shelf_count']} for kiln" f" {kiln['code']}"
+                    f"shelf must be 1-{kiln['shelf_count']} for kiln {kiln['code']}"
                 )
             schedule = schedules.get_schedule(store, int(firing["schedule_id"]))
             target = target_cone.strip() or str(schedule["target_cone"])

@@ -160,8 +160,7 @@ def firing_line(firing: dict[str, Any]) -> str:
         parts.append(f"finished {firing['finished_on']}")
     if firing["witness_cone"]:
         parts.append(
-            f"witness cone {firing['witness_cone']}"
-            f" ({firing['witness']['verdict']})"
+            f"witness cone {firing['witness_cone']} ({firing['witness']['verdict']})"
         )
     if firing["faults"]:
         parts.append(f"{len(firing['faults'])} faults")
@@ -172,7 +171,7 @@ def firing_text(firing: dict[str, Any]) -> str:
     lines = [firing_line(firing)]
     if firing.get("advanced") is not None:
         lines.append(
-            f"  advanced {firing['advanced']} pieces," f" skipped {firing['skipped']}"
+            f"  advanced {firing['advanced']} pieces, skipped {firing['skipped']}"
         )
     if firing["peak_c"] is not None:
         lines.append(f"  observed peak {firing['peak_c']}C")
@@ -218,7 +217,7 @@ def reading_line(reading: dict[str, Any]) -> str:
     ]
     if reading.get("expected_c") is not None:
         parts.append(
-            f"expected {reading['expected_c']}C" f" ({int(reading['deviation_c']):+d}C)"
+            f"expected {reading['expected_c']}C ({int(reading['deviation_c']):+d}C)"
         )
     if reading["note"]:
         parts.append(str(reading["note"]))
@@ -258,8 +257,8 @@ def curve_text(report: dict[str, Any]) -> str:
 def cone_pack_line(pack: dict[str, Any]) -> str:
     parts = [
         f"firing {pack['firing_code']} shelf {pack['shelf_no']}",
-        f"cones {pack['guide_cone']}/{pack['target_cone']}" f"/{pack['guard_cone']}",
-        f"{pack['guide_state']}/{pack['target_state']}" f"/{pack['guard_state']}",
+        f"cones {pack['guide_cone']}/{pack['target_cone']}/{pack['guard_cone']}",
+        f"{pack['guide_state']}/{pack['target_state']}/{pack['guard_state']}",
         str(pack["verdict"]),
     ]
     if pack["recorded_on"]:
@@ -303,8 +302,7 @@ def furniture_line(item: dict[str, Any]) -> str:
         parts.append(f"for kiln {item['kiln_code']}")
     if item["assigned_load_code"]:
         parts.append(
-            f"in load {item['assigned_load_code']}"
-            f" shelf {item['assigned_shelf_no']}"
+            f"in load {item['assigned_load_code']} shelf {item['assigned_shelf_no']}"
         )
     if item["wash_due"]:
         parts.append("WASH DUE")
@@ -701,8 +699,7 @@ def queue_entry_text(row: dict[str, Any]) -> str:
 
 def queue_estimate_text(result: dict[str, Any]) -> str:
     estimate = (
-        f"~{result['estimated_days']} days"
-        f" ({result['estimated_cycles']} firing cycles)"
+        f"~{result['estimated_days']} days ({result['estimated_cycles']} firing cycles)"
         if result["estimated_days"] is not None
         else "unknown (no fireable kiln capacity)"
     )
@@ -767,7 +764,7 @@ def watch_shift_line(row: dict[str, Any]) -> str:
 
 def watch_checkin_text(row: dict[str, Any]) -> str:
     note = f" ({row['note']})" if row["note"] else ""
-    return f"{row['shift_code']} check-in {row['at']}:" f" {row['observation']}{note}"
+    return f"{row['shift_code']} check-in {row['at']}: {row['observation']}{note}"
 
 
 def watch_coverage_text(result: dict[str, Any]) -> str:
@@ -826,7 +823,7 @@ def lining_due_text(rows: list[dict[str, Any]]) -> str:
     for row in rows:
         last = row["last_inspected_on"] or "never"
         lines.append(
-            f"kiln {row['kiln_code']}: {row['reason']}" f" (last inspected {last})"
+            f"kiln {row['kiln_code']}: {row['reason']} (last inspected {last})"
         )
     return "\n".join(lines)
 
@@ -1163,7 +1160,7 @@ def pitfire_report_text(report: dict[str, Any]) -> str:
     if not lines:
         lines.append("no sites")
     lines.extend(
-        f"  outcome {o['outcome']}: {o['firings']} firings," f" {o['pieces']} pieces"
+        f"  outcome {o['outcome']}: {o['firings']} firings, {o['pieces']} pieces"
         for o in report["outcomes"]
     )
     lines.extend(f"  warning: {w}" for w in report["warnings"])

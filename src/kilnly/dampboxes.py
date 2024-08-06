@@ -307,7 +307,7 @@ def place_piece(
             raise TransitionError(f"damp box {box['code']} is retired")
         if box["free_slots"] <= 0:
             raise ConflictError(
-                f"damp box {box['code']} is full" f" ({box['capacity_slots']} slots)"
+                f"damp box {box['code']} is full ({box['capacity_slots']} slots)"
             )
         piece = pieces.get_piece(store, piece_ref)
         if piece["status"] not in UNFIRED_STATUSES:
@@ -316,8 +316,7 @@ def place_piece(
                 " damp boxes are for unfired ware"
             )
         existing = store.one(
-            "SELECT id FROM damp_placements WHERE piece_id = ?"
-            " AND removed_on IS NULL",
+            "SELECT id FROM damp_placements WHERE piece_id = ? AND removed_on IS NULL",
             (piece["id"],),
         )
         if existing is not None:
@@ -344,8 +343,7 @@ def remove_piece(
     with store.write(actor, "dampbox.remove", "damp_box"):
         piece = pieces.get_piece(store, piece_ref)
         row = store.one(
-            "SELECT * FROM damp_placements WHERE piece_id = ?"
-            " AND removed_on IS NULL",
+            "SELECT * FROM damp_placements WHERE piece_id = ? AND removed_on IS NULL",
             (piece["id"],),
         )
         if row is None:
@@ -353,7 +351,7 @@ def remove_piece(
         if when < parse_date(str(row["placed_on"]), "placed date"):
             raise ValidationError("a piece cannot leave before it arrived")
         store.conn.execute(
-            "UPDATE damp_placements SET removed_on = ?, outcome = ?" " WHERE id = ?",
+            "UPDATE damp_placements SET removed_on = ?, outcome = ? WHERE id = ?",
             (when.isoformat(), outcome, row["id"]),
         )
         placement_id = int(row["id"])
@@ -431,8 +429,7 @@ def record_care(
 def overdue_report(store: Store, *, on: str | date | None = None) -> dict[str, Any]:
     when = parse_date(on, "report date") if on else date.today()
     rows = store.all(
-        "SELECT * FROM damp_placements WHERE removed_on IS NULL"
-        " ORDER BY placed_on, id"
+        "SELECT * FROM damp_placements WHERE removed_on IS NULL ORDER BY placed_on, id"
     )
     overdue: list[dict[str, Any]] = []
     stale: list[dict[str, Any]] = []

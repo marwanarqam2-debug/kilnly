@@ -347,7 +347,7 @@ def complete_firing(
     """
     if not witness_cone.strip():
         raise ValidationError(
-            "completing a firing needs the witness cone that bent" " (--witness-cone)"
+            "completing a firing needs the witness cone that bent (--witness-cone)"
         )
     cone_rank(witness_cone)
     if peak_c is not None and not 0 <= peak_c <= 1600:
@@ -416,7 +416,7 @@ def end_firing_early(
         if finished < parse_date(str(firing["started_on"])):
             raise ValidationError("finish date is before the start date")
         store.conn.execute(
-            "UPDATE firings SET status = ?, finished_on = ?, notes = ?" " WHERE id = ?",
+            "UPDATE firings SET status = ?, finished_on = ?, notes = ? WHERE id = ?",
             (outcome, finished.isoformat(), notes.strip(), firing["id"]),
         )
         store.conn.execute(
@@ -658,7 +658,7 @@ def yield_report(
             )
             witness.setdefault(str(firing["kiln_code"]), []).append(diff)
         faults = store.all(
-            "SELECT piece_id, kind, severity FROM firing_faults" " WHERE firing_id = ?",
+            "SELECT piece_id, kind, severity FROM firing_faults WHERE firing_id = ?",
             (firing["id"],),
         )
         for fault in faults:

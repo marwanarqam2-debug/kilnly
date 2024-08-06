@@ -79,7 +79,7 @@ def studio_digest(
     }
     faults = _count(
         store,
-        "SELECT COUNT(*) AS n FROM firing_faults" " WHERE recorded_on BETWEEN ? AND ?",
+        "SELECT COUNT(*) AS n FROM firing_faults WHERE recorded_on BETWEEN ? AND ?",
         window,
     )
     retail_cents = _sum(
@@ -102,7 +102,7 @@ def studio_digest(
     )
     commission_delivered = _count(
         store,
-        "SELECT COUNT(*) AS n FROM commissions" " WHERE delivered_on BETWEEN ? AND ?",
+        "SELECT COUNT(*) AS n FROM commissions WHERE delivered_on BETWEEN ? AND ?",
         window,
     )
     commission_cents = _sum(
@@ -141,13 +141,12 @@ def studio_digest(
     )
     tiles_assessed = _count(
         store,
-        "SELECT COUNT(*) AS n FROM test_tiles" " WHERE assessed_on BETWEEN ? AND ?",
+        "SELECT COUNT(*) AS n FROM test_tiles WHERE assessed_on BETWEEN ? AND ?",
         window,
     )
     entries = _count(
         store,
-        "SELECT COUNT(*) AS n FROM exhibition_entries"
-        " WHERE entered_on BETWEEN ? AND ?",
+        "SELECT COUNT(*) AS n FROM exhibition_entries WHERE entered_on BETWEEN ? AND ?",
         window,
     )
     outstanding = _sum(
@@ -354,8 +353,7 @@ def studio_valuation(store: Store, *, on: str | date | None = None) -> dict[str,
         warnings.append(f"{unpriced} finished piece(s) have no shelf price")
     if finished_rows and costed < len(finished_rows):
         warnings.append(
-            f"{len(finished_rows) - costed} finished piece(s)"
-            " have no final cost sheet"
+            f"{len(finished_rows) - costed} finished piece(s) have no final cost sheet"
         )
     contaminated = buckets.get("contaminated", {}).get("buckets", 0)
     if contaminated:

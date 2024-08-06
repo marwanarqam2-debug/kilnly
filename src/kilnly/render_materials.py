@@ -34,9 +34,7 @@ def material_line(material: dict[str, Any]) -> str:
 
 
 def movement_line(movement: dict[str, Any]) -> str:
-    line = (
-        f"{movement['on_date']} {movement['kind']}" f" {movement['signed_grams']:+d}g"
-    )
+    line = f"{movement['on_date']} {movement['kind']} {movement['signed_grams']:+d}g"
     if movement["unit_cost_cents_per_kg"]:
         line += f" at {format_money(int(movement['unit_cost_cents_per_kg']))}/kg"
     if movement["reference"]:
@@ -181,7 +179,7 @@ def delivery_line(delivery: dict[str, Any]) -> str:
 def delivery_text(delivery: dict[str, Any]) -> str:
     lines = [delivery_line(delivery)]
     for line in delivery["lines"]:
-        text = f"  {line['material_code']} lot {line['lot_code']}:" f" {line['grams']}g"
+        text = f"  {line['material_code']} lot {line['lot_code']}: {line['grams']}g"
         if line["damaged_grams"]:
             text += f" ({line['damaged_grams']}g damaged, not stocked)"
         text += (
@@ -328,7 +326,7 @@ def pour_text(row: dict[str, Any]) -> str:
     if timing:
         lines.append("  " + ", ".join(timing))
     for defect in row["defects"]:
-        line = f"  {defect['recorded_on']} {defect['kind']}" f" ({defect['severity']})"
+        line = f"  {defect['recorded_on']} {defect['kind']} ({defect['severity']})"
         if defect["note"]:
             line += f" — {defect['note']}"
         lines.append(line)
@@ -592,8 +590,7 @@ def bodyblend_text(row: dict[str, Any]) -> str:
     lines = [bodyblend_line(row)]
     for component in row["components"]:
         lines.append(
-            f"  {component['clay_code']}"
-            f" {format_tenths(int(component['pct_tenths']))}"
+            f"  {component['clay_code']} {format_tenths(int(component['pct_tenths']))}"
         )
     if row["absorption_tenths"] is not None:
         lines.append(
@@ -623,8 +620,7 @@ def bodyblend_batch_text(row: dict[str, Any]) -> str:
         )
     for draw in row["draws"]:
         lines.append(
-            f"  drew {draw['grams']} g on {draw['drawn_on']}"
-            f" {draw['purpose']}".rstrip()
+            f"  drew {draw['grams']} g on {draw['drawn_on']} {draw['purpose']}".rstrip()
         )
     return "\n".join(lines)
 

@@ -263,7 +263,7 @@ def retire_profile(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
 
 def _profile_for_material(store: Store, material: str) -> dict[str, Any]:
     row = store.one(
-        "SELECT id FROM oxide_profiles WHERE material_key = ?" " AND status = 'active'",
+        "SELECT id FROM oxide_profiles WHERE material_key = ? AND status = 'active'",
         (_normalise_material(material),),
     )
     if row is None:

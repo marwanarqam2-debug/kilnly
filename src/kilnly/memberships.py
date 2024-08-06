@@ -304,7 +304,7 @@ def freeze_membership(
         membership = get_membership(store, membership_id)
         if membership["status"] != "active":
             raise TransitionError(
-                f"only an active membership can freeze, not" f" {membership['status']}"
+                f"only an active membership can freeze, not {membership['status']}"
             )
         if starts < parse_date(str(membership["starts_on"])):
             raise ValidationError("freeze starts before the membership does")
@@ -380,11 +380,11 @@ def end_membership(
                     min(when, parse_date(str(freeze["planned_until_on"]))),
                 )
                 store.conn.execute(
-                    "UPDATE membership_freezes SET actual_until_on = ?" " WHERE id = ?",
+                    "UPDATE membership_freezes SET actual_until_on = ? WHERE id = ?",
                     (actual.isoformat(), freeze["id"]),
                 )
         store.conn.execute(
-            "UPDATE memberships SET status = 'ended', ends_on = ?" " WHERE id = ?",
+            "UPDATE memberships SET status = 'ended', ends_on = ? WHERE id = ?",
             (when.isoformat(), membership_id),
         )
     return get_membership(store, membership_id)
@@ -417,8 +417,7 @@ def change_plan(
             raise TransitionError(f"membership is already on plan {plan['code']}")
         period = period_of(when)
         charge = store.one(
-            "SELECT * FROM membership_charges WHERE membership_id = ?"
-            " AND period = ?",
+            "SELECT * FROM membership_charges WHERE membership_id = ? AND period = ?",
             (membership_id, period),
         )
         if charge is not None and charge["status"] == "invoiced":
@@ -544,8 +543,7 @@ def generate_charge(
                 )
             if membership["ends_on"] and parse_date(str(membership["ends_on"])) < first:
                 raise TransitionError(
-                    f"membership ended {membership['ends_on']},"
-                    f" before period {period}"
+                    f"membership ended {membership['ends_on']}, before period {period}"
                 )
             active_days = _active_days(membership, first, last)
             amount = round(
@@ -731,8 +729,7 @@ def member_statement(store: Store, member_ref: str | int) -> dict[str, Any]:
     charges: list[dict[str, Any]] = []
     if membership is not None:
         rows = store.all(
-            "SELECT * FROM membership_charges WHERE membership_id = ?"
-            " ORDER BY period",
+            "SELECT * FROM membership_charges WHERE membership_id = ? ORDER BY period",
             (membership["id"],),
         )
         charges = _decorate_charge_rows(store, rows)

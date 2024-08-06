@@ -453,7 +453,7 @@ def add_piece(
         )
         if live is not None:
             raise ConflictError(
-                f"piece {piece['code']} is already in live shipment" f" {live['code']}"
+                f"piece {piece['code']} is already in live shipment {live['code']}"
             )
         value = int(piece["sold_price_cents"] or piece["price_cents"])
         try:
@@ -583,7 +583,7 @@ def check_packing(
                 f"packing is checked on a draft shipment, not {shipment['status']}"
             )
         row = store.one(
-            "SELECT * FROM shipment_packing WHERE shipment_id = ?" " AND material = ?",
+            "SELECT * FROM shipment_packing WHERE shipment_id = ? AND material = ?",
             (shipment["id"], material),
         )
         if row is None:
@@ -594,8 +594,7 @@ def check_packing(
         if row["checked_on"]:
             raise ConflictError(f"{material} was already checked off")
         store.conn.execute(
-            "UPDATE shipment_packing SET checked_on = ?, checked_by = ?"
-            " WHERE id = ?",
+            "UPDATE shipment_packing SET checked_on = ?, checked_by = ? WHERE id = ?",
             (when.isoformat(), actor, row["id"]),
         )
     return get_shipment(store, int(shipment["id"]))
@@ -1011,7 +1010,7 @@ def mark_damaged(
             piece = pieces.get_piece(store, ruined_piece_ref)
             if int(piece["id"]) not in {int(p["piece_id"]) for p in shipment["pieces"]}:
                 raise ValidationError(
-                    f"piece {piece['code']} was not in shipment" f" {shipment['code']}"
+                    f"piece {piece['code']} was not in shipment {shipment['code']}"
                 )
             if piece["status"] not in pieces.TERMINAL:
                 pieces.advance(

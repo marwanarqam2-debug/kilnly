@@ -171,8 +171,7 @@ def _defective_pours(store: Store, column: str, ids: list[int]) -> dict[int, int
 
 
 _DEMOLDED = (
-    "COALESCE(SUM(CASE WHEN status IN ('demolded', 'scrapped')"
-    " THEN 1 ELSE 0 END), 0)"
+    "COALESCE(SUM(CASE WHEN status IN ('demolded', 'scrapped') THEN 1 ELSE 0 END), 0)"
 )
 
 
@@ -806,7 +805,7 @@ def drain(
         row = get_pour(store, ref)
         if row["status"] != "poured":
             raise TransitionError(
-                f"pour {row['code']} is {row['status']}; only a fresh" " pour drains"
+                f"pour {row['code']} is {row['status']}; only a fresh pour drains"
             )
         earliest = parse_moment(str(row["poured_at"]), "poured at") + timedelta(
             minutes=int(row["dwell_minutes"])
@@ -818,8 +817,7 @@ def drain(
                 " leaves it thin"
             )
         store.conn.execute(
-            "UPDATE casting_pours SET status = 'drained', drained_at = ?"
-            " WHERE id = ?",
+            "UPDATE casting_pours SET status = 'drained', drained_at = ? WHERE id = ?",
             (_moment_text(moment), row["id"]),
         )
     return get_pour(store, int(row["id"]))

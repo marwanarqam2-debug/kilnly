@@ -378,8 +378,7 @@ def start_mentorship(
             )
             if load is not None and int(load["n"]) >= capacity:
                 raise ConflictError(
-                    f"mentor {mentor['code']} is at capacity"
-                    f" ({capacity} apprentices)"
+                    f"mentor {mentor['code']} is at capacity ({capacity} apprentices)"
                 )
             cursor = store.conn.execute(
                 "INSERT INTO mentorships (code, mentor_id, apprentice_id,"
@@ -420,7 +419,7 @@ def start_mentorship(
 def _require_active(row: dict[str, Any], action: str) -> None:
     if row["status"] != "active":
         raise TransitionError(
-            f"mentorship {row['code']} is {row['status']}; it cannot" f" {action}"
+            f"mentorship {row['code']} is {row['status']}; it cannot {action}"
         )
 
 

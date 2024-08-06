@@ -14,10 +14,8 @@ def venue_line(venue: dict[str, Any]) -> str:
         str(venue["kind"]),
         f"{format_tenths(int(venue['commission_tenths']))} commission",
         str(venue["status"]),
-        f"{venue['live_pieces']} live"
-        f" ({format_money(int(venue['live_value_cents']))})",
-        f"{venue['sold_pieces']} sold"
-        f" ({format_money(int(venue['sold_gross_cents']))})",
+        f"{venue['live_pieces']} live ({format_money(int(venue['live_value_cents']))})",
+        f"{venue['sold_pieces']} sold ({format_money(int(venue['sold_gross_cents']))})",
     ]
     if venue["contact"]:
         parts.append(str(venue["contact"]))
@@ -194,8 +192,7 @@ def cost_sheet_text(sheet: dict[str, Any]) -> str:
     ]
     if sheet["other_cents"]:
         lines.append(
-            f"  other {format_money(int(sheet['other_cents']))}"
-            f" ({sheet['other_note']})"
+            f"  other {format_money(int(sheet['other_cents']))} ({sheet['other_note']})"
         )
     lines.append(
         f"  overhead {format_money(int(sheet['overhead_cents']))}"
@@ -489,13 +486,11 @@ def repair_text(job: dict[str, Any]) -> str:
         )
     if job["deposit_invoice_id"]:
         lines.append(
-            f"  deposit invoice #{job['deposit_invoice_id']}"
-            f" ({job['deposit_state']})"
+            f"  deposit invoice #{job['deposit_invoice_id']} ({job['deposit_state']})"
         )
     if job["balance_invoice_id"]:
         lines.append(
-            f"  balance invoice #{job['balance_invoice_id']}"
-            f" ({job['balance_state']})"
+            f"  balance invoice #{job['balance_invoice_id']} ({job['balance_state']})"
         )
     for event in job["events"]:
         text = f"  {event['on_date']} {event['kind']}"
@@ -587,8 +582,7 @@ def tool_loan_line(row: dict[str, Any]) -> str:
         parts.append(f"{row['overdue_days']}d overdue")
     if row["charge_cents"]:
         parts.append(
-            f"charge {format_money(int(row['charge_cents']))}"
-            f" ({row['charge_state']})"
+            f"charge {format_money(int(row['charge_cents']))} ({row['charge_state']})"
         )
     if row.get("invoice_id"):
         parts.append(f"invoice #{row['invoice_id']}")
@@ -799,8 +793,7 @@ def waste_manifest_text(row: dict[str, Any]) -> str:
     lines = [waste_manifest_line(row)]
     for drum in row["drums"]:
         line = (
-            f"  {drum['code']} {drum['hazard_class']} {drum['fill']}"
-            f" ({drum['status']})"
+            f"  {drum['code']} {drum['hazard_class']} {drum['fill']} ({drum['status']})"
         )
         if drum["allocated_cents"] is not None:
             line += f" allocated {format_money(int(drum['allocated_cents']))}"
@@ -876,7 +869,7 @@ def layaway_plan_text(row: dict[str, Any]) -> str:
         if installment["paid_cents"]:
             line += f", paid {format_money(int(installment['paid_cents']))}"
         if installment["late_fee_cents"]:
-            line += f", late fee" f" {format_money(int(installment['late_fee_cents']))}"
+            line += f", late fee {format_money(int(installment['late_fee_cents']))}"
         line += ")"
         lines.append(line)
     if row["notes"]:
@@ -1068,7 +1061,7 @@ def return_text(row: dict[str, Any]) -> str:
         )
     if row["status"] == "open":
         lines.append(
-            "  expected refund" f" {format_money(int(row['expected_refund_cents']))}"
+            f"  expected refund {format_money(int(row['expected_refund_cents']))}"
         )
     if row["exchange_piece_code"]:
         lines.append(f"  exchanged for {row['exchange_piece_code']}")

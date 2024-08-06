@@ -176,7 +176,7 @@ def _in_use_reason(store: Store, piece_id: int) -> str:
     if packed is not None:
         return f"packed in open load {packed['code']}"
     consigned = store.one(
-        "SELECT id FROM consignments WHERE piece_id = ?" " AND status = 'consigned'",
+        "SELECT id FROM consignments WHERE piece_id = ? AND status = 'consigned'",
         (piece_id,),
     )
     if consigned is not None:
@@ -224,12 +224,12 @@ def open_case(
             live = _live_case_for_piece(store, int(piece["id"]))
             if live is not None:
                 raise ConflictError(
-                    f"piece {piece['code']} already has live case" f" {live['code']}"
+                    f"piece {piece['code']} already has live case {live['code']}"
                 )
             in_use = _in_use_reason(store, int(piece["id"]))
             if in_use:
                 raise ConflictError(
-                    f"piece {piece['code']} is {in_use}; it is in use," " not abandoned"
+                    f"piece {piece['code']} is {in_use}; it is in use, not abandoned"
                 )
             last = _last_activity(store, int(piece["id"]))
             if last is not None and (when - last).days < idle_days:
@@ -463,8 +463,7 @@ def collect_case(
                 " when it is paid"
             )
         store.conn.execute(
-            "UPDATE abandoned_cases SET status = 'claimed', closed_on = ?"
-            " WHERE id = ?",
+            "UPDATE abandoned_cases SET status = 'claimed', closed_on = ? WHERE id = ?",
             (when.isoformat(), case["id"]),
         )
         _event(store, int(case["id"]), "collected", when)
@@ -576,7 +575,7 @@ def dispose_case(
             )
         if method == "donate" and status not in DONATABLE_STATUSES:
             raise TransitionError(
-                f"a {status} piece cannot be donated; donate bisque" " or finished ware"
+                f"a {status} piece cannot be donated; donate bisque or finished ware"
             )
         if method == "studio_sale" and status != "finished":
             raise TransitionError(

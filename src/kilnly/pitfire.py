@@ -300,8 +300,7 @@ def record_firing(
         site = get_site(store, ref)
         if site["status"] != "active":
             raise TransitionError(
-                f"site {site['code']} is {site['status']};"
-                " firings need an active site"
+                f"site {site['code']} is {site['status']}; firings need an active site"
             )
         if site["cleaning_due"]:
             raise TransitionError(

@@ -366,8 +366,7 @@ def refund_to_card(
                 f" cents, above its issued {card['initial_cents']}"
             )
         store.conn.execute(
-            "UPDATE gift_cards SET balance_cents = ?, status = 'active'"
-            " WHERE id = ?",
+            "UPDATE gift_cards SET balance_cents = ?, status = 'active' WHERE id = ?",
             (new_balance, card["id"]),
         )
         _event(
@@ -432,7 +431,7 @@ def void_card(
                 " a spent card cannot be voided"
             )
         store.conn.execute(
-            "UPDATE gift_cards SET status = 'void', balance_cents = 0" " WHERE id = ?",
+            "UPDATE gift_cards SET status = 'void', balance_cents = 0 WHERE id = ?",
             (card["id"],),
         )
         _event(

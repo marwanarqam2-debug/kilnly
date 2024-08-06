@@ -73,7 +73,7 @@ def _decorate_die_rows(
             "total_input": "COALESCE(SUM(input_tenths_kg), 0)",
             "total_cuts": "COALESCE(SUM(cuts), 0)",
             "defect_runs": (
-                "COALESCE(SUM(CASE WHEN defect != 'none'" " THEN 1 ELSE 0 END), 0)"
+                "COALESCE(SUM(CASE WHEN defect != 'none' THEN 1 ELSE 0 END), 0)"
             ),
             "last_run_on": "MAX(run_on)",
         },

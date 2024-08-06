@@ -491,7 +491,7 @@ def set_claytrap_status(
         trap = get_claytrap(store, ref)
         if trap["status"] == "retired" and status != "retired":
             raise TransitionError(
-                f"clay trap {trap['code']} is retired; retirement" " is final"
+                f"clay trap {trap['code']} is retired; retirement is final"
             )
         update_row(
             store,

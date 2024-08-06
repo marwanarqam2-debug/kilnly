@@ -303,7 +303,7 @@ def finalise_cost_sheet(store: Store, actor: str, sheet_id: int) -> dict[str, An
                 " record labour, materials or firing first"
             )
         store.conn.execute(
-            "UPDATE cost_sheets SET status = 'final', finalised_at = ?" " WHERE id = ?",
+            "UPDATE cost_sheets SET status = 'final', finalised_at = ? WHERE id = ?",
             (now_iso(), sheet_id),
         )
     return get_cost_sheet(store, sheet_id)

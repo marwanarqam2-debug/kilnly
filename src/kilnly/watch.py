@@ -61,7 +61,7 @@ def parse_moment(value: str | datetime, field: str = "time") -> datetime:
             moment = datetime.fromisoformat(str(value).strip())
         except ValueError:
             raise ValidationError(
-                f"{field} must be an ISO datetime" f" (YYYY-MM-DDTHH:MM): {value!r}"
+                f"{field} must be an ISO datetime (YYYY-MM-DDTHH:MM): {value!r}"
             ) from None
     return moment.replace(tzinfo=None, second=0, microsecond=0)
 
@@ -134,7 +134,7 @@ def add_shift(
         raise ValidationError("a shift must end after it starts")
     if end - start > timedelta(hours=MAX_SHIFT_HOURS):
         raise ValidationError(
-            f"a watch shift runs at most {MAX_SHIFT_HOURS} hours;" " roster a relief"
+            f"a watch shift runs at most {MAX_SHIFT_HOURS} hours; roster a relief"
         )
     try:
         with store.write(
@@ -207,8 +207,7 @@ def _transition(
         shift = get_shift(store, ref)
         if shift["status"] not in allowed:
             raise TransitionError(
-                f"shift {shift['code']} is {shift['status']};"
-                f" cannot {action} it now"
+                f"shift {shift['code']} is {shift['status']}; cannot {action} it now"
             )
         if target == "completed":
             if (
@@ -220,7 +219,7 @@ def _transition(
                     " needs a handover note for the relief"
                 )
             store.conn.execute(
-                "UPDATE watch_shifts SET status = ?, handover_note = ?" " WHERE id = ?",
+                "UPDATE watch_shifts SET status = ?, handover_note = ? WHERE id = ?",
                 (target, handover_note.strip(), shift["id"]),
             )
         else:

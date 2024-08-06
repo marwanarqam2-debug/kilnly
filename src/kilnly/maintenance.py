@@ -231,7 +231,7 @@ def complete_task(
         task = get_task(store, ref)
         if task["status"] not in ("scheduled", "in_progress"):
             raise TransitionError(
-                f"task {task['code']} is {task['status']}; it cannot" " be completed"
+                f"task {task['code']} is {task['status']}; it cannot be completed"
             )
         if task["started_on"] and when < parse_date(str(task["started_on"])):
             raise ValidationError("completion is before the task started")
@@ -285,13 +285,12 @@ def cancel_task(
         task = get_task(store, ref)
         if task["status"] not in ("scheduled", "in_progress"):
             raise TransitionError(
-                f"task {task['code']} is {task['status']}; it cannot" " be cancelled"
+                f"task {task['code']} is {task['status']}; it cannot be cancelled"
             )
         if task["downtime"] and task["status"] == "in_progress":
             _set_target_downtime(store, actor, task, down=False)
         store.conn.execute(
-            "UPDATE maintenance_tasks SET status = 'cancelled',"
-            " notes = ? WHERE id = ?",
+            "UPDATE maintenance_tasks SET status = 'cancelled', notes = ? WHERE id = ?",
             (note.strip(), task["id"]),
         )
     return get_task(store, int(task["id"]))

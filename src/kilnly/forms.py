@@ -232,8 +232,7 @@ def record_session(
         form = get_form(store, ref)
         if form["status"] != "active":
             raise TransitionError(
-                f"form {form['code']} is {form['status']};"
-                " sessions need an active form"
+                f"form {form['code']} is {form['status']}; sessions need an active form"
             )
         if form["service_due"]:
             raise TransitionError(

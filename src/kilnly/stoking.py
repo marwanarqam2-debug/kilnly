@@ -204,7 +204,7 @@ def log_event(
             member = members.require_active(store, member_ref)
             if kiln["fuel"] == "electric":
                 raise ValidationError(
-                    f"kiln {kiln['code']} is electric; it has no" " atmosphere to log"
+                    f"kiln {kiln['code']} is electric; it has no atmosphere to log"
                 )
             if kind not in FUEL_KINDS[str(kiln["fuel"])]:
                 raise ValidationError(f"a {kiln['fuel']} kiln takes no {kind} events")
@@ -279,7 +279,7 @@ def atmosphere_report(store: Store, firing_ref: str | int) -> dict[str, Any]:
     warnings: list[str] = []
     if kiln["fuel"] == "wood" and gaps and max(gaps) > STOKE_GAP_WARNING_MINUTES:
         warnings.append(
-            f"longest stoke gap {max(gaps)} minutes; the kiln was" " left to stall"
+            f"longest stoke gap {max(gaps)} minutes; the kiln was left to stall"
         )
     if started is not None:
         warnings.append("reduction still open at the last logged event")

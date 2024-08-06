@@ -412,8 +412,7 @@ def accept_batch(
                 " a passing retest comes before acceptance"
             )
         store.conn.execute(
-            "UPDATE clay_batches SET status = 'accepted', decided_on = ?"
-            " WHERE id = ?",
+            "UPDATE clay_batches SET status = 'accepted', decided_on = ? WHERE id = ?",
             (when.isoformat(), batch["id"]),
         )
     return get_batch(store, int(batch["id"]))

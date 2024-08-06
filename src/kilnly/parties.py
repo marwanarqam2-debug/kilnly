@@ -269,8 +269,7 @@ def quote_party(
     capacity = FORMAT_CAPACITY[format]
     if guests > capacity:
         raise ValidationError(
-            f"a {format} party seats {capacity}; {guests} guests"
-            " need a larger format"
+            f"a {format} party seats {capacity}; {guests} guests need a larger format"
         )
     if price_per_guest_cents < 0:
         raise ValidationError("price per guest must not be negative")
@@ -491,7 +490,7 @@ def reschedule_party(
             raise TransitionError(f"cannot reschedule a {party['status']} party")
         if int(party["reschedules"]) >= MAX_RESCHEDULES:
             raise TransitionError(
-                f"party {party['code']} has already moved" f" {MAX_RESCHEDULES} times"
+                f"party {party['code']} has already moved {MAX_RESCHEDULES} times"
             )
         _check_lead(str(party["kind"]), moved_on, new_event)
         start_minutes = (
@@ -599,7 +598,7 @@ def complete_party(
         party = get_party(store, ref)
         if party["status"] != "confirmed":
             raise TransitionError(
-                f"only a confirmed party completes; this one is" f" {party['status']}"
+                f"only a confirmed party completes; this one is {party['status']}"
             )
         if completed < parse_date(str(party["event_on"])):
             raise ValidationError("cannot complete a party before its date")

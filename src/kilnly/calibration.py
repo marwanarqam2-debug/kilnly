@@ -213,8 +213,7 @@ def calibrate(
     low, high = REFERENCE_BANDS[method]
     if not low <= reference_c <= high:
         raise ValidationError(
-            f"a {method} reference sits between {low} and {high} C,"
-            f" not {reference_c} C"
+            f"a {method} reference sits between {low} and {high} C, not {reference_c} C"
         )
     require_range(reading_c, -50, 1500, "reading C")
     calibrated = parse_date(on, "calibrated on")
@@ -230,8 +229,7 @@ def calibrate(
             sensor = get_sensor(store, ref)
             if sensor["status"] == "retired":
                 raise TransitionError(
-                    f"sensor {sensor['code']} is retired; it takes no"
-                    " new calibrations"
+                    f"sensor {sensor['code']} is retired; it takes no new calibrations"
                 )
             if calibrated < parse_date(str(sensor["installed_on"])):
                 raise ValidationError("calibration predates the sensor's fitting")
@@ -288,7 +286,7 @@ def calibrate(
 def list_calibrations(store: Store, sensor_ref: str | int) -> list[dict[str, Any]]:
     sensor = get_sensor(store, sensor_ref)
     rows = store.all(
-        "SELECT * FROM calibrations WHERE sensor_id = ?" " ORDER BY calibrated_on, id",
+        "SELECT * FROM calibrations WHERE sensor_id = ? ORDER BY calibrated_on, id",
         (sensor["id"],),
     )
     return [{**row, "sensor_code": sensor["code"]} for row in rows]

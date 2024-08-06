@@ -221,8 +221,7 @@ def add_job(
     severity = require_choice(severity, SEVERITIES, "severity")
     if bool(member_ref) == bool(customer_name.strip()):
         raise ValidationError(
-            "name exactly one customer: a member (--member) or a"
-            " walk-in (--customer)"
+            "name exactly one customer: a member (--member) or a walk-in (--customer)"
         )
     if contact and "@" in contact:
         optional_email(contact)
@@ -254,8 +253,7 @@ def add_job(
                 )
                 if live is not None:
                     raise ConflictError(
-                        f"piece {piece['code']} is already in repair"
-                        f" job {live['code']}"
+                        f"piece {piece['code']} is already in repair job {live['code']}"
                     )
                 piece_id = int(piece["id"])
                 if clay_rank is None:
@@ -506,8 +504,7 @@ def approve_job(
                 " recorded waiver (--food-waiver)"
             )
         store.conn.execute(
-            "UPDATE repair_jobs SET status = 'approved', food_waiver = ?"
-            " WHERE id = ?",
+            "UPDATE repair_jobs SET status = 'approved', food_waiver = ? WHERE id = ?",
             (int(food_waiver or bool(job["food_waiver"])), job["id"]),
         )
         _event(store, int(job["id"]), "approved", "quoted", "approved", "", when)
@@ -690,8 +687,7 @@ def begin_curing(
             raise TransitionError(f"only bench work cures, not a {job['status']} job")
         cure_until = when + timedelta(days=CURE_DAYS[str(job["method"])])
         store.conn.execute(
-            "UPDATE repair_jobs SET status = 'curing', cure_until_on = ?"
-            " WHERE id = ?",
+            "UPDATE repair_jobs SET status = 'curing', cure_until_on = ? WHERE id = ?",
             (cure_until.isoformat(), job["id"]),
         )
         _event(
@@ -730,7 +726,7 @@ def quality_check(
             raise ValidationError("a failed quality check needs a note")
         if passed:
             store.conn.execute(
-                "UPDATE repair_jobs SET status = 'ready', ready_on = ?" " WHERE id = ?",
+                "UPDATE repair_jobs SET status = 'ready', ready_on = ? WHERE id = ?",
                 (when.isoformat(), job["id"]),
             )
             _event(

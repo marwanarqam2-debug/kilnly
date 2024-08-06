@@ -402,8 +402,7 @@ def _require_status(
 ) -> None:
     if project["status"] not in allowed:
         raise TransitionError(
-            f"project {project['code']} is {project['status']};"
-            f" cannot {action} it now"
+            f"project {project['code']} is {project['status']}; cannot {action} it now"
         )
 
 

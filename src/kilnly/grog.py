@@ -489,7 +489,7 @@ def set_grog_status(
         batch = get_grog(store, ref)
         if batch["status"] == "retired" and status != "retired":
             raise TransitionError(
-                f"grog batch {batch['code']} is retired; retirement" " is final"
+                f"grog batch {batch['code']} is retired; retirement is final"
             )
         if status == "graded" and int(batch["graded_pct"]) < GRADED_STATUS_PCT:
             raise TransitionError(

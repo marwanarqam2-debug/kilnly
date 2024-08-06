@@ -268,7 +268,7 @@ def add_drum(
     if hazard_class in ("lead_glaze", "cadmium_glaze", "toxic_glaze", "corrosive"):
         if location != "chemical_store":
             raise ValidationError(
-                f"a {hazard_class} drum lives in the chemical_store," f" not {location}"
+                f"a {hazard_class} drum lives in the chemical_store, not {location}"
             )
     if location == "kiln_room":
         raise ValidationError("waste drums are never stored in the kiln_room")
@@ -360,7 +360,7 @@ def add_waste(
                 )
         if not description.strip() and not chemical_ref and not glaze_ref:
             raise ValidationError(
-                "an addition names its source: a description, a" " chemical or a glaze"
+                "an addition names its source: a description, a chemical or a glaze"
             )
         member_id = (
             int(members.require_active(store, member_ref)["id"]) if member_ref else None
@@ -411,7 +411,7 @@ def inspect_drum(
         drum = get_drum(store, ref)
         if drum["status"] in ("collected", "disposed"):
             raise TransitionError(
-                f"drum {drum['code']} is {drum['status']}; it has left" " the studio"
+                f"drum {drum['code']} is {drum['status']}; it has left the studio"
             )
         store.conn.execute(
             "INSERT INTO waste_inspections (drum_id, result, inspected_on,"
@@ -460,7 +460,7 @@ def seal_drum(
         drum = get_drum(store, ref)
         if drum["status"] != "filling":
             raise TransitionError(
-                f"drum {drum['code']} is {drum['status']}; only a" " filling drum seals"
+                f"drum {drum['code']} is {drum['status']}; only a filling drum seals"
             )
         if int(drum["fill_tenths"]) <= 0:
             raise TransitionError(
@@ -638,7 +638,7 @@ def add_drum_to_manifest(
         )
         if elsewhere is not None:
             raise ConflictError(
-                f"drum {drum['code']} is already on manifest" f" {elsewhere['code']}"
+                f"drum {drum['code']} is already on manifest {elsewhere['code']}"
             )
         for loaded in manifest["drums"]:
             if _manifest_group(str(loaded["hazard_class"])) != _manifest_group(
@@ -756,7 +756,7 @@ def collect_manifest(
             amounts[index] += 1
         for loaded, amount in zip(drums, amounts, strict=True):
             store.conn.execute(
-                "UPDATE waste_manifest_drums SET allocated_cents = ?" " WHERE id = ?",
+                "UPDATE waste_manifest_drums SET allocated_cents = ? WHERE id = ?",
                 (amount, loaded["id"]),
             )
             store.conn.execute(
@@ -816,8 +816,7 @@ def cancel_manifest(
                 " collected waste cannot be un-collected"
             )
         store.conn.execute(
-            "UPDATE waste_manifests SET status = 'cancelled', notes = ?"
-            " WHERE id = ?",
+            "UPDATE waste_manifests SET status = 'cancelled', notes = ? WHERE id = ?",
             (note.strip(), manifest["id"]),
         )
     return get_manifest(store, int(manifest["id"]))

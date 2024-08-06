@@ -336,7 +336,7 @@ def advance(
             )
             if sold_price <= 0:
                 raise ValidationError(
-                    "selling needs a price (set one at finish or pass" " --price)"
+                    "selling needs a price (set one at finish or pass --price)"
                 )
             updates["sold_on"] = when.isoformat()
             updates["sold_price_cents"] = sold_price

@@ -163,10 +163,8 @@ def bucket_line(bucket: dict[str, Any]) -> str:
         f"#{bucket['id']} {bucket['code']}",
         f"glaze {bucket['glaze_code']}",
         str(bucket["status"]),
-        f"{bucket['volume_ml']}/{bucket['capacity_ml']} ml"
-        f" ({bucket['fill_percent']}%)",
-        f"gravity {bucket['sg']} target {bucket['target_sg']}"
-        f" ({bucket['sg_verdict']})",
+        f"{bucket['volume_ml']}/{bucket['capacity_ml']} ml ({bucket['fill_percent']}%)",
+        f"gravity {bucket['sg']} target {bucket['target_sg']} ({bucket['sg_verdict']})",
         f"sieve due {bucket['sieve_due_on']}",
         f"{bucket['dip_count']} dips",
     ]
@@ -228,8 +226,7 @@ def chemical_line(chemical: dict[str, Any]) -> str:
         parts.append(f"PPE: {chemical['ppe']}")
     if chemical["material_code"]:
         parts.append(
-            f"material {chemical['material_code']}"
-            f" {chemical['stock_grams']}g in stock"
+            f"material {chemical['material_code']} {chemical['stock_grams']}g in stock"
         )
     if chemical["max_quantity_grams"]:
         parts.append(f"max {chemical['max_quantity_grams']}g")
@@ -278,8 +275,7 @@ def cleaning_status_line(row: dict[str, Any]) -> str:
 def clearance_text(clearance: dict[str, Any]) -> str:
     if clearance["state"] == "never_checked":
         return (
-            "kiln-room ventilation: never checked"
-            " (firing not blocked, record a check)"
+            "kiln-room ventilation: never checked (firing not blocked, record a check)"
         )
     verdict = "CLEARED to fire" if clearance["cleared"] else "BLOCKED from firing"
     return (
@@ -724,8 +720,7 @@ def terrasig_report_text(report: dict[str, Any]) -> str:
     if not lines:
         lines.append("no sig batches")
     lines.extend(
-        f"  burnish verdict {v['verdict']}: {v['tests']}"
-        f" (avg sheen {v['avg_sheen']})"
+        f"  burnish verdict {v['verdict']}: {v['tests']} (avg sheen {v['avg_sheen']})"
         for v in report["verdicts"]
     )
     lines.extend(f"  warning: {w}" for w in report["warnings"])
@@ -773,7 +768,7 @@ def sodafire_result_line(row: dict[str, Any]) -> str:
 
 def sodafire_report_text(report: dict[str, Any]) -> str:
     lines = [
-        f"{a['agent']}: {a['sessions']} sessions," f" planned {a['planned_grams']} g"
+        f"{a['agent']}: {a['sessions']} sessions, planned {a['planned_grams']} g"
         for a in report["agents"]
     ]
     if not lines:
@@ -896,7 +891,7 @@ def kilnwash_report_text(report: dict[str, Any]) -> str:
     if not lines:
         lines.append("no wash batches")
     lines.extend(
-        f"  shelf {s['shelf_code']}: {s['firings']} firings" f" since {s['applied_on']}"
+        f"  shelf {s['shelf_code']}: {s['firings']} firings since {s['applied_on']}"
         for s in report["live_shelves"]
     )
     lines.extend(

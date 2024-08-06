@@ -608,7 +608,7 @@ def redeem_pass(
             )
         if when > parse_date(str(studio_pass["expires_on"])):
             raise TransitionError(
-                f"pass {studio_pass['code']} expired on" f" {studio_pass['expires_on']}"
+                f"pass {studio_pass['code']} expired on {studio_pass['expires_on']}"
             )
         used = int(studio_pass["visits_used"]) + 1
         status = "exhausted" if used >= int(studio_pass["visits_total"]) else "active"
@@ -723,8 +723,7 @@ def join_waitlist(
         )
         if own is not None:
             raise ConflictError(
-                f"{member['code']} already has a booking then"
-                f" (booking #{own['id']})"
+                f"{member['code']} already has a booking then (booking #{own['id']})"
             )
         duplicate = store.one(
             "SELECT id FROM waitlist_entries WHERE member_id = ?"
@@ -967,7 +966,7 @@ def promote_waitlist(
         booking = _try_promote(store, actor, entry, on=when)
         if booking is None:
             raise ConflictError(
-                "the slot is still taken, or the member/resource" " cannot take it now"
+                "the slot is still taken, or the member/resource cannot take it now"
             )
     result = get_waitlist_entry(store, entry_id)
     result["promoted_booking"] = booking

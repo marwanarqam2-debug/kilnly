@@ -81,7 +81,7 @@ def _live_set_code(store: Store, piece_id: int) -> str | None:
 
 def _live_layaway_code(store: Store, piece_id: int) -> str | None:
     row = store.one(
-        "SELECT code FROM layaway_plans WHERE piece_id = ?" " AND status = 'active'",
+        "SELECT code FROM layaway_plans WHERE piece_id = ? AND status = 'active'",
         (piece_id,),
     )
     return str(row["code"]) if row else None
@@ -261,8 +261,7 @@ def consign_piece(
         grading.require_saleable(store, piece, asking)
         if asking <= 0:
             raise ValidationError(
-                "consigning needs an asking price (set one at finish"
-                " or pass --asking)"
+                "consigning needs an asking price (set one at finish or pass --asking)"
             )
         cursor = store.conn.execute(
             "INSERT INTO consignments (piece_id, venue_id, status,"
@@ -476,7 +475,7 @@ def settle_consignment(
             )
             billing.issue_invoice(store, actor, invoice_id, issued_on=when)
         store.conn.execute(
-            "UPDATE consignments SET settled_on = ?, invoice_id = ?" " WHERE id = ?",
+            "UPDATE consignments SET settled_on = ?, invoice_id = ? WHERE id = ?",
             (when.isoformat(), invoice_id, consignment_id),
         )
     result = get_consignment(store, consignment_id)
@@ -546,8 +545,7 @@ def record_sale(
         piece = pieces.get_piece(store, piece_ref)
         if piece["status"] != "finished":
             raise TransitionError(
-                f"piece {piece['code']} is {piece['status']}; only"
-                " finished ware sells"
+                f"piece {piece['code']} is {piece['status']}; only finished ware sells"
             )
         if _live_consignment(store, int(piece["id"])) is not None:
             raise ConflictError(
@@ -682,7 +680,7 @@ def refund_sale(
         if sale["refunded_on"]:
             raise TransitionError(f"sale #{sale_id} was already refunded")
         live_return = store.one(
-            "SELECT code FROM ware_returns WHERE sale_id = ?" " AND status = 'open'",
+            "SELECT code FROM ware_returns WHERE sale_id = ? AND status = 'open'",
             (sale_id,),
         )
         if live_return is not None:
@@ -699,7 +697,7 @@ def refund_sale(
                 f" after {REFUND_WINDOW_DAYS} days"
             )
         store.conn.execute(
-            "UPDATE retail_sales SET refunded_on = ?, refund_note = ?" " WHERE id = ?",
+            "UPDATE retail_sales SET refunded_on = ?, refund_note = ? WHERE id = ?",
             (when.isoformat(), note.strip(), sale_id),
         )
         store.conn.execute(

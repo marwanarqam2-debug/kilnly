@@ -515,7 +515,7 @@ def _check_piece_available(
             " ware goes wholesale"
         )
     consigned = store.one(
-        "SELECT id FROM consignments WHERE piece_id = ?" " AND status = 'consigned'",
+        "SELECT id FROM consignments WHERE piece_id = ? AND status = 'consigned'",
         (piece["id"],),
     )
     if consigned is not None:
@@ -524,7 +524,7 @@ def _check_piece_available(
             " on the studio shelf to promise wholesale"
         )
     layaway_plan = store.one(
-        "SELECT code FROM layaway_plans WHERE piece_id = ?" " AND status = 'active'",
+        "SELECT code FROM layaway_plans WHERE piece_id = ? AND status = 'active'",
         (piece["id"],),
     )
     if layaway_plan is not None:
@@ -583,7 +583,7 @@ def add_piece(
         order = get_order(store, ref)
         if order["status"] != "draft":
             raise TransitionError(
-                f"order {order['code']} is {order['status']}; pieces" " join a draft"
+                f"order {order['code']} is {order['status']}; pieces join a draft"
             )
         piece = pieces.get_piece(store, piece_ref)
         _check_piece_available(store, piece, exclude_order_id=int(order["id"]))
@@ -715,8 +715,7 @@ def cancel_order(
                 " ware comes back as returns, not cancellation"
             )
         store.conn.execute(
-            "UPDATE wholesale_orders SET status = 'cancelled', notes = ?"
-            " WHERE id = ?",
+            "UPDATE wholesale_orders SET status = 'cancelled', notes = ? WHERE id = ?",
             (note.strip(), order["id"]),
         )
         store.conn.execute(
@@ -972,8 +971,7 @@ def return_piece(
         )
         if item is None:
             raise NotFoundError(
-                f"piece {piece['code']} is not fulfilled ware on"
-                f" order {order['code']}"
+                f"piece {piece['code']} is not fulfilled ware on order {order['code']}"
             )
         net = int(item["net_cents"])
         credit = net if condition == "saleable" else net // 2

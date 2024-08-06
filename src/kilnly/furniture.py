@@ -323,7 +323,7 @@ def assign_furniture(
             schedule = schedules.get_schedule(store, int(load["schedule_id"]))
             if not 1 <= shelf_no <= int(kiln["shelf_count"]):
                 raise ValidationError(
-                    f"shelf must be 1-{kiln['shelf_count']} for kiln" f" {kiln['code']}"
+                    f"shelf must be 1-{kiln['shelf_count']} for kiln {kiln['code']}"
                 )
             if item["kiln_id"] is not None and int(item["kiln_id"]) != int(kiln["id"]):
                 raise CompatibilityError(
@@ -355,7 +355,7 @@ def assign_furniture(
             melting = schedule["kind"] in MELTING_KINDS
             if item["condition"] == "cracked":
                 raise CompatibilityError(
-                    f"furniture {item['code']} is cracked and never goes" " in a kiln"
+                    f"furniture {item['code']} is cracked and never goes in a kiln"
                 )
             if melting and item["condition"] == "warped":
                 raise CompatibilityError(
@@ -452,7 +452,7 @@ def record_load_fired(
     """
     when = parse_date(on, "fired date") if on else date.today()
     uses = store.all(
-        "SELECT * FROM furniture_uses WHERE load_id = ?" " AND returned_on IS NULL",
+        "SELECT * FROM furniture_uses WHERE load_id = ? AND returned_on IS NULL",
         (load_id,),
     )
     for use in uses:

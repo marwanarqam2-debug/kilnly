@@ -32,8 +32,7 @@ def data_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
     verdict = dataops.verify_backup(args.path)
     if not verdict["ok"]:
         raise KilnlyError(
-            f"backup {args.path} is not restorable:"
-            f" {'; '.join(verdict['problems'])}"
+            f"backup {args.path} is not restorable: {'; '.join(verdict['problems'])}"
         )
     return verdict, render.verify_line(verdict)
 

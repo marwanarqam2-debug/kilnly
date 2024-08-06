@@ -217,7 +217,7 @@ def discontinue_material(store: Store, actor: str, ref: str | int) -> dict[str, 
         material = get_material(store, ref)
         if material["status"] != "active":
             raise TransitionError(
-                f"material {material['code']} is already" " discontinued"
+                f"material {material['code']} is already discontinued"
             )
         if int(material["stock_grams"]) > 0:
             raise TransitionError(
@@ -296,8 +296,7 @@ def move_stock(
             signed = _SIGNED[kind] * grams
         if kind == "purchase" and material["status"] != "active":
             raise TransitionError(
-                f"material {material['code']} is discontinued;"
-                " it cannot be purchased"
+                f"material {material['code']} is discontinued; it cannot be purchased"
             )
         if kind == "consume" and material["hazard"] != "none" and not safety_ack:
             raise TransitionError(

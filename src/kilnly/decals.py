@@ -42,8 +42,7 @@ _DECAL_COLUMNS = frozenset({"status", "sheets_on_hand"})
 
 def _applications(store: Store, decal_id: int) -> list[dict[str, Any]]:
     return store.all(
-        "SELECT * FROM decal_applications WHERE decal_id = ?"
-        " ORDER BY applied_on, id",
+        "SELECT * FROM decal_applications WHERE decal_id = ? ORDER BY applied_on, id",
         (decal_id,),
     )
 

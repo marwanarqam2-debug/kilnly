@@ -368,8 +368,7 @@ def redeem_load_fees(
     )
     if amount <= 0:
         raise ConflictError(
-            f"{member['code']} has no spendable firing credit for"
-            f" load {load['code']}"
+            f"{member['code']} has no spendable firing credit for load {load['code']}"
         )
     result = redeem(
         store,

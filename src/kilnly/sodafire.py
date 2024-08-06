@@ -72,7 +72,7 @@ _SESSION_COLUMNS = frozenset(
 
 def _introductions(store: Store, session_id: int) -> list[dict[str, Any]]:
     return store.all(
-        "SELECT * FROM soda_introductions WHERE session_id = ?" " ORDER BY intro_no",
+        "SELECT * FROM soda_introductions WHERE session_id = ? ORDER BY intro_no",
         (session_id,),
     )
 

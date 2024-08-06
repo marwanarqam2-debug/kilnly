@@ -289,7 +289,7 @@ def remove_component(
         _require_draft(blend, "edit")
         clay = clays.get_clay(store, clay_ref)
         cursor = store.conn.execute(
-            "DELETE FROM clay_blend_components" " WHERE blend_id = ? AND clay_id = ?",
+            "DELETE FROM clay_blend_components WHERE blend_id = ? AND clay_id = ?",
             (blend["id"], clay["id"]),
         )
         if cursor.rowcount == 0:
@@ -479,8 +479,7 @@ def mix_batch(
                 f"batch {batch['code']} is {batch['status']}, not planned"
             )
         store.conn.execute(
-            "UPDATE clay_blend_batches SET status = 'mixed', mixed_on = ?"
-            " WHERE id = ?",
+            "UPDATE clay_blend_batches SET status = 'mixed', mixed_on = ? WHERE id = ?",
             (when.isoformat(), batch["id"]),
         )
     return get_batch(store, ref)
@@ -565,7 +564,7 @@ def draw_clay(
         )
         if grams == int(batch["remaining_grams"]):
             store.conn.execute(
-                "UPDATE clay_blend_batches SET status = 'used_up'" " WHERE id = ?",
+                "UPDATE clay_blend_batches SET status = 'used_up' WHERE id = ?",
                 (batch["id"],),
             )
     return get_batch(store, ref)

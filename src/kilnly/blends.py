@@ -370,7 +370,7 @@ def _transition(
             )
         if fired_on is not None:
             store.conn.execute(
-                "UPDATE blend_experiments SET status = ?, fired_on = ?" " WHERE id = ?",
+                "UPDATE blend_experiments SET status = ?, fired_on = ? WHERE id = ?",
                 (target, fired_on.isoformat(), experiment["id"]),
             )
         else:
@@ -454,8 +454,7 @@ def assess_point(
         point = _get_point(experiment, label)
         if point["rating"] is not None:
             raise ConflictError(
-                f"point {point['label']} is already assessed;"
-                " the first reading stands"
+                f"point {point['label']} is already assessed; the first reading stands"
             )
         if experiment["fired_on"] and when < parse_date(
             str(experiment["fired_on"]), "fired date"
@@ -480,7 +479,7 @@ def assess_point(
         )
         if remaining is not None and int(remaining["n"]) == 0:
             store.conn.execute(
-                "UPDATE blend_experiments SET status = 'assessed'" " WHERE id = ?",
+                "UPDATE blend_experiments SET status = 'assessed' WHERE id = ?",
                 (experiment["id"],),
             )
     return get_experiment(store, ref)
