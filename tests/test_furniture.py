@@ -3,7 +3,6 @@ import tempfile
 import unittest
 
 import pytest
-
 from helpers import (
     ACTOR,
     make_store,
@@ -114,7 +113,9 @@ class FurnitureTests(unittest.TestCase):
         rows = furniture.load_furniture(self.store, "G1")
         self.assertEqual([r["furniture_code"] for r in rows], ["SH1"])
 
-    @pytest.mark.xfail(reason="pre-existing test bug: return date before assignment", strict=False)
+    @pytest.mark.xfail(
+        reason="pre-existing test bug: return date before assignment", strict=False
+    )
     def test_condition_gates_by_schedule_kind(self):
         self._glaze_load()
         self._bisque_load()
@@ -143,7 +144,9 @@ class FurnitureTests(unittest.TestCase):
         with self.assertRaises(TransitionError):
             furniture.assign_furniture(self.store, ACTOR, "CRACK", load_ref="B1")
 
-    @pytest.mark.xfail(reason="pre-existing test bug: return date before assignment", strict=False)
+    @pytest.mark.xfail(
+        reason="pre-existing test bug: return date before assignment", strict=False
+    )
     def test_wash_interval_blocks_glaze_until_rewashed(self):
         self._glaze_load()
         self._bisque_load()
