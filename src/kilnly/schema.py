@@ -3875,6 +3875,51 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v71: extruder dies and extrusion runs.
+    [
+        """
+        CREATE TABLE extruder_dies (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            shape TEXT NOT NULL
+                CHECK (shape IN ('coil', 'hollow', 'tile', 'handle',
+                    'square', 'hex')),
+            width_mm INTEGER NOT NULL CHECK (width_mm BETWEEN 3 AND 300),
+            height_mm INTEGER NOT NULL CHECK (height_mm BETWEEN 3 AND 300),
+            material TEXT NOT NULL DEFAULT 'steel',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'worn', 'retired')),
+            wear_rating INTEGER NOT NULL DEFAULT 0
+                CHECK (wear_rating BETWEEN 0 AND 100),
+            last_sharpened_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE extrusion_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            die_id INTEGER NOT NULL REFERENCES extruder_dies(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            run_on TEXT NOT NULL,
+            moisture_tenths INTEGER NOT NULL
+                CHECK (moisture_tenths BETWEEN 170 AND 260),
+            input_tenths_kg INTEGER NOT NULL CHECK (input_tenths_kg > 0),
+            column_length_mm INTEGER NOT NULL CHECK (column_length_mm > 0),
+            cut_length_mm INTEGER NOT NULL CHECK (cut_length_mm > 0),
+            cuts INTEGER NOT NULL CHECK (cuts > 0),
+            finished_cut_mm INTEGER NOT NULL CHECK (finished_cut_mm > 0),
+            defect TEXT NOT NULL DEFAULT 'none'
+                CHECK (defect IN ('tearing', 'lamination', 'air_pockets',
+                    'slumping', 'none')),
+            defect_count INTEGER NOT NULL DEFAULT 0 CHECK (defect_count >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4068,5 +4113,7 @@ TABLES = frozenset(
         "wild_clay_steps",
         "wild_clay_tests",
         "wild_clay_draws",
+        "extruder_dies",
+        "extrusion_runs",
     }
 )
