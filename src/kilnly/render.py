@@ -5632,3 +5632,50 @@ def wildclay_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['available_tenths_kg']} tenths kg approved available,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def extruder_die_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['shape']}"
+        f" {row['width_mm']}x{row['height_mm']} mm {row['material']},"
+        f" wear {row['wear_rating']}/100, {row['runs']} runs,"
+        f" {row['total_cuts']} cuts"
+    )
+
+
+def extruder_attention_line(row: dict[str, Any]) -> str:
+    return f"{extruder_die_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def extruder_run_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['run_on']} die {row['die_code']} clay"
+        f" {row['clay_code']} moisture {row['moisture_tenths']} tenths %,"
+        f" {row['cuts']} cuts of {row['cut_length_mm']} mm"
+        f" (finished {row['finished_cut_mm']} mm), offcut"
+        f" {row['offcut_mm']} mm, defect {row['defect']}"
+        f" x{row['defect_count']}, good {row['good_cuts']}"
+    )
+
+
+def extruder_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{d['die_code']} ({d['status']}) {d['shape']}: {d['runs']} runs,"
+        f" {d['cuts']} cuts, defects {d['defect_pct']}%,"
+        f" mean moisture {d['mean_moisture_tenths']} tenths %,"
+        f" wear {d['wear_rating']}/100"
+        for d in report["dies"]
+    ]
+    if not lines:
+        lines.append("no extruder dies")
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def extruder_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"extruder dies: {summary['dies']} ({summary['active']} active,"
+        f" {summary['worn']} worn), {summary['runs']} runs,"
+        f" {summary['cuts']} cuts, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
