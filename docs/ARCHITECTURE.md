@@ -157,6 +157,8 @@ src/kilnly/
   handlers_raku.py raku CLI handlers
   wildclay.py      wild clay batches, processing, tests, approval
   handlers_wildclay.py wildclay CLI handlers
+  extruder.py      extruder dies, runs, wear and defects
+  handlers_extruder.py extruder CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

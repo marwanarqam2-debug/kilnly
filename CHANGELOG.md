@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.71.0] - 2023-12-24
+
+### Added
+
+- Extruder dies by shape (coil/hollow/tile/handle/square/hex) with opening dimensions, material, wear rating, sharpening and retirement
+- Extrusion runs binding die, member and clay with a 17-26% moisture window, weighed input, column and cut arithmetic (cuts cannot exceed the column, offcut is waste), finished cut length predicted from clay shrinkage, and counted defects
+- Die wear grows with throughput to a worn state, attention list (worn, never used, defect-prone), defect-rate report and summary
+
 ## [0.70.0] - 2023-12-24
 
 ### Added
