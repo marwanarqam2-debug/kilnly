@@ -3920,6 +3920,74 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v72: slab rollers, slab production runs and roller services.
+    [
+        """
+        CREATE TABLE slab_rollers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            drive TEXT NOT NULL DEFAULT 'manual'
+                CHECK (drive IN ('manual', 'motorised')),
+            bed_width_mm INTEGER NOT NULL CHECK (bed_width_mm BETWEEN 200 AND 2000),
+            bed_length_mm INTEGER NOT NULL
+                CHECK (bed_length_mm BETWEEN 200 AND 3000),
+            min_thickness_mm INTEGER NOT NULL
+                CHECK (min_thickness_mm BETWEEN 1 AND 30),
+            max_thickness_mm INTEGER NOT NULL
+                CHECK (max_thickness_mm BETWEEN 5 AND 80),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            last_service_on TEXT,
+            canvas_changed_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE slab_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            roller_id INTEGER NOT NULL REFERENCES slab_rollers(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            run_on TEXT NOT NULL,
+            moisture_tenths INTEGER NOT NULL
+                CHECK (moisture_tenths BETWEEN 165 AND 245),
+            start_thickness_mm INTEGER NOT NULL CHECK (start_thickness_mm > 0),
+            thickness_mm INTEGER NOT NULL CHECK (thickness_mm > 0),
+            passes INTEGER NOT NULL CHECK (passes > 0),
+            slab_width_mm INTEGER NOT NULL CHECK (slab_width_mm > 0),
+            slab_length_mm INTEGER NOT NULL CHECK (slab_length_mm > 0),
+            slabs INTEGER NOT NULL CHECK (slabs > 0),
+            clay_tenths_kg INTEGER NOT NULL CHECK (clay_tenths_kg > 0),
+            trim_tenths_kg INTEGER NOT NULL DEFAULT 0
+                CHECK (trim_tenths_kg >= 0),
+            texture TEXT NOT NULL DEFAULT 'smooth'
+                CHECK (texture IN ('smooth', 'canvas', 'lace', 'woodgrain',
+                    'stamped')),
+            defect TEXT NOT NULL DEFAULT 'none'
+                CHECK (defect IN ('warping', 'tearing', 'sticking',
+                    'blistering', 'none')),
+            defect_count INTEGER NOT NULL DEFAULT 0 CHECK (defect_count >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE slab_roller_services (
+            id INTEGER PRIMARY KEY,
+            roller_id INTEGER NOT NULL REFERENCES slab_rollers(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('gap_check', 'calibration', 'canvas',
+                    'cleaning', 'repair')),
+            serviced_on TEXT NOT NULL,
+            gap_error_tenths_mm INTEGER NOT NULL DEFAULT 0
+                CHECK (gap_error_tenths_mm BETWEEN 0 AND 100),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4115,5 +4183,8 @@ TABLES = frozenset(
         "wild_clay_draws",
         "extruder_dies",
         "extrusion_runs",
+        "slab_rollers",
+        "slab_runs",
+        "slab_roller_services",
     }
 )
