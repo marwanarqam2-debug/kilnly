@@ -5679,3 +5679,59 @@ def extruder_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['cuts']} cuts, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def slabroller_roller_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['drive']}"
+        f" bed {row['bed_width_mm']}x{row['bed_length_mm']} mm"
+        f" rolls {row['min_thickness_mm']}-{row['max_thickness_mm']} mm,"
+        f" {row['runs']} runs, {row['slabs']} slabs,"
+        f" defects {row['defect_pct']}%"
+    )
+
+
+def slabroller_attention_line(row: dict[str, Any]) -> str:
+    return f"{slabroller_roller_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def slabroller_run_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['run_on']} roller {row['roller_code']} clay"
+        f" {row['clay_code']} {row['slabs']} slabs"
+        f" {row['slab_width_mm']}x{row['slab_length_mm']}x"
+        f"{row['thickness_mm']} mm (fired {row['fired_width_mm']}x"
+        f"{row['fired_length_mm']} mm) {row['texture']},"
+        f" waste {row['waste_pct']}%, defect {row['defect']}"
+        f" x{row['defect_count']}, good {row['good_slabs']}"
+    )
+
+
+def slabroller_service_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['serviced_on']} {row['roller_code']} {row['kind']}"
+        f" gap error {row['gap_error_tenths_mm']} tenths mm"
+    )
+
+
+def slabroller_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{r['roller_code']} ({r['status']}) {r['drive']}: {r['runs']} runs,"
+        f" {r['slabs']} slabs, defects {r['defect_pct']}%,"
+        f" waste {r['waste_pct']}%, mean thickness"
+        f" {r['mean_thickness_mm']} mm"
+        for r in report["rollers"]
+    ]
+    if not lines:
+        lines.append("no slab rollers")
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def slabroller_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"slab rollers: {summary['rollers']} ({summary['active']} active,"
+        f" {summary['maintenance']} in maintenance), {summary['runs']} runs,"
+        f" {summary['slabs']} slabs, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
