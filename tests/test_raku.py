@@ -161,16 +161,11 @@ def test_raku_cli(tmp_path) -> None:  # type: ignore[no-untyped-def]
     base = ["--db", db, "--actor", "tester"]
     assert main(base + ["init"]) == 0
     assert (
-        main(
-            base
-            + ["member", "add", "M1", "--name", "Maya", "--joined", "2026-01-05"]
-        )
+        main(base + ["member", "add", "M1", "--name", "Maya", "--joined", "2026-01-05"])
         == 0
     )
     assert (
-        main(
-            base + ["member", "add", "M2", "--name", "Sam", "--joined", "2026-01-05"]
-        )
+        main(base + ["member", "add", "M2", "--name", "Sam", "--joined", "2026-01-05"])
         == 0
     )
     assert (
