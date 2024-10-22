@@ -159,6 +159,8 @@ src/kilnly/
   handlers_wildclay.py wildclay CLI handlers
   extruder.py      extruder dies, runs, wear and defects
   handlers_extruder.py extruder CLI handlers
+  slabroller.py    slab rollers, production runs and gap services
+  handlers_slabroller.py slab roller CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

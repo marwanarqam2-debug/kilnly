@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.72.0] - 2023-12-24
+
+### Added
+
+- Slab rollers by drive, bed size and thickness range, with gap-check and calibration services: error beyond a millimetre takes a roller into maintenance until calibration returns it inside half a millimetre, plus canvas changes and cleaning
+- Slab production runs binding roller, member and clay with a moisture window, bed-fit and thickness-range checks, pass counts so no pass bites more than 10 mm, texture, counted defects, trim waste percentage and fired slab size predicted from clay shrinkage
+- Roller attention list (maintenance, never used, defect-prone, gap check overdue), defect and waste report with warnings, and summary; also reformatted tests/test_raku.py which failed the format gate at HEAD
+
 ## [0.71.0] - 2023-12-24
 
 ### Added

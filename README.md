@@ -302,6 +302,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Wild clay**: dug batches under permission, weighed soak/levigate/sieve/dry/wedge processing with yield, cone test bars, contaminant screen gate, approval and draw-down, attention and yield report.
 
+- **Slab rollers**: bed-fit slab production with pass-bite rules, gap-check maintenance gating, defect and trim-waste reporting.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
