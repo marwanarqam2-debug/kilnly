@@ -3988,6 +3988,71 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v73: ball mills, milling runs and mill services.
+    [
+        """
+        CREATE TABLE ball_mills (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            jar_volume_ml INTEGER NOT NULL
+                CHECK (jar_volume_ml BETWEEN 500 AND 200000),
+            jar_material TEXT NOT NULL DEFAULT 'porcelain'
+                CHECK (jar_material IN ('porcelain', 'rubber', 'steel',
+                    'polyurethane')),
+            media_type TEXT NOT NULL DEFAULT 'alumina'
+                CHECK (media_type IN ('alumina', 'flint', 'steel', 'zirconia')),
+            media_grams INTEGER NOT NULL CHECK (media_grams >= 0),
+            registered_media_grams INTEGER NOT NULL
+                CHECK (registered_media_grams > 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            last_service_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE milling_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            mill_id INTEGER NOT NULL REFERENCES ball_mills(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            run_on TEXT NOT NULL,
+            dry_grams INTEGER NOT NULL CHECK (dry_grams > 0),
+            water_ml INTEGER NOT NULL CHECK (water_ml > 0),
+            media_grams INTEGER NOT NULL CHECK (media_grams >= 0),
+            fill_pct INTEGER NOT NULL CHECK (fill_pct BETWEEN 33 AND 67),
+            duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
+            sieve_mesh INTEGER NOT NULL DEFAULT 100
+                CHECK (sieve_mesh BETWEEN 30 AND 400),
+            residue_tenths_pct INTEGER NOT NULL
+                CHECK (residue_tenths_pct BETWEEN 0 AND 1000),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('fine', 'acceptable', 'coarse')),
+            iron_sensitive INTEGER NOT NULL DEFAULT 0
+                CHECK (iron_sensitive IN (0, 1)),
+            media_wear_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (media_wear_grams >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE ball_mill_services (
+            id INTEGER PRIMARY KEY,
+            mill_id INTEGER NOT NULL REFERENCES ball_mills(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('media_topup', 'lining', 'belt', 'cleaning',
+                    'repair')),
+            serviced_on TEXT NOT NULL,
+            media_added_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (media_added_grams >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4186,5 +4251,8 @@ TABLES = frozenset(
         "slab_rollers",
         "slab_runs",
         "slab_roller_services",
+        "ball_mills",
+        "milling_runs",
+        "ball_mill_services",
     }
 )
