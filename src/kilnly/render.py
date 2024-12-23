@@ -5735,3 +5735,55 @@ def slabroller_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['slabs']} slabs, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def ballmill_mill_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['jar_material']} jar"
+        f" {row['jar_volume_ml']} ml, {row['media_type']} media"
+        f" {row['media_grams']} g ({row['media_charge_pct']}% of charge),"
+        f" {row['runs']} runs"
+    )
+
+
+def ballmill_attention_line(row: dict[str, Any]) -> str:
+    return f"{ballmill_mill_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def ballmill_run_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['run_on']} mill {row['mill_code']} glaze"
+        f" {row['glaze_code']} {row['dry_grams']} g dry + {row['water_ml']} ml"
+        f" water, fill {row['fill_pct']}%, {row['duration_minutes']} min,"
+        f" residue {row['residue_tenths_pct']} tenths % ({row['verdict']})"
+    )
+
+
+def ballmill_service_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['serviced_on']} {row['mill_code']} {row['kind']}"
+        f" media +{row['media_added_grams']} g"
+    )
+
+
+def ballmill_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{m['mill_code']} ({m['status']}) {m['media_type']}: {m['runs']} runs,"
+        f" {m['dry_grams']} g milled, mean residue"
+        f" {m['mean_residue_tenths']} tenths %, mean fill"
+        f" {m['mean_fill_pct']}%, {m['kg_per_hour']} kg/hour"
+        for m in report["mills"]
+    ]
+    if not lines:
+        lines.append("no ball mills")
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def ballmill_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"ball mills: {summary['mills']} ({summary['active']} active,"
+        f" {summary['maintenance']} in maintenance), {summary['runs']} runs,"
+        f" {summary['dry_grams']} g milled, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
