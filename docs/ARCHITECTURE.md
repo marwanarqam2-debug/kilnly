@@ -161,6 +161,8 @@ src/kilnly/
   handlers_extruder.py extruder CLI handlers
   slabroller.py    slab rollers, production runs and gap services
   handlers_slabroller.py slab roller CLI handlers
+  ballmill.py      ball mills, milling runs and media wear
+  handlers_ballmill.py ball mill CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

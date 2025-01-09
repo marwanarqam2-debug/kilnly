@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.73.0] - 2023-12-24
+
+### Added
+
+- Ball mills by jar volume and material and media type, with the bare media charge refused if it alone fills the jar past two thirds
+- Milling runs binding mill, member and an active glaze with estimated jar fill held between 33% and 67% so media cascades, dry milling refused, steel jar or media refused for iron-sensitive glazes, sieve residue verdicts (fine, acceptable, coarse) with overgrinding and iron-shed warnings, and media wear charged to the mill each run
+- Mill services (media top-up, lining, belt, cleaning, repair) with lining and belt work taking the mill into maintenance, attention list for worn media charge and repeated coarse residue, throughput report and summary
+
 ## [0.72.0] - 2023-12-24
 
 ### Added

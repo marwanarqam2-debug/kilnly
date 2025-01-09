@@ -304,6 +304,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Slab rollers**: bed-fit slab production with pass-bite rules, gap-check maintenance gating, defect and trim-waste reporting.
 
+- **Ball mills**: glaze milling with jar-fill cascade rules, iron-contamination refusal, residue verdicts and media wear.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
