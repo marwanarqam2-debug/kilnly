@@ -4053,6 +4053,74 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v74: wood ash batches, wash cycles, draws and melt tests.
+    [
+        """
+        CREATE TABLE ash_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            species TEXT NOT NULL
+                CHECK (species IN ('oak', 'pine', 'ash', 'birch', 'fruitwood',
+                    'mixed', 'straw', 'other')),
+            source TEXT NOT NULL,
+            collected_on TEXT NOT NULL,
+            raw_grams INTEGER NOT NULL CHECK (raw_grams > 0),
+            charcoal_pct_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (charcoal_pct_tenths BETWEEN 0 AND 400),
+            status TEXT NOT NULL DEFAULT 'collected'
+                CHECK (status IN ('collected', 'washing', 'ready', 'exhausted',
+                    'discarded')),
+            dried_grams INTEGER CHECK (dried_grams IS NULL OR dried_grams > 0),
+            remaining_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (remaining_grams >= 0),
+            ready_on TEXT,
+            ppe_checked INTEGER NOT NULL DEFAULT 0 CHECK (ppe_checked IN (0, 1)),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE ash_wash_cycles (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES ash_batches(id),
+            cycle_no INTEGER NOT NULL CHECK (cycle_no > 0),
+            washed_on TEXT NOT NULL,
+            water_litres INTEGER NOT NULL CHECK (water_litres > 0),
+            soak_hours INTEGER NOT NULL CHECK (soak_hours > 0),
+            ph_tenths INTEGER NOT NULL CHECK (ph_tenths BETWEEN 40 AND 140),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (batch_id, cycle_no)
+        )
+        """,
+        """
+        CREATE TABLE ash_draws (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES ash_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            drawn_on TEXT NOT NULL,
+            purpose TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE ash_melt_tests (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES ash_batches(id),
+            cone TEXT NOT NULL,
+            cone_rank INTEGER NOT NULL,
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('glossy', 'matte', 'dry', 'crawled', 'ran',
+                    'crystalline')),
+            ash_pct_tenths INTEGER NOT NULL
+                CHECK (ash_pct_tenths BETWEEN 10 AND 1000),
+            tested_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4254,5 +4322,9 @@ TABLES = frozenset(
         "ball_mills",
         "milling_runs",
         "ball_mill_services",
+        "ash_batches",
+        "ash_wash_cycles",
+        "ash_draws",
+        "ash_melt_tests",
     }
 )
