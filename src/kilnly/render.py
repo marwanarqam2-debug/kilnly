@@ -5787,3 +5787,60 @@ def ballmill_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['dry_grams']} g milled, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def ashwash_batch_line(row: dict[str, Any]) -> str:
+    last_ph = row["last_ph_tenths"]
+    ph_text = f"{int(last_ph) / 10:.1f}" if last_ph is not None else "-"
+    return (
+        f"{row['code']} | {row['status']} {row['species']} ash from"
+        f" {row['source']}, raw {row['raw_grams']} g,"
+        f" {row['cycles']} wash cycles, last pH {ph_text},"
+        f" remaining {row['remaining_grams']} g, yield {row['yield_pct']}%"
+    )
+
+
+def ashwash_attention_line(row: dict[str, Any]) -> str:
+    return f"{ashwash_batch_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def ashwash_cycle_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['batch_code']} cycle {row['cycle_no']} {row['washed_on']}:"
+        f" {row['water_litres']} litres, {row['soak_hours']} h soak,"
+        f" decant pH {int(row['ph_tenths']) / 10:.1f}"
+    )
+
+
+def ashwash_melt_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['batch_code']} ({row['species']}) cone {row['cone']}"
+        f" ash {int(row['ash_pct_tenths']) / 10:.1f}%: {row['verdict']}"
+        f" on {row['tested_on']}"
+    )
+
+
+def ashwash_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{s['species']}: {s['batches']} batches, raw {s['raw_grams']} g,"
+        f" dried {s['dried_grams']} g (yield {s['yield_pct']}%),"
+        f" remaining {s['remaining_grams']} g"
+        for s in report["species"]
+    ]
+    if not lines:
+        lines.append("no ash batches")
+    lines.extend(
+        f"  melt verdict {m['verdict']}: {m['melts']}"
+        for m in report["melts_by_verdict"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def ashwash_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"ash batches: {summary['batches']} ({summary['ready']} ready,"
+        f" {summary['washing']} washing),"
+        f" {summary['remaining_grams']} g ready ash, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
