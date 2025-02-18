@@ -163,6 +163,8 @@ src/kilnly/
   handlers_slabroller.py slab roller CLI handlers
   ballmill.py      ball mills, milling runs and media wear
   handlers_ballmill.py ball mill CLI handlers
+  ashwash.py           wood ash washing, pH cycles, yield and draws
+  handlers_ashwash.py  ashwash CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

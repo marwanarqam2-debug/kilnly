@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.74.0] - 2023-12-24
+
+### Added
+
+- Wood ash washing batches with PPE gate, falling-pH wash cycles, dried yield, member draws and melt tests
+- Ash attention, yield report by species and summary commands
+
 ## [0.73.0] - 2023-12-24
 
 ### Added

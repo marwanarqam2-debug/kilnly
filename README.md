@@ -306,6 +306,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Ball mills**: glaze milling with jar-fill cascade rules, iron-contamination refusal, residue verdicts and media wear.
 
+- **Wood ash washing** (`ashwash`): ash batches by species with a caustic PPE gate, soak-and-decant cycles whose pH must fall, ready only after three cycles at pH 8.5 or below, dried-yield weighing, member draws and cone melt tests.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
