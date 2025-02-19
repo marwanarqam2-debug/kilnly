@@ -4121,6 +4121,78 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v75: terra sigillata batches, siphons, draws and burnish tests.
+    [
+        """
+        CREATE TABLE sig_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            clay_name TEXT NOT NULL,
+            colour TEXT NOT NULL,
+            clay_grams INTEGER NOT NULL CHECK (clay_grams > 0),
+            water_ml INTEGER NOT NULL CHECK (water_ml > 0),
+            deflocculant TEXT NOT NULL
+                CHECK (deflocculant IN ('soda_ash', 'sodium_silicate',
+                    'darvan', 'calgon', 'none')),
+            defloc_grams_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (defloc_grams_tenths >= 0),
+            status TEXT NOT NULL DEFAULT 'mixed'
+                CHECK (status IN ('mixed', 'settling', 'ready', 'exhausted',
+                    'spoiled', 'discarded')),
+            yield_ml INTEGER NOT NULL DEFAULT 0 CHECK (yield_ml >= 0),
+            remaining_ml INTEGER NOT NULL DEFAULT 0 CHECK (remaining_ml >= 0),
+            diluted_ml INTEGER NOT NULL DEFAULT 0 CHECK (diluted_ml >= 0),
+            mixed_on TEXT NOT NULL,
+            ready_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE sig_siphons (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES sig_batches(id),
+            siphon_no INTEGER NOT NULL CHECK (siphon_no > 0),
+            layer TEXT NOT NULL CHECK (layer IN ('top', 'middle')),
+            volume_ml INTEGER NOT NULL CHECK (volume_ml > 0),
+            sg_hundredths INTEGER NOT NULL
+                CHECK (sg_hundredths BETWEEN 105 AND 135),
+            settle_hours INTEGER NOT NULL CHECK (settle_hours > 0),
+            siphoned_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (batch_id, siphon_no),
+            UNIQUE (batch_id, layer)
+        )
+        """,
+        """
+        CREATE TABLE sig_draws (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES sig_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            ml INTEGER NOT NULL CHECK (ml > 0),
+            drawn_on TEXT NOT NULL,
+            purpose TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE sig_burnish_tests (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES sig_batches(id),
+            coats INTEGER NOT NULL CHECK (coats BETWEEN 1 AND 12),
+            sheen INTEGER NOT NULL CHECK (sheen BETWEEN 0 AND 10),
+            cone TEXT NOT NULL,
+            cone_rank INTEGER NOT NULL,
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('mirror', 'satin', 'matte', 'patchy',
+                    'cracked', 'peeled', 'dull')),
+            tested_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4326,5 +4398,9 @@ TABLES = frozenset(
         "ash_wash_cycles",
         "ash_draws",
         "ash_melt_tests",
+        "sig_batches",
+        "sig_siphons",
+        "sig_draws",
+        "sig_burnish_tests",
     }
 )
