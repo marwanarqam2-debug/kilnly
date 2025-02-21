@@ -5844,3 +5844,62 @@ def ashwash_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['remaining_grams']} g ready ash, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def terrasig_batch_line(row: dict[str, Any]) -> str:
+    last_sg = row["last_sg_hundredths"]
+    sg_text = f"{int(last_sg) / 100:.2f}" if last_sg is not None else "-"
+    return (
+        f"{row['code']} | {row['status']} {row['colour']} sig from"
+        f" {row['clay_name']}, {row['siphons']} siphons, last SG {sg_text},"
+        f" yield {row['yield_ml']} ml ({row['yield_pct']}%),"
+        f" remaining {row['remaining_ml']} ml, best sheen {row['best_sheen']}"
+    )
+
+
+def terrasig_attention_line(row: dict[str, Any]) -> str:
+    return f"{terrasig_batch_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def terrasig_siphon_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['batch_code']} siphon {row['siphon_no']} {row['layer']}"
+        f" {row['siphoned_on']}: {row['volume_ml']} ml at SG"
+        f" {int(row['sg_hundredths']) / 100:.2f} after"
+        f" {row['settle_hours']} h settling"
+    )
+
+
+def terrasig_burnish_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['batch_code']} ({row['colour']}) {row['coats']} coats"
+        f" cone {row['cone']}: {row['verdict']} sheen {row['sheen']}/10"
+        f" on {row['tested_on']}"
+    )
+
+
+def terrasig_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{c['clay_name']} ({c['colour']}): {c['batches']} batches,"
+        f" yield {c['yield_ml']} ml ({c['yield_pct']}%),"
+        f" remaining {c['remaining_ml']} ml"
+        for c in report["clays"]
+    ]
+    if not lines:
+        lines.append("no sig batches")
+    lines.extend(
+        f"  burnish verdict {v['verdict']}: {v['tests']}"
+        f" (avg sheen {v['avg_sheen']})"
+        for v in report["verdicts"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def terrasig_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"sig batches: {summary['batches']} ({summary['ready']} ready,"
+        f" {summary['settling']} settling),"
+        f" {summary['remaining_ml']} ml ready sig, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
