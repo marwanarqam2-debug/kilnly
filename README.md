@@ -308,6 +308,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Wood ash washing** (`ashwash`): ash batches by species with a caustic PPE gate, soak-and-decant cycles whose pH must fall, ready only after three cycles at pH 8.5 or below, dried-yield weighing, member draws and cone melt tests.
 
+- **Terra sigillata** (`terrasig`): levigated sig batches checked for mix ratio and deflocculant dose, top-then-middle siphons after real settling time, ready only inside the SG 1.10-1.25 window, member draws and burnish-test sheen records.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

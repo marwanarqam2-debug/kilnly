@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.75.0] - 2023-12-24
+
+### Added
+
+- Terra sigillata levigation batches with water-to-clay ratio and deflocculant dose rules, ordered top/middle siphons and a specific-gravity ready window
+- Member draws by millilitre, burnish tests with sheen verdicts, attention, yield report and summary
+
 ## [0.74.0] - 2023-12-24
 
 ### Added

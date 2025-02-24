@@ -165,6 +165,8 @@ src/kilnly/
   handlers_ballmill.py ball mill CLI handlers
   ashwash.py           wood ash washing, pH cycles, yield and draws
   handlers_ashwash.py  ashwash CLI handlers
+  terrasig.py          terra sigillata levigation, siphons and burnish tests
+  handlers_terrasig.py terrasig CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
