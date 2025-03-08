@@ -4193,6 +4193,77 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v76: soda vapour sessions, introductions, results, inspections.
+    [
+        """
+        CREATE TABLE soda_sessions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            agent TEXT NOT NULL
+                CHECK (agent IN ('soda_ash', 'sodium_bicarbonate', 'salt',
+                    'soda_salt_mix')),
+            target_cone TEXT NOT NULL,
+            target_cone_rank INTEGER NOT NULL,
+            planned_charge_grams INTEGER NOT NULL
+                CHECK (planned_charge_grams > 0),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'firing', 'fired',
+                    'inspected', 'cancelled')),
+            wadding_checked INTEGER NOT NULL DEFAULT 0
+                CHECK (wadding_checked IN (0, 1)),
+            ventilation_checked INTEGER NOT NULL DEFAULT 0
+                CHECK (ventilation_checked IN (0, 1)),
+            planned_on TEXT NOT NULL,
+            fired_on TEXT,
+            inspected_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE soda_introductions (
+            id INTEGER PRIMARY KEY,
+            session_id INTEGER NOT NULL REFERENCES soda_sessions(id),
+            intro_no INTEGER NOT NULL CHECK (intro_no > 0),
+            method TEXT NOT NULL
+                CHECK (method IN ('spray', 'burrito', 'boat', 'cup', 'toss')),
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            temp_c INTEGER NOT NULL CHECK (temp_c BETWEEN 800 AND 1500),
+            port TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (session_id, intro_no)
+        )
+        """,
+        """
+        CREATE TABLE soda_results (
+            id INTEGER PRIMARY KEY,
+            session_id INTEGER NOT NULL REFERENCES soda_sessions(id),
+            member_id INTEGER REFERENCES members(id),
+            piece_label TEXT NOT NULL,
+            surface TEXT NOT NULL
+                CHECK (surface IN ('flashing', 'orange_peel', 'glossy',
+                    'matte', 'dry_grey', 'runny', 'blistered')),
+            position TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE soda_inspections (
+            id INTEGER PRIMARY KEY,
+            session_id INTEGER NOT NULL REFERENCES soda_sessions(id),
+            corrosion_rating INTEGER NOT NULL
+                CHECK (corrosion_rating BETWEEN 0 AND 5),
+            wash_applied INTEGER NOT NULL DEFAULT 0
+                CHECK (wash_applied IN (0, 1)),
+            inspected_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4402,5 +4473,9 @@ TABLES = frozenset(
         "sig_siphons",
         "sig_draws",
         "sig_burnish_tests",
+        "soda_sessions",
+        "soda_introductions",
+        "soda_results",
+        "soda_inspections",
     }
 )
