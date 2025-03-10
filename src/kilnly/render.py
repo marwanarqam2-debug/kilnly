@@ -5903,3 +5903,61 @@ def terrasig_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['remaining_ml']} ml ready sig, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def sodafire_session_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['agent']} in {row['kiln_code']}"
+        f" ({row['kiln_fuel']}) cone {row['target_cone']},"
+        f" introduced {row['introduced_grams']}/"
+        f"{row['planned_charge_grams']} g"
+        f" ({int(row['charge_g_per_litre_tenths']) / 10:.1f} g/L),"
+        f" {row['results']} surfaces, corrosion {row['corrosion_rating']}"
+    )
+
+
+def sodafire_attention_line(row: dict[str, Any]) -> str:
+    return f"{sodafire_session_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def sodafire_intro_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['session_code']} intro {row['intro_no']} {row['method']}:"
+        f" {row['grams']} g at {row['temp_c']} C"
+        f" via {row['port'] or 'floor'}"
+    )
+
+
+def sodafire_result_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['session_code']} ({row['agent']}) {row['piece_label']}:"
+        f" {row['surface']} at {row['position'] or 'unrecorded position'}"
+    )
+
+
+def sodafire_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{a['agent']}: {a['sessions']} sessions," f" planned {a['planned_grams']} g"
+        for a in report["agents"]
+    ]
+    if not lines:
+        lines.append("no soda sessions")
+    lines.extend(
+        f"  surface {s['surface']}: {s['pieces']} pieces" for s in report["surfaces"]
+    )
+    lines.extend(
+        f"  kiln {c['kiln_code']}: corrosion avg {c['avg_corrosion']}/5"
+        f" worst {c['worst_corrosion']}/5 over {c['inspections']} inspections"
+        for c in report["corrosion"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def sodafire_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"soda sessions: {summary['sessions']} ({summary['planned']} planned,"
+        f" {summary['fired']} fired),"
+        f" {summary['introduced_grams']} g introduced, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
