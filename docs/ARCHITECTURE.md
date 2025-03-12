@@ -167,6 +167,8 @@ src/kilnly/
   handlers_ashwash.py  ashwash CLI handlers
   terrasig.py          terra sigillata levigation, siphons and burnish tests
   handlers_terrasig.py terrasig CLI handlers
+  sodafire.py          soda/salt vapour firing, introductions and corrosion
+  handlers_sodafire.py sodafire CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

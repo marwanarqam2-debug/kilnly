@@ -310,6 +310,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Terra sigillata** (`terrasig`): levigated sig batches checked for mix ratio and deflocculant dose, top-then-middle siphons after real settling time, ready only inside the SG 1.10-1.25 window, member draws and burnish-test sheen records.
 
+- **Soda vapour firing** (`sodafire`): soda/salt sessions in gas or wood kilns only (electric refused), wadding and ventilation gates, charge checked per litre of chamber, introductions logged by method/temperature/port, surface results per piece and corrosion inspection before the kiln fires again.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

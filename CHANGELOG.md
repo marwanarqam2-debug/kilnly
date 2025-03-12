@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.76.0] - 2023-12-24
+
+### Added
+
+- Soda and salt vapour firing sessions that refuse electric kilns, with wadding and ventilation gates and charge-per-litre limits
+- Timed introductions by method and temperature, per-piece surface results, and post-firing kiln corrosion inspection
+
 ## [0.75.0] - 2023-12-24
 
 ### Added
