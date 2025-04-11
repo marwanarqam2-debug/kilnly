@@ -4264,6 +4264,65 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v77: spray booths, spraying sessions and filter changes.
+    [
+        """
+        CREATE TABLE spray_booths (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            filter_type TEXT NOT NULL
+                CHECK (filter_type IN ('pleated', 'baffle', 'water_wash',
+                    'hepa')),
+            fan_cfm INTEGER NOT NULL CHECK (fan_cfm > 0),
+            filter_interval_minutes INTEGER NOT NULL
+                CHECK (filter_interval_minutes > 0),
+            filter_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (filter_minutes >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            installed_on TEXT,
+            last_filter_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE spray_sessions (
+            id INTEGER PRIMARY KEY,
+            booth_id INTEGER NOT NULL REFERENCES spray_booths(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            glaze_name TEXT NOT NULL,
+            gun TEXT NOT NULL
+                CHECK (gun IN ('hvlp', 'venturi', 'airbrush',
+                    'pressure_pot')),
+            pressure_bar_tenths INTEGER NOT NULL
+                CHECK (pressure_bar_tenths > 0),
+            sg_hundredths INTEGER NOT NULL
+                CHECK (sg_hundredths BETWEEN 100 AND 200),
+            coats INTEGER NOT NULL CHECK (coats BETWEEN 1 AND 10),
+            pieces INTEGER NOT NULL CHECK (pieces > 0),
+            minutes INTEGER NOT NULL CHECK (minutes > 0),
+            glaze_used_grams INTEGER NOT NULL CHECK (glaze_used_grams > 0),
+            reclaim_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (reclaim_grams >= 0),
+            respirator_checked INTEGER NOT NULL DEFAULT 0
+                CHECK (respirator_checked IN (0, 1)),
+            sprayed_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE spray_filter_changes (
+            id INTEGER PRIMARY KEY,
+            booth_id INTEGER NOT NULL REFERENCES spray_booths(id),
+            changed_on TEXT NOT NULL,
+            loaded_minutes INTEGER NOT NULL CHECK (loaded_minutes >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4477,5 +4536,8 @@ TABLES = frozenset(
         "soda_introductions",
         "soda_results",
         "soda_inspections",
+        "spray_booths",
+        "spray_sessions",
+        "spray_filter_changes",
     }
 )
