@@ -4323,6 +4323,64 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v78: wedging stations, sessions and surface renewals.
+    [
+        """
+        CREATE TABLE wedge_stations (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            surface TEXT NOT NULL
+                CHECK (surface IN ('canvas', 'plaster', 'wood', 'concrete')),
+            renewal_interval_grams INTEGER NOT NULL
+                CHECK (renewal_interval_grams > 0),
+            grams_since_renewal INTEGER NOT NULL DEFAULT 0
+                CHECK (grams_since_renewal >= 0),
+            wire_cutter INTEGER NOT NULL DEFAULT 1
+                CHECK (wire_cutter IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            installed_on TEXT,
+            last_renewal_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wedge_sessions (
+            id INTEGER PRIMARY KEY,
+            station_id INTEGER NOT NULL REFERENCES wedge_stations(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_name TEXT NOT NULL,
+            method TEXT NOT NULL
+                CHECK (method IN ('spiral', 'rams_head', 'cut_and_slam')),
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('throwing', 'handbuilding', 'slab')),
+            input_grams INTEGER NOT NULL CHECK (input_grams > 0),
+            output_grams INTEGER NOT NULL CHECK (output_grams > 0),
+            moisture_before_tenths INTEGER NOT NULL
+                CHECK (moisture_before_tenths BETWEEN 50 AND 450),
+            moisture_after_tenths INTEGER NOT NULL
+                CHECK (moisture_after_tenths BETWEEN 50 AND 450),
+            cuts INTEGER NOT NULL CHECK (cuts > 0),
+            air_pockets INTEGER NOT NULL DEFAULT 0
+                CHECK (air_pockets >= 0),
+            minutes INTEGER NOT NULL CHECK (minutes > 0),
+            wedged_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wedge_surface_renewals (
+            id INTEGER PRIMARY KEY,
+            station_id INTEGER NOT NULL REFERENCES wedge_stations(id),
+            renewed_on TEXT NOT NULL,
+            loaded_grams INTEGER NOT NULL CHECK (loaded_grams >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4539,5 +4597,8 @@ TABLES = frozenset(
         "spray_booths",
         "spray_sessions",
         "spray_filter_changes",
+        "wedge_stations",
+        "wedge_sessions",
+        "wedge_surface_renewals",
     }
 )
