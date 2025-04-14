@@ -5961,3 +5961,55 @@ def sodafire_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['introduced_grams']} g introduced, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def spraybooth_booth_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['filter_type']} filter {row['fan_cfm']} cfm,"
+        f" filter {int(row['filter_minutes']) // 60}/"
+        f"{int(row['filter_interval_minutes']) // 60} h,"
+        f" {row['sessions']} sessions, {row['pieces_sprayed']} pieces,"
+        f" reclaim {row['reclaim_pct']}%"
+    )
+
+
+def spraybooth_attention_line(row: dict[str, Any]) -> str:
+    return f"{spraybooth_booth_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def spraybooth_session_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['booth_code']} {row['sprayed_on']} {row['glaze_name']}"
+        f" via {row['gun']} at {int(row['pressure_bar_tenths']) / 10:.1f} bar"
+        f" SG {int(row['sg_hundredths']) / 100:.2f}: {row['coats']} coats"
+        f" on {row['pieces']} pieces in {row['minutes']} min,"
+        f" reclaim {row['reclaim_grams']} g"
+    )
+
+
+def spraybooth_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{b['code']}: {b['sessions']} sessions,"
+        f" {b['pieces_sprayed']} pieces, used {b['glaze_used_grams']} g,"
+        f" reclaim {b['reclaim_grams']} g ({b['reclaim_pct']}%),"
+        f" filter {b['filter_hours']} h"
+        for b in report["booths"]
+    ]
+    if not lines:
+        lines.append("no spray booths")
+    lines.extend(
+        f"  gun {g['gun']}: {g['sessions']} sessions, {g['pieces']} pieces"
+        for g in report["guns"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def spraybooth_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"spray booths: {summary['booths']} ({summary['active']} active),"
+        f" {summary['sessions']} sessions,"
+        f" {summary['pieces_sprayed']} pieces sprayed, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
