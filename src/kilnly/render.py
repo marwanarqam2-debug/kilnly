@@ -6013,3 +6013,61 @@ def spraybooth_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['pieces_sprayed']} pieces sprayed, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def wedging_station_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['surface']} surface,"
+        f" {int(row['grams_since_renewal']) // 1000}/"
+        f"{int(row['renewal_interval_grams']) // 1000} kg to renewal,"
+        f" {row['sessions']} sessions, {row['failed_checks']} failed checks"
+    )
+
+
+def wedging_attention_line(row: dict[str, Any]) -> str:
+    return f"{wedging_station_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def wedging_session_line(row: dict[str, Any]) -> str:
+    verdict = "ready" if row["ready"] else "needs more wedging"
+    return (
+        f"{row['station_code']} {row['wedged_on']} {row['clay_name']}"
+        f" via {row['method']} for {row['purpose']}:"
+        f" {row['output_grams']} g at"
+        f" {int(row['moisture_after_tenths']) / 10:.1f}% moisture,"
+        f" {row['air_pockets']} pockets in {row['cuts']} cuts, {verdict}"
+    )
+
+
+def wedging_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{s['code']}: {s['sessions']} sessions, {s['wedged_kg']} kg wedged,"
+        f" {s['failed_checks']} failed checks,"
+        f" {s['since_renewal_kg']} kg since renewal"
+        for s in report["stations"]
+    ]
+    if not lines:
+        lines.append("no wedging stations")
+    lines.extend(
+        f"  method {m['method']}: {m['sessions']} sessions,"
+        f" {m['pockets']} pockets found"
+        for m in report["methods"]
+    )
+    lines.extend(
+        f"  clay {c['clay_name']}: {c['sessions']} sessions,"
+        f" avg {c['avg_moisture_pct']}% moisture"
+        for c in report["clays"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def wedging_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"wedging stations: {summary['stations']}"
+        f" ({summary['active']} active), {summary['sessions']} sessions,"
+        f" {summary['wedged_grams']} g wedged,"
+        f" {summary['failed_checks']} failed checks, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
