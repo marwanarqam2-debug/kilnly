@@ -312,6 +312,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Soda vapour firing** (`sodafire`): soda/salt sessions in gas or wood kilns only (electric refused), wadding and ventilation gates, charge checked per litre of chamber, introductions logged by method/temperature/port, surface results per piece and corrosion inspection before the kiln fires again.
 
+- **Glaze spray booth** (`spraybooth`): booths with fan/filter registration, spraying sessions checked for gun pressure window, glaze gravity band and respirator, filter hours loaded by session minutes with a change-due lockout, and overspray reclaim tracked against glaze used.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

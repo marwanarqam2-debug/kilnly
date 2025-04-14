@@ -169,6 +169,8 @@ src/kilnly/
   handlers_terrasig.py terrasig CLI handlers
   sodafire.py          soda/salt vapour firing, introductions and corrosion
   handlers_sodafire.py sodafire CLI handlers
+  spraybooth.py        glaze spray booth, sessions and filter loading
+  handlers_spraybooth.py spraybooth CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

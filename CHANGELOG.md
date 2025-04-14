@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.77.0] - 2023-12-24
+
+### Added
+
+- Glaze spray booths with fan-capacity floor, per-gun pressure windows, spraying gravity band and a respirator gate
+- Filter loading by session minutes with change-due lockout, overspray reclaim accounting, attention, report and summary
+
 ## [0.76.0] - 2023-12-24
 
 ### Added
