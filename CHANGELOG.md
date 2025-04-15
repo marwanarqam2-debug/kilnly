@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.78.0] - 2023-12-24
+
+### Added
+
+- Wedging stations by surface (canvas/plaster/wood/concrete) with renewal intervals in kilograms wedged and wire-cutter flags
+- Sessions judged by purpose moisture bands, per-surface weight-loss ceilings, plaster-drying rule and derived air-pocket cut-check verdicts
+- Surface renewal gate, attention list, method/clay report and summary
+
 ## [0.77.0] - 2023-12-24
 
 ### Added

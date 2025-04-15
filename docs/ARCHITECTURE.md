@@ -171,6 +171,7 @@ src/kilnly/
   handlers_sodafire.py sodafire CLI handlers
   spraybooth.py        glaze spray booth, sessions and filter loading
   handlers_spraybooth.py spraybooth CLI handlers
+  wedging.py    wedging stations and sessions
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
