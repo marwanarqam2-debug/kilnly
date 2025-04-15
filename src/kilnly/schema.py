@@ -4381,6 +4381,61 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v79: kiln wash batches, shelf applications and inspections.
+    [
+        """
+        CREATE TABLE wash_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            alumina_tenths INTEGER NOT NULL
+                CHECK (alumina_tenths BETWEEN 0 AND 1000),
+            kaolin_tenths INTEGER NOT NULL
+                CHECK (kaolin_tenths BETWEEN 0 AND 1000),
+            silica_tenths INTEGER NOT NULL
+                CHECK (silica_tenths BETWEEN 0 AND 1000),
+            cone TEXT NOT NULL,
+            cone_rank INTEGER NOT NULL CHECK (cone_rank >= 0),
+            sg_hundredths INTEGER NOT NULL
+                CHECK (sg_hundredths BETWEEN 100 AND 200),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'contaminated', 'retired')),
+            mixed_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wash_applications (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES wash_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            shelf_code TEXT NOT NULL,
+            coats INTEGER NOT NULL CHECK (coats BETWEEN 2 AND 4),
+            dry_hours INTEGER NOT NULL CHECK (dry_hours > 0),
+            firings INTEGER NOT NULL DEFAULT 0 CHECK (firings >= 0),
+            applied_on TEXT NOT NULL,
+            ready_on TEXT NOT NULL,
+            retired_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE wash_inspections (
+            id INTEGER PRIMARY KEY,
+            application_id INTEGER NOT NULL
+                REFERENCES wash_applications(id),
+            result TEXT NOT NULL
+                CHECK (result IN ('sound', 'thin', 'flaking',
+                    'glaze_fused')),
+            firings_at_inspection INTEGER NOT NULL
+                CHECK (firings_at_inspection >= 0),
+            inspected_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4600,5 +4655,8 @@ TABLES = frozenset(
         "wedge_stations",
         "wedge_sessions",
         "wedge_surface_renewals",
+        "wash_batches",
+        "wash_applications",
+        "wash_inspections",
     }
 )
