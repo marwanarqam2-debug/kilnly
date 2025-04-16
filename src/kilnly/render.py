@@ -6071,3 +6071,67 @@ def wedging_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['failed_checks']} failed checks, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def kilnwash_batch_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']}, cone {row['cone']},"
+        f" alumina {int(row['alumina_tenths']) / 10:.1f}%"
+        f" kaolin {int(row['kaolin_tenths']) / 10:.1f}%"
+        f" silica {int(row['silica_tenths']) / 10:.1f}%,"
+        f" {row['live_coats']} live coats, {row['coat_firings']} coat firings"
+    )
+
+
+def kilnwash_attention_line(row: dict[str, Any]) -> str:
+    if "alumina_tenths" in row:
+        return f"{kilnwash_batch_line(row)} [{', '.join(row['reasons'])}]"
+    return (
+        f"shelf {row['shelf_code']} coat from {row['batch_code']}"
+        f" at {row['firings']} firings [{', '.join(row['reasons'])}]"
+    )
+
+
+def kilnwash_application_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['batch_code']} on shelf {row['shelf_code']}"
+        f" {row['applied_on']}: {row['coats']} coats,"
+        f" dried {row['dry_hours']} h, {row['firings']} firings"
+        + (f", retired {row['retired_on']}" if row.get("retired_on") else "")
+    )
+
+
+def kilnwash_inspection_line(row: dict[str, Any]) -> str:
+    verdict = "coat retired" if row["retired"] else "coat stays in service"
+    return (
+        f"shelf {row['shelf_code']} inspected {row['result']}"
+        f" at {row['firings']} firings: {verdict}"
+    )
+
+
+def kilnwash_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{b['code']}: cone {b['cone']}, {b['applications']} applications,"
+        f" {b['live_coats']} live coats, {b['coat_firings']} coat firings"
+        for b in report["batches"]
+    ]
+    if not lines:
+        lines.append("no wash batches")
+    lines.extend(
+        f"  shelf {s['shelf_code']}: {s['firings']} firings" f" since {s['applied_on']}"
+        for s in report["live_shelves"]
+    )
+    lines.extend(
+        f"  inspection {r['result']}: {r['inspections']}" for r in report["inspections"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def kilnwash_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"wash batches: {summary['batches']} ({summary['active']} active),"
+        f" {summary['applications']} applications,"
+        f" {summary['live_coats']} live coats, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
