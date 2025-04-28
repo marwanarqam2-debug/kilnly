@@ -4436,6 +4436,66 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v80: handbuilding forms, drape sessions and services.
+    [
+        """
+        CREATE TABLE hand_forms (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('hump', 'slump', 'drape', 'press')),
+            material TEXT NOT NULL
+                CHECK (material IN ('foam', 'wood', 'plaster', 'bisque')),
+            diameter_mm INTEGER NOT NULL CHECK (diameter_mm > 0),
+            depth_mm INTEGER NOT NULL CHECK (depth_mm > 0),
+            service_interval_uses INTEGER NOT NULL
+                CHECK (service_interval_uses > 0),
+            uses_since_service INTEGER NOT NULL DEFAULT 0
+                CHECK (uses_since_service >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_service_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE form_sessions (
+            id INTEGER PRIMARY KEY,
+            form_id INTEGER NOT NULL REFERENCES hand_forms(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_name TEXT NOT NULL,
+            slab_thickness_mm INTEGER NOT NULL
+                CHECK (slab_thickness_mm > 0),
+            moisture_tenths INTEGER NOT NULL
+                CHECK (moisture_tenths BETWEEN 50 AND 450),
+            shrinkage_tenths INTEGER NOT NULL
+                CHECK (shrinkage_tenths BETWEEN 0 AND 250),
+            finished_diameter_mm INTEGER NOT NULL
+                CHECK (finished_diameter_mm > 0),
+            release_agent TEXT NOT NULL
+                CHECK (release_agent IN ('none', 'cornstarch', 'talc',
+                    'canvas', 'plastic')),
+            dwell_hours INTEGER NOT NULL CHECK (dwell_hours > 0),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('clean', 'cracked', 'warped', 'stuck')),
+            laid_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE form_services (
+            id INTEGER PRIMARY KEY,
+            form_id INTEGER NOT NULL REFERENCES hand_forms(id),
+            serviced_on TEXT NOT NULL,
+            uses_at_service INTEGER NOT NULL CHECK (uses_at_service >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4658,5 +4718,8 @@ TABLES = frozenset(
         "wash_batches",
         "wash_applications",
         "wash_inspections",
+        "hand_forms",
+        "form_sessions",
+        "form_services",
     }
 )
