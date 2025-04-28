@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.79.0] - 2023-12-24
+
+### Added
+
+- Kiln wash batches with alumina/kaolin/silica recipes in exact tenths summing to 100, high-fire alumina floor and gravity band
+- Shelf applications in two to four thin coats with minimum drying, one live coat per shelf, stale/contaminated batch gates
+- Cone-checked firing counts per coat, inspections retiring flaking or glaze-fused coats, attention/report/summary
+
 ## [0.78.0] - 2023-12-24
 
 ### Added

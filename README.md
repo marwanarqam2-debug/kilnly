@@ -314,6 +314,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Glaze spray booth** (`spraybooth`): booths with fan/filter registration, spraying sessions checked for gun pressure window, glaze gravity band and respirator, filter hours loaded by session minutes with a change-due lockout, and overspray reclaim tracked against glaze used.
 
+- **Kiln wash**: recipe batches with alumina floor, shelf coats with drying and cone rules, flaking inspections and report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

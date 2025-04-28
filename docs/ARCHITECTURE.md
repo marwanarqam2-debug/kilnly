@@ -172,6 +172,7 @@ src/kilnly/
   spraybooth.py        glaze spray booth, sessions and filter loading
   handlers_spraybooth.py spraybooth CLI handlers
   wedging.py    wedging stations and sessions
+  kilnwash.py    kiln wash batches and coats
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
