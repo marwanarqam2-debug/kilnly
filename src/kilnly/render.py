@@ -6135,3 +6135,62 @@ def kilnwash_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['live_coats']} live coats, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def forms_form_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['material']} {row['kind']} {row['diameter_mm']}x"
+        f"{row['depth_mm']} mm, {row['sessions']} drapes,"
+        f" success {row['success_pct']}%,"
+        f" {row['uses_since_service']}/{row['service_interval_uses']}"
+        " uses to service"
+    )
+
+
+def forms_attention_line(row: dict[str, Any]) -> str:
+    return f"{forms_form_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def forms_session_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['form_code']} {row['laid_on']} {row['clay_name']}:"
+        f" {row['slab_thickness_mm']} mm slab at"
+        f" {int(row['moisture_tenths']) / 10:.1f}% moisture,"
+        f" {row['dwell_hours']} h dwell, {row['outcome']},"
+        f" finished {row['finished_diameter_mm']} mm"
+    )
+
+
+def forms_size_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']}: form {row['form_diameter_mm']}x"
+        f"{row['form_depth_mm']} mm at {row['shrinkage_pct']}% shrinkage"
+        f" finishes {row['finished_diameter_mm']}x"
+        f"{row['finished_depth_mm']} mm"
+    )
+
+
+def forms_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{f['code']}: {f['material']} {f['kind']}, {f['sessions']} drapes,"
+        f" success {f['success_pct']}%,"
+        f" {f['uses_since_service']} uses since service"
+        for f in report["forms"]
+    ]
+    if not lines:
+        lines.append("no forms")
+    lines.extend(
+        f"  outcome {o['outcome']}: {o['sessions']}" for o in report["outcomes"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def forms_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"forms: {summary['forms']} ({summary['active']} active),"
+        f" {summary['sessions']} drapes,"
+        f" {summary['clean_sessions']} clean, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
