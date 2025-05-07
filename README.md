@@ -316,6 +316,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Kiln wash**: recipe batches with alumina floor, shelf coats with drying and cone rules, flaking inspections and report.
 
+- **Forms**: hump/slump/drape forms with slab-thickness, dwell and shrinkage rules, service gate and success report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

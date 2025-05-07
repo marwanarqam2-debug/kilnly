@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.80.0] - 2023-12-24
+
+### Added
+
+- Handbuilding forms (hump/slump/drape/press) by material with diameter/depth geometry checks and use-count service intervals
+- Drape sessions judged by slab thickness against form depth, moisture band, per-material dwell windows and foam release rules, with computed finished size after shrinkage
+- Service gate, success-rate attention/report and summary
+
 ## [0.79.0] - 2023-12-24
 
 ### Added

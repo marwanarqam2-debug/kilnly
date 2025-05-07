@@ -173,6 +173,7 @@ src/kilnly/
   handlers_spraybooth.py spraybooth CLI handlers
   wedging.py    wedging stations and sessions
   kilnwash.py    kiln wash batches and coats
+  forms.py    handbuilding forms and drapes
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
