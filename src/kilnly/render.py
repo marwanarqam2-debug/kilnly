@@ -6194,3 +6194,66 @@ def forms_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['clean_sessions']} clean, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def chucks_chuck_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['material']} {row['kind']} {row['diameter_mm']}x"
+        f"{row['height_mm']} mm, {row['sessions']} trims,"
+        f" success {row['success_pct']}%,"
+        f" {row['uses_since_service']}/{row['service_interval_uses']}"
+        " uses to service"
+    )
+
+
+def chucks_attention_line(row: dict[str, Any]) -> str:
+    return f"{chucks_chuck_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def chucks_session_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['chuck_code']} {row['trimmed_on']} {row['ware_form']}:"
+        f" {row['rim_diameter_mm']} mm rim at"
+        f" {int(row['moisture_tenths']) / 10:.1f}% moisture,"
+        f" {row['tool']} tool, {row['foot']} foot"
+        f" {row['foot_depth_mm']} mm, {row['shavings_grams']} g in"
+        f" {row['minutes']} min, {row['outcome']}"
+    )
+
+
+def chucks_fit_line(row: dict[str, Any]) -> str:
+    verdict = "fits" if row["fits"] else "does not fit"
+    return (
+        f"{row['code']}: {row['rim_diameter_mm']} mm rim is"
+        f" {row['rim_pct_of_chuck']}% of the"
+        f" {row['chuck_diameter_mm']} mm {row['kind']} chuck"
+        f" (window {row['window_low_pct']}-{row['window_high_pct']}%)"
+        f" -- {verdict}"
+    )
+
+
+def chucks_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{c['code']}: {c['material']} {c['kind']}, {c['sessions']} trims,"
+        f" success {c['success_pct']}%, {c['shavings_grams']} g shavings,"
+        f" {c['uses_since_service']} uses since service"
+        for c in report["chucks"]
+    ]
+    if not lines:
+        lines.append("no chucks")
+    lines.extend(
+        f"  outcome {o['outcome']}: {o['sessions']}" for o in report["outcomes"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def chucks_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"chucks: {summary['chucks']} ({summary['active']} active),"
+        f" {summary['sessions']} trims,"
+        f" {summary['clean_sessions']} clean,"
+        f" {summary['shavings_grams']} g shavings, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
