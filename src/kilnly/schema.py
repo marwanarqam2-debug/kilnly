@@ -4496,6 +4496,69 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v81: trimming chucks, trim sessions and services.
+    [
+        """
+        CREATE TABLE trim_chucks (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('cylinder', 'cone', 'pad', 'grip')),
+            material TEXT NOT NULL
+                CHECK (material IN ('clay', 'foam', 'rubber', 'wood')),
+            diameter_mm INTEGER NOT NULL CHECK (diameter_mm > 0),
+            height_mm INTEGER NOT NULL CHECK (height_mm > 0),
+            service_interval_uses INTEGER NOT NULL
+                CHECK (service_interval_uses > 0),
+            uses_since_service INTEGER NOT NULL DEFAULT 0
+                CHECK (uses_since_service >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_service_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE trim_sessions (
+            id INTEGER PRIMARY KEY,
+            chuck_id INTEGER NOT NULL REFERENCES trim_chucks(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            ware_form TEXT NOT NULL,
+            rim_diameter_mm INTEGER NOT NULL
+                CHECK (rim_diameter_mm > 0),
+            moisture_tenths INTEGER NOT NULL
+                CHECK (moisture_tenths BETWEEN 50 AND 450),
+            tool TEXT NOT NULL
+                CHECK (tool IN ('loop', 'wire', 'knife', 'sponge')),
+            foot TEXT NOT NULL
+                CHECK (foot IN ('flat', 'foot_ring', 'bevel',
+                    'recessed')),
+            foot_depth_mm INTEGER NOT NULL
+                CHECK (foot_depth_mm BETWEEN 0 AND 30),
+            shavings_grams INTEGER NOT NULL
+                CHECK (shavings_grams >= 0),
+            minutes INTEGER NOT NULL CHECK (minutes > 0),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('clean', 'chattered',
+                    'through_wall', 'off_center', 'cracked')),
+            trimmed_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE trim_services (
+            id INTEGER PRIMARY KEY,
+            chuck_id INTEGER NOT NULL REFERENCES trim_chucks(id),
+            serviced_on TEXT NOT NULL,
+            uses_at_service INTEGER NOT NULL CHECK (uses_at_service >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4721,5 +4784,8 @@ TABLES = frozenset(
         "hand_forms",
         "form_sessions",
         "form_services",
+        "trim_chucks",
+        "trim_sessions",
+        "trim_services",
     }
 )
