@@ -174,6 +174,8 @@ src/kilnly/
   wedging.py    wedging stations and sessions
   kilnwash.py    kiln wash batches and coats
   forms.py    handbuilding forms and drapes
+  chucks.py    trimming chucks and sessions
+  handlers_chucks.py chucks CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.81.0] - 2023-12-24
+
+### Added
+
+- Trimming chucks (cylinder/cone/pad/grip) by material with geometry rules and use-count service intervals
+- Trimming sessions judged by per-kind rim fit windows, leather-hard moisture band, foot depth, shavings rate and tool rules
+- Service gate, success-rate attention/report and summary
+
 ## [0.80.0] - 2023-12-24
 
 ### Added
