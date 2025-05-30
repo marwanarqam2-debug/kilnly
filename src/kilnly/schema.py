@@ -4559,6 +4559,73 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v82: pit firing sites, firings and cleanings.
+    [
+        """
+        CREATE TABLE pit_sites (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('pit', 'trench', 'barrel')),
+            lining TEXT NOT NULL
+                CHECK (lining IN ('none', 'brick', 'sand', 'steel')),
+            diameter_mm INTEGER NOT NULL CHECK (diameter_mm > 0),
+            depth_mm INTEGER NOT NULL CHECK (depth_mm > 0),
+            clearance_m INTEGER NOT NULL CHECK (clearance_m >= 0),
+            capacity_pieces INTEGER NOT NULL
+                CHECK (capacity_pieces > 0),
+            cleaning_interval_firings INTEGER NOT NULL
+                CHECK (cleaning_interval_firings > 0),
+            firings_since_cleaning INTEGER NOT NULL DEFAULT 0
+                CHECK (firings_since_cleaning >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_cleaned_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE pit_firings (
+            id INTEGER PRIMARY KEY,
+            site_id INTEGER NOT NULL REFERENCES pit_sites(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            fuel TEXT NOT NULL
+                CHECK (fuel IN ('wood', 'sawdust', 'straw',
+                    'charcoal', 'mixed')),
+            fuel_kg_tenths INTEGER NOT NULL
+                CHECK (fuel_kg_tenths > 0),
+            pieces INTEGER NOT NULL CHECK (pieces > 0),
+            ware_use TEXT NOT NULL
+                CHECK (ware_use IN ('decorative', 'garden', 'food')),
+            peak_temp_c INTEGER NOT NULL CHECK (peak_temp_c > 0),
+            duration_hours INTEGER NOT NULL
+                CHECK (duration_hours > 0),
+            weather TEXT NOT NULL
+                CHECK (weather IN ('dry', 'damp', 'rain')),
+            wind TEXT NOT NULL
+                CHECK (wind IN ('calm', 'light', 'strong')),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('flashed', 'smoked',
+                    'flashed_smoked', 'cracked', 'underfired')),
+            fired_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE pit_cleanings (
+            id INTEGER PRIMARY KEY,
+            site_id INTEGER NOT NULL REFERENCES pit_sites(id),
+            cleaned_on TEXT NOT NULL,
+            firings_at_cleaning INTEGER NOT NULL
+                CHECK (firings_at_cleaning >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4787,5 +4854,8 @@ TABLES = frozenset(
         "trim_chucks",
         "trim_sessions",
         "trim_services",
+        "pit_sites",
+        "pit_firings",
+        "pit_cleanings",
     }
 )
