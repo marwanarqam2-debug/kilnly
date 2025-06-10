@@ -6257,3 +6257,65 @@ def chucks_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['shavings_grams']} g shavings, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def pitfire_site_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['lining']} {row['kind']} {row['diameter_mm']}x"
+        f"{row['depth_mm']} mm, {row['clearance_m']} m clearance,"
+        f" {row['firings']} firings, {row['pieces_fired']} pieces,"
+        f" success {row['success_pct']}%,"
+        f" {row['firings_since_cleaning']}/"
+        f"{row['cleaning_interval_firings']} firings to cleaning"
+    )
+
+
+def pitfire_attention_line(row: dict[str, Any]) -> str:
+    return f"{pitfire_site_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def pitfire_firing_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['site_code']} {row['fired_on']}: {row['pieces']}"
+        f" {row['ware_use']} pieces in"
+        f" {int(row['fuel_kg_tenths']) / 10:.1f} kg {row['fuel']},"
+        f" peak {row['peak_temp_c']} C over"
+        f" {row['duration_hours']} h, {row['weather']},"
+        f" {row['wind']} wind, {row['outcome']}"
+    )
+
+
+def pitfire_load_line(row: dict[str, Any]) -> str:
+    verdict = "fits" if row["fits"] else "does not fit"
+    return (
+        f"{row['code']}: {row['pieces']} pieces is"
+        f" {row['fill_pct']}% of the {row['capacity_pieces']} piece"
+        f" {row['kind']} capacity -- {verdict}"
+    )
+
+
+def pitfire_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{s['code']}: {s['lining']} {s['kind']}, {s['firings']} firings,"
+        f" {s['pieces_fired']} pieces, success {s['success_pct']}%,"
+        f" {s['firings_since_cleaning']} firings since cleaning"
+        for s in report["sites"]
+    ]
+    if not lines:
+        lines.append("no sites")
+    lines.extend(
+        f"  outcome {o['outcome']}: {o['firings']} firings," f" {o['pieces']} pieces"
+        for o in report["outcomes"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def pitfire_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"pit sites: {summary['sites']} ({summary['active']} active),"
+        f" {summary['firings']} firings,"
+        f" {summary['pieces_fired']} pieces fired, attention"
+        f" {', '.join(summary['attention']) or 'none'}"
+    )
