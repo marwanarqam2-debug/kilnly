@@ -4690,6 +4690,73 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v84: pugmills, pug runs and mill services.
+    [
+        """
+        CREATE TABLE pugmills (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            barrel_mm INTEGER NOT NULL CHECK (barrel_mm > 0),
+            motor_kw_tenths INTEGER NOT NULL
+                CHECK (motor_kw_tenths > 0),
+            deairing INTEGER NOT NULL DEFAULT 0
+                CHECK (deairing IN (0, 1)),
+            max_throughput_kg_h INTEGER NOT NULL
+                CHECK (max_throughput_kg_h > 0),
+            service_interval_kg_tenths INTEGER NOT NULL
+                CHECK (service_interval_kg_tenths > 0),
+            kg_since_service_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (kg_since_service_tenths >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_service_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE pug_runs (
+            id INTEGER PRIMARY KEY,
+            mill_id INTEGER NOT NULL REFERENCES pugmills(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_name TEXT NOT NULL,
+            input_kg_tenths INTEGER NOT NULL
+                CHECK (input_kg_tenths > 0),
+            input_moisture_tenths INTEGER NOT NULL
+                CHECK (input_moisture_tenths BETWEEN 50 AND 600),
+            output_kg_tenths INTEGER NOT NULL
+                CHECK (output_kg_tenths > 0),
+            output_moisture_tenths INTEGER NOT NULL
+                CHECK (output_moisture_tenths BETWEEN 50 AND 600),
+            vacuum_kpa_tenths INTEGER NOT NULL
+                CHECK (vacuum_kpa_tenths BETWEEN 0 AND 950),
+            minutes INTEGER NOT NULL CHECK (minutes > 0),
+            air_pockets INTEGER NOT NULL CHECK (air_pockets >= 0),
+            recovery_pct INTEGER NOT NULL
+                CHECK (recovery_pct BETWEEN 0 AND 200),
+            throughput_kg_h INTEGER NOT NULL
+                CHECK (throughput_kg_h >= 0),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('smooth', 'laminated',
+                    'air_pockets', 'too_wet', 'too_dry')),
+            ran_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE pug_services (
+            id INTEGER PRIMARY KEY,
+            mill_id INTEGER NOT NULL REFERENCES pugmills(id),
+            serviced_on TEXT NOT NULL,
+            kg_at_service_tenths INTEGER NOT NULL
+                CHECK (kg_at_service_tenths >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4924,5 +4991,8 @@ TABLES = frozenset(
         "filter_presses",
         "press_cycles",
         "press_services",
+        "pugmills",
+        "pug_runs",
+        "pug_services",
     }
 )
