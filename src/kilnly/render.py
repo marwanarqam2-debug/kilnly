@@ -6381,3 +6381,70 @@ def filterpress_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['firm_cycles']} firm, {summary['cake_kg']} kg cake,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def pugmill_mill_line(row: dict[str, Any]) -> str:
+    kind = "de-airing" if row["deairing"] else "plain"
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['barrel_mm']} mm barrel, {kind},"
+        f" {int(row['motor_kw_tenths']) / 10:.1f} kW,"
+        f" max {row['max_throughput_kg_h']} kg/h,"
+        f" {row['runs']} runs, smooth {row['success_pct']}%,"
+        f" {int(row['kg_since_service_tenths']) / 10:.1f}/"
+        f"{int(row['service_interval_kg_tenths']) / 10:.1f} kg"
+        " to service"
+    )
+
+
+def pugmill_attention_line(row: dict[str, Any]) -> str:
+    return f"{pugmill_mill_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def pugmill_run_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['mill_code']} {row['ran_on']} {row['clay_name']}:"
+        f" {int(row['input_kg_tenths']) / 10:.1f} kg at"
+        f" {int(row['input_moisture_tenths']) / 10:.1f}% in,"
+        f" {int(row['output_kg_tenths']) / 10:.1f} kg at"
+        f" {int(row['output_moisture_tenths']) / 10:.1f}% out,"
+        f" vacuum {int(row['vacuum_kpa_tenths']) / 10:.1f} kPa,"
+        f" {row['throughput_kg_h']} kg/h,"
+        f" {row['air_pockets']} pockets, {row['outcome']}"
+    )
+
+
+def pugmill_expected_line(row: dict[str, Any]) -> str:
+    return (
+        f"expected: {row['input_kg']} kg at"
+        f" {row['input_moisture_pct']}% moisture carries"
+        f" {row['dry_clay_kg']} kg dry clay, making"
+        f" {row['expected_output_kg']} kg of log at"
+        f" {row['output_moisture_pct']}% moisture"
+    )
+
+
+def pugmill_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{m['code']}: {m['barrel_mm']} mm barrel,"
+        f" {'de-airing' if m['deairing'] else 'plain'},"
+        f" {m['runs']} runs, smooth {m['success_pct']}%,"
+        f" {m['output_kg']} kg pugged,"
+        f" {m['kg_since_service']} kg since service"
+        for m in report["mills"]
+    ]
+    if not lines:
+        lines.append("no mills")
+    lines.extend(f"  outcome {o['outcome']}: {o['runs']}" for o in report["outcomes"])
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def pugmill_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"pugmills: {summary['mills']}"
+        f" ({summary['active']} active), {summary['runs']} runs,"
+        f" {summary['smooth_runs']} smooth,"
+        f" {summary['output_kg']} kg pugged,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
