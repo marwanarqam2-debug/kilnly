@@ -180,6 +180,8 @@ src/kilnly/
   handlers_pitfire.py pitfire CLI handlers
   filterpress.py    filter presses and pressing cycles
   handlers_filterpress.py filterpress CLI handlers
+  pugmill.py    pugmills and pugging runs
+  handlers_pugmill.py pugmill CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

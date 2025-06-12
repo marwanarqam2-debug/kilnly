@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.84.0] - 2023-12-24
+
+### Added
+
+- Pugmills by barrel diameter, motor, de-airing chamber and rated throughput, with specification rules for vacuum power, large plain barrels and feed rate
+- Pugging runs judged by plastic moisture window, moisture-shift limit, mass balance and recovery, throughput ceiling, working-vacuum and smooth-log honesty against counted air pockets
+- Kilogram service gate, success-rate attention/report and summary
+
 ## [0.83.0] - 2023-12-24
 
 ### Added

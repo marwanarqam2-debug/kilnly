@@ -324,6 +324,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Filter presses**: register by plates, plate size, pressure ceiling and cloth; cycles judged by solids band, cake moisture, mass balance and recovery, with a cloth service gate and success-rate report.
 
+- **Pugmills**: register by barrel, motor, de-airing chamber and throughput rating; runs judged by moisture window and shift, mass balance, vacuum and air-pocket honesty, with a kilogram service gate and success-rate report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
