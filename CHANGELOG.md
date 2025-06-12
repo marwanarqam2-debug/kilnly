@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.82.0] - 2023-12-24
+
+### Added
+
+- Pit firing sites (pit/trench/barrel) with lining, clearance and floor-area capacity rules
+- Firings judged by load fit, fuel per piece, peak-temperature band and duration, weather and wind gates, food ware refused
+- Cleaning gate, success-rate attention/report and summary
+
 ## [0.81.0] - 2023-12-24
 
 ### Added

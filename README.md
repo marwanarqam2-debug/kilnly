@@ -320,6 +320,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Chucks**: trimming chucks with rim-fit windows, leather-hard band, foot and shavings rules, service gate and success report.
 
+- **Pitfire**: pit/trench/barrel sites with clearance, load, weather and temperature rules, cleaning gate and success report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

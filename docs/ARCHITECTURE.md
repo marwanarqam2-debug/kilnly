@@ -176,6 +176,8 @@ src/kilnly/
   forms.py    handbuilding forms and drapes
   chucks.py    trimming chucks and sessions
   handlers_chucks.py chucks CLI handlers
+  pitfire.py    pit firing sites and firings
+  handlers_pitfire.py pitfire CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
