@@ -6319,3 +6319,65 @@ def pitfire_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['pieces_fired']} pieces fired, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def filterpress_press_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['plates']} plates of {row['plate_mm']} mm,"
+        f" {row['cloth']} cloth, max"
+        f" {int(row['max_pressure_tenths']) / 10:.1f} bar,"
+        f" {row['cycles']} cycles, firm {row['success_pct']}%,"
+        f" {row['cycles_since_service']}/"
+        f"{row['service_interval_cycles']} cycles to service"
+    )
+
+
+def filterpress_attention_line(row: dict[str, Any]) -> str:
+    return f"{filterpress_press_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def filterpress_cycle_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['press_code']} {row['pressed_on']} {row['clay_name']}:"
+        f" {int(row['slurry_litres_tenths']) / 10:.1f} L at"
+        f" {int(row['solids_tenths']) / 10:.1f}% solids,"
+        f" {int(row['pressure_tenths']) / 10:.1f} bar for"
+        f" {row['minutes']} min, cake"
+        f" {int(row['cake_kg_tenths']) / 10:.1f} kg at"
+        f" {int(row['cake_moisture_tenths']) / 10:.1f}% moisture,"
+        f" recovery {row['recovery_pct']}%, {row['outcome']}"
+    )
+
+
+def filterpress_expected_line(row: dict[str, Any]) -> str:
+    return (
+        f"expected: {row['slurry_litres']} L at {row['solids_pct']}%"
+        f" solids carries {row['dry_clay_kg']} kg dry clay,"
+        f" making {row['expected_cake_kg']} kg of cake at"
+        f" {row['cake_moisture_pct']}% moisture"
+    )
+
+
+def filterpress_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{p['code']}: {p['plates']} plates, {p['cloth']} cloth,"
+        f" {p['cycles']} cycles, firm {p['success_pct']}%,"
+        f" {p['cake_kg']} kg cake,"
+        f" {p['cycles_since_service']} cycles since service"
+        for p in report["presses"]
+    ]
+    if not lines:
+        lines.append("no presses")
+    lines.extend(f"  outcome {o['outcome']}: {o['cycles']}" for o in report["outcomes"])
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def filterpress_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"filter presses: {summary['presses']}"
+        f" ({summary['active']} active), {summary['cycles']} cycles,"
+        f" {summary['firm_cycles']} firm, {summary['cake_kg']} kg cake,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
