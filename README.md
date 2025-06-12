@@ -322,6 +322,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Pitfire**: pit/trench/barrel sites with clearance, load, weather and temperature rules, cleaning gate and success report.
 
+- **Filter presses**: register by plates, plate size, pressure ceiling and cloth; cycles judged by solids band, cake moisture, mass balance and recovery, with a cloth service gate and success-rate report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

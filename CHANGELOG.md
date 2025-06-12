@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.83.0] - 2023-12-24
+
+### Added
+
+- Filter presses by plate count, plate size, pressure ceiling and cloth, with cotton refused on large presses
+- Pressing cycles judged by pumpable solids band, pressure ceiling, minutes per plate, cake-moisture plastic window, firm-cake honesty and solids mass balance with recovery floor
+- Cloth service gate, success-rate attention/report and summary
+
 ## [0.82.0] - 2023-12-24
 
 ### Added

@@ -178,6 +178,8 @@ src/kilnly/
   handlers_chucks.py chucks CLI handlers
   pitfire.py    pit firing sites and firings
   handlers_pitfire.py pitfire CLI handlers
+  filterpress.py    filter presses and pressing cycles
+  handlers_filterpress.py filterpress CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
