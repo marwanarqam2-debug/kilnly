@@ -4626,6 +4626,70 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v83: filter presses, press cycles and cloth services.
+    [
+        """
+        CREATE TABLE filter_presses (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            plates INTEGER NOT NULL CHECK (plates > 0),
+            plate_mm INTEGER NOT NULL CHECK (plate_mm > 0),
+            max_pressure_tenths INTEGER NOT NULL
+                CHECK (max_pressure_tenths > 0),
+            cloth TEXT NOT NULL
+                CHECK (cloth IN ('cotton', 'polypropylene',
+                    'canvas')),
+            service_interval_cycles INTEGER NOT NULL
+                CHECK (service_interval_cycles > 0),
+            cycles_since_service INTEGER NOT NULL DEFAULT 0
+                CHECK (cycles_since_service >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_service_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE press_cycles (
+            id INTEGER PRIMARY KEY,
+            press_id INTEGER NOT NULL REFERENCES filter_presses(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_name TEXT NOT NULL,
+            slurry_litres_tenths INTEGER NOT NULL
+                CHECK (slurry_litres_tenths > 0),
+            solids_tenths INTEGER NOT NULL
+                CHECK (solids_tenths BETWEEN 50 AND 900),
+            pressure_tenths INTEGER NOT NULL
+                CHECK (pressure_tenths > 0),
+            minutes INTEGER NOT NULL CHECK (minutes > 0),
+            cake_kg_tenths INTEGER NOT NULL
+                CHECK (cake_kg_tenths > 0),
+            cake_moisture_tenths INTEGER NOT NULL
+                CHECK (cake_moisture_tenths BETWEEN 50 AND 600),
+            recovery_pct INTEGER NOT NULL
+                CHECK (recovery_pct BETWEEN 0 AND 200),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('firm', 'soft', 'cracked',
+                    'cloth_blinded')),
+            pressed_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE press_services (
+            id INTEGER PRIMARY KEY,
+            press_id INTEGER NOT NULL REFERENCES filter_presses(id),
+            serviced_on TEXT NOT NULL,
+            cycles_at_service INTEGER NOT NULL
+                CHECK (cycles_at_service >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4857,5 +4921,8 @@ TABLES = frozenset(
         "pit_sites",
         "pit_firings",
         "pit_cleanings",
+        "filter_presses",
+        "press_cycles",
+        "press_services",
     }
 )
