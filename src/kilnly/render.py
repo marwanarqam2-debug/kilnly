@@ -6448,3 +6448,67 @@ def pugmill_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['output_kg']} kg pugged,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def blunger_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['tank_litres']} L tank, {row['blade']},"
+        f" {int(row['motor_kw_tenths']) / 10:.1f} kW, max"
+        f" {int(row['max_solids_tenths']) / 10:.1f}% solids,"
+        f" {row['batches']} batches, smooth {row['success_pct']}%,"
+        f" {row['batches_since_service']}/"
+        f"{row['service_interval_batches']} batches to service"
+    )
+
+
+def blunger_attention_line(row: dict[str, Any]) -> str:
+    return f"{blunger_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def blunger_batch_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['blunger_code']} {row['batched_on']} {row['clay_name']}:"
+        f" {int(row['dry_kg_tenths']) / 10:.1f} kg dry in"
+        f" {int(row['water_litres_tenths']) / 10:.1f} L water,"
+        f" {int(row['solids_tenths']) / 10:.1f}% solids, SG"
+        f" {int(row['specific_gravity_hundredths']) / 100:.2f},"
+        f" dose {int(row['dose_g_per_kg_tenths']) / 10:.1f} g/kg,"
+        f" residue {int(row['sieve_residue_tenths']) / 10:.1f}%,"
+        f" {row['outcome']}"
+    )
+
+
+def blunger_expected_line(row: dict[str, Any]) -> str:
+    return (
+        f"expected: {row['dry_kg']} kg dry clay at"
+        f" {row['solids_pct']}% solids wants {row['water_litres']} L"
+        f" of water, reading SG {row['expected_specific_gravity']}"
+    )
+
+
+def blunger_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{b['code']}: {b['tank_litres']} L tank, {b['blade']},"
+        f" {b['batches']} batches, smooth {b['success_pct']}%,"
+        f" {b['dry_kg']} kg dry clay,"
+        f" {b['batches_since_service']} batches since service"
+        for b in report["blungers"]
+    ]
+    if not lines:
+        lines.append("no blungers")
+    lines.extend(
+        f"  outcome {o['outcome']}: {o['batches']}" for o in report["outcomes"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def blunger_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"blungers: {summary['blungers']}"
+        f" ({summary['active']} active), {summary['batches']} batches,"
+        f" {summary['smooth_batches']} smooth,"
+        f" {summary['dry_kg']} kg dry clay,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
