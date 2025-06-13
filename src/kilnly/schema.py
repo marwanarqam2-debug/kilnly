@@ -4757,6 +4757,71 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v85: blungers, blunge batches and blunger services.
+    [
+        """
+        CREATE TABLE blungers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            tank_litres INTEGER NOT NULL CHECK (tank_litres > 0),
+            blade TEXT NOT NULL
+                CHECK (blade IN ('propeller', 'paddle')),
+            motor_kw_tenths INTEGER NOT NULL
+                CHECK (motor_kw_tenths > 0),
+            max_solids_tenths INTEGER NOT NULL
+                CHECK (max_solids_tenths BETWEEN 100 AND 900),
+            service_interval_batches INTEGER NOT NULL
+                CHECK (service_interval_batches > 0),
+            batches_since_service INTEGER NOT NULL DEFAULT 0
+                CHECK (batches_since_service >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_service_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE blunge_batches (
+            id INTEGER PRIMARY KEY,
+            blunger_id INTEGER NOT NULL REFERENCES blungers(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_name TEXT NOT NULL,
+            dry_kg_tenths INTEGER NOT NULL CHECK (dry_kg_tenths > 0),
+            water_litres_tenths INTEGER NOT NULL
+                CHECK (water_litres_tenths > 0),
+            deflocculant_g INTEGER NOT NULL
+                CHECK (deflocculant_g >= 0),
+            minutes INTEGER NOT NULL CHECK (minutes > 0),
+            specific_gravity_hundredths INTEGER NOT NULL
+                CHECK (specific_gravity_hundredths BETWEEN 100 AND 200),
+            sieve_residue_tenths INTEGER NOT NULL
+                CHECK (sieve_residue_tenths >= 0),
+            solids_tenths INTEGER NOT NULL
+                CHECK (solids_tenths BETWEEN 50 AND 900),
+            dose_g_per_kg_tenths INTEGER NOT NULL
+                CHECK (dose_g_per_kg_tenths >= 0),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('smooth', 'lumpy',
+                    'over_deflocculated', 'settled')),
+            batched_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE blunger_services (
+            id INTEGER PRIMARY KEY,
+            blunger_id INTEGER NOT NULL REFERENCES blungers(id),
+            serviced_on TEXT NOT NULL,
+            batches_at_service INTEGER NOT NULL
+                CHECK (batches_at_service >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -4994,5 +5059,8 @@ TABLES = frozenset(
         "pugmills",
         "pug_runs",
         "pug_services",
+        "blungers",
+        "blunge_batches",
+        "blunger_services",
     }
 )
