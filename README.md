@@ -326,6 +326,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Pugmills**: register by barrel, motor, de-airing chamber and throughput rating; runs judged by moisture window and shift, mass balance, vacuum and air-pocket honesty, with a kilogram service gate and success-rate report.
 
+- **Blungers**: register by tank, blade, motor and solids ceiling; batches judged by computed solids, specific-gravity consistency, deflocculant dose, mixing time and sieve residue, with a service gate and success-rate report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

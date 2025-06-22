@@ -182,6 +182,8 @@ src/kilnly/
   handlers_filterpress.py filterpress CLI handlers
   pugmill.py    pugmills and pugging runs
   handlers_pugmill.py pugmill CLI handlers
+  blunger.py    blungers and slurry batches
+  handlers_blunger.py blunger CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.85.0] - 2023-12-24
+
+### Added
+
+- Blungers by tank size, blade (propeller/paddle), motor and solids ceiling, with paddle, propeller-stall and motor-power specification rules
+- Batches judged by computed solids band and ceiling, specific gravity checked against the recipe, deflocculant dose per kilogram with verdict honesty, tank volume, mixing time and sieve residue
+- Batch service gate, success-rate attention/report and summary
+
 ## [0.84.0] - 2023-12-24
 
 ### Added
