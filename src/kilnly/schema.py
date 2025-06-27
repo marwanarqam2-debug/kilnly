@@ -4822,6 +4822,65 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v86: sieves, sieve runs and sieve services.
+    [
+        """
+        CREATE TABLE sieves (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            mesh INTEGER NOT NULL CHECK (mesh BETWEEN 20 AND 200),
+            diameter_cm INTEGER NOT NULL
+                CHECK (diameter_cm BETWEEN 15 AND 60),
+            material TEXT NOT NULL
+                CHECK (material IN ('stainless', 'nylon', 'brass')),
+            frame TEXT NOT NULL
+                CHECK (frame IN ('wood', 'plastic', 'steel')),
+            service_interval_runs INTEGER NOT NULL
+                CHECK (service_interval_runs > 0),
+            runs_since_service INTEGER NOT NULL DEFAULT 0
+                CHECK (runs_since_service >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_service_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE sieve_runs (
+            id INTEGER PRIMARY KEY,
+            sieve_id INTEGER NOT NULL REFERENCES sieves(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            material_name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('glaze', 'slip', 'clay')),
+            input_kg_tenths INTEGER NOT NULL
+                CHECK (input_kg_tenths > 0),
+            residue_g INTEGER NOT NULL CHECK (residue_g >= 0),
+            residue_tenths_pct INTEGER NOT NULL
+                CHECK (residue_tenths_pct >= 0),
+            minutes INTEGER NOT NULL CHECK (minutes > 0),
+            passes INTEGER NOT NULL CHECK (passes BETWEEN 1 AND 5),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('clean', 'slow', 'blinded')),
+            ran_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE sieve_services (
+            id INTEGER PRIMARY KEY,
+            sieve_id INTEGER NOT NULL REFERENCES sieves(id),
+            serviced_on TEXT NOT NULL,
+            runs_at_service INTEGER NOT NULL
+                CHECK (runs_at_service >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -5062,5 +5121,8 @@ TABLES = frozenset(
         "blungers",
         "blunge_batches",
         "blunger_services",
+        "sieves",
+        "sieve_runs",
+        "sieve_services",
     }
 )
