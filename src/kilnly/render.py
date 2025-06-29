@@ -6512,3 +6512,67 @@ def blunger_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['dry_kg']} kg dry clay,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def sieve_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['mesh']} mesh ({row['aperture_microns']} microns),"
+        f" {row['diameter_cm']} cm {row['material']} in a"
+        f" {row['frame']} frame, {row['runs']} runs,"
+        f" clean {row['success_pct']}%,"
+        f" {row['runs_since_service']}/"
+        f"{row['service_interval_runs']} runs to service"
+    )
+
+
+def sieve_attention_line(row: dict[str, Any]) -> str:
+    return f"{sieve_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def sieve_run_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['sieve_code']} {row['ran_on']} {row['material_name']}"
+        f" ({row['kind']}):"
+        f" {int(row['input_kg_tenths']) / 10:.1f} kg in,"
+        f" {row['residue_g']} g residue"
+        f" ({int(row['residue_tenths_pct']) / 10:.1f}%),"
+        f" {row['minutes']} minutes, {row['passes']} passes,"
+        f" {row['outcome']}"
+    )
+
+
+def sieve_expected_line(row: dict[str, Any]) -> str:
+    return (
+        f"expected: {row['input_kg']} kg through {row['mesh']} mesh"
+        f" ({row['aperture_microns']} microns) at"
+        f" {row['rate_kg_per_min']} kg per minute takes about"
+        f" {row['estimated_minutes']} minutes, clean residue"
+        f" {row['residue_allowance_g']} g or less"
+    )
+
+
+def sieve_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{s['code']}: {s['mesh']} mesh ({s['aperture_microns']}"
+        f" microns), {s['diameter_cm']} cm {s['material']},"
+        f" {s['runs']} runs, clean {s['success_pct']}%,"
+        f" {s['input_kg']} kg sieved,"
+        f" {s['runs_since_service']} runs since service"
+        for s in report["sieves"]
+    ]
+    if not lines:
+        lines.append("no sieves")
+    lines.extend(f"  outcome {o['outcome']}: {o['runs']}" for o in report["outcomes"])
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def sieve_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"sieves: {summary['sieves']}"
+        f" ({summary['active']} active), {summary['runs']} runs,"
+        f" {summary['clean_runs']} clean,"
+        f" {summary['input_kg']} kg sieved,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
