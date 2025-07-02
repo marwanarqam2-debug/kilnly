@@ -4881,6 +4881,71 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v87: clay traps, trap inspections and trap cleanings.
+    [
+        """
+        CREATE TABLE clay_traps (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            capacity_litres INTEGER NOT NULL
+                CHECK (capacity_litres BETWEEN 20 AND 500),
+            chambers INTEGER NOT NULL CHECK (chambers BETWEEN 1 AND 3),
+            material TEXT NOT NULL
+                CHECK (material IN ('plastic', 'steel', 'concrete')),
+            sinks_served INTEGER NOT NULL
+                CHECK (sinks_served BETWEEN 1 AND 12),
+            service_interval_inspections INTEGER NOT NULL
+                CHECK (service_interval_inspections > 0),
+            inspections_since_cleaning INTEGER NOT NULL DEFAULT 0
+                CHECK (inspections_since_cleaning >= 0),
+            last_sediment_pct INTEGER NOT NULL DEFAULT 0
+                CHECK (last_sediment_pct BETWEEN 0 AND 100),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_cleaned_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE trap_inspections (
+            id INTEGER PRIMARY KEY,
+            clay_trap_id INTEGER NOT NULL REFERENCES clay_traps(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            sediment_pct INTEGER NOT NULL
+                CHECK (sediment_pct BETWEEN 0 AND 100),
+            sediment_litres_tenths INTEGER NOT NULL
+                CHECK (sediment_litres_tenths >= 0),
+            turbidity_ntu INTEGER NOT NULL CHECK (turbidity_ntu >= 0),
+            ph_tenths INTEGER NOT NULL
+                CHECK (ph_tenths BETWEEN 0 AND 140),
+            flow TEXT NOT NULL
+                CHECK (flow IN ('free', 'slow', 'blocked')),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('clear', 'cloudy', 'overdue')),
+            inspected_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE trap_cleanings (
+            id INTEGER PRIMARY KEY,
+            clay_trap_id INTEGER NOT NULL REFERENCES clay_traps(id),
+            cleaned_on TEXT NOT NULL,
+            sediment_kg_tenths INTEGER NOT NULL
+                CHECK (sediment_kg_tenths >= 0),
+            disposal TEXT NOT NULL
+                CHECK (disposal IN ('reclaim', 'landfill',
+                    'hazardous')),
+            inspections_at_cleaning INTEGER NOT NULL
+                CHECK (inspections_at_cleaning >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -5124,5 +5189,8 @@ TABLES = frozenset(
         "sieves",
         "sieve_runs",
         "sieve_services",
+        "clay_traps",
+        "trap_inspections",
+        "trap_cleanings",
     }
 )
