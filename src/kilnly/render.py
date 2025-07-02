@@ -6576,3 +6576,74 @@ def sieve_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['input_kg']} kg sieved,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def claytrap_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['capacity_litres']} L {row['material']} trap,"
+        f" {row['chambers']} chambers, {row['sinks_served']} sinks,"
+        f" {row['inspections']} inspections, clear"
+        f" {row['success_pct']}%, sediment"
+        f" {row['last_sediment_pct']}%,"
+        f" {row['inspections_since_cleaning']}/"
+        f"{row['service_interval_inspections']} inspections"
+        " to cleaning"
+    )
+
+
+def claytrap_attention_line(row: dict[str, Any]) -> str:
+    return f"{claytrap_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def claytrap_inspection_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['clay_trap_code']} {row['inspected_on']}: sediment"
+        f" {row['sediment_pct']}%"
+        f" ({int(row['sediment_litres_tenths']) / 10:.1f} L),"
+        f" turbidity {row['turbidity_ntu']} NTU, pH"
+        f" {int(row['ph_tenths']) / 10:.1f}, flow {row['flow']},"
+        f" {row['outcome']}"
+    )
+
+
+def claytrap_expected_line(row: dict[str, Any]) -> str:
+    return (
+        f"expected: {row['sinks_served']} sinks washing"
+        f" {row['daily_litres']} L a day want at least"
+        f" {row['minimum_capacity_litres']} L of trap"
+        f" ({row['capacity_per_sink_litres']} L a sink),"
+        f" {row['recommended_chambers']} chambers, cleaned"
+        f" about {row['cleanings_per_year']} times a year"
+    )
+
+
+def claytrap_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{t['code']}: {t['capacity_litres']} L {t['material']} trap,"
+        f" {t['chambers']} chambers, {t['sinks_served']} sinks,"
+        f" {t['inspections']} inspections, clear"
+        f" {t['success_pct']}%, sediment {t['last_sediment_pct']}%,"
+        f" {t['sediment_removed_kg']} kg removed,"
+        f" {t['inspections_since_cleaning']} inspections"
+        " since cleaning"
+        for t in report["clay_traps"]
+    ]
+    if not lines:
+        lines.append("no clay traps")
+    lines.extend(
+        f"  outcome {o['outcome']}: {o['inspections']}" for o in report["outcomes"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def claytrap_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"clay traps: {summary['clay_traps']}"
+        f" ({summary['active']} active),"
+        f" {summary['inspections']} inspections,"
+        f" {summary['clear_inspections']} clear,"
+        f" {summary['sediment_removed_kg']} kg sediment removed,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
