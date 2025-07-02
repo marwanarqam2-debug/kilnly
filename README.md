@@ -328,6 +328,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Blungers**: register by tank, blade, motor and solids ceiling; batches judged by computed solids, specific-gravity consistency, deflocculant dose, mixing time and sieve residue, with a service gate and success-rate report.
 
+- **Sieves**: register by mesh, diameter, material and frame; runs judged by computed residue, throughput ceiling and kind mesh floors, with a service gate and clean-rate report.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

@@ -184,6 +184,8 @@ src/kilnly/
   handlers_pugmill.py pugmill CLI handlers
   blunger.py    blungers and slurry batches
   handlers_blunger.py blunger CLI handlers
+  sieve.py      sieves and sieving runs
+  handlers_sieve.py sieve CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

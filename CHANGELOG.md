@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.86.0] - 2023-12-24
+
+### Added
+
+- Sieves by mesh, diameter, material and frame, with fine-mesh stainless, large-diameter steel-frame and coarse-brass specification rules
+- Aperture from mesh and expected sieving time by mesh band; runs judged by computed residue percentage, throughput ceiling, kind mesh floors (glaze 60, slip 40) and exact clean/slow/blinded verdict partition
+- Run-count service gate, clean-rate attention/report and summary
+
 ## [0.85.0] - 2023-12-24
 
 ### Added
