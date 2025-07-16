@@ -4946,6 +4946,69 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v88: saggars, saggar firings and saggar repairs.
+    [
+        """
+        CREATE TABLE saggars (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            diameter_cm INTEGER NOT NULL
+                CHECK (diameter_cm BETWEEN 10 AND 80),
+            height_cm INTEGER NOT NULL
+                CHECK (height_cm BETWEEN 5 AND 60),
+            wall_mm INTEGER NOT NULL CHECK (wall_mm BETWEEN 5 AND 30),
+            clay_type TEXT NOT NULL
+                CHECK (clay_type IN ('stoneware', 'porcelain',
+                    'refractory')),
+            max_cone INTEGER NOT NULL CHECK (max_cone BETWEEN 1 AND 14),
+            service_interval_firings INTEGER NOT NULL
+                CHECK (service_interval_firings > 0),
+            firings_since_service INTEGER NOT NULL DEFAULT 0
+                CHECK (firings_since_service >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            acquired_on TEXT,
+            last_fired_on TEXT,
+            last_serviced_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE saggar_firings (
+            id INTEGER PRIMARY KEY,
+            saggar_id INTEGER NOT NULL REFERENCES saggars(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            cone INTEGER NOT NULL CHECK (cone BETWEEN 1 AND 14),
+            atmosphere TEXT NOT NULL
+                CHECK (atmosphere IN ('oxidation', 'reduction',
+                    'soda', 'salt', 'wood')),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('sound', 'cracked', 'warped',
+                    'failed')),
+            pieces_protected INTEGER NOT NULL
+                CHECK (pieces_protected >= 0),
+            fired_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE saggar_repairs (
+            id INTEGER PRIMARY KEY,
+            saggar_id INTEGER NOT NULL REFERENCES saggars(id),
+            serviced_on TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('kiln_wash', 'patch', 'grind')),
+            material_kg_tenths INTEGER NOT NULL
+                CHECK (material_kg_tenths >= 0),
+            firings_at_service INTEGER NOT NULL
+                CHECK (firings_at_service >= 0),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -5192,5 +5255,8 @@ TABLES = frozenset(
         "clay_traps",
         "trap_inspections",
         "trap_cleanings",
+        "saggars",
+        "saggar_firings",
+        "saggar_repairs",
     }
 )
