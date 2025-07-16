@@ -6647,3 +6647,72 @@ def claytrap_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['sediment_removed_kg']} kg sediment removed,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def saggar_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['diameter_cm']}x{row['height_cm']} cm"
+        f" {row['clay_type']} saggar, {row['wall_mm']} mm wall,"
+        f" max cone {row['max_cone']}, {row['firings']} firings,"
+        f" sound {row['success_pct']}%,"
+        f" {row['pieces_protected']} pieces protected,"
+        f" {row['firings_since_service']}/"
+        f"{row['service_interval_firings']} firings to service"
+    )
+
+
+def saggar_attention_line(row: dict[str, Any]) -> str:
+    return f"{saggar_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def saggar_firing_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['saggar_code']} {row['fired_on']}: cone {row['cone']}"
+        f" {row['atmosphere']}, {row['pieces_protected']} pieces"
+        f" protected, {row['outcome']}"
+    )
+
+
+def saggar_expected_line(row: dict[str, Any]) -> str:
+    return (
+        f"expected: a {row['piece_diameter_cm']}x"
+        f"{row['piece_height_cm']} cm piece with"
+        f" {row['clearance_cm']} cm clearance wants a saggar at"
+        f" least {row['minimum_diameter_cm']}x"
+        f"{row['minimum_height_cm']} cm,"
+        f" {row['recommended_wall_mm']} mm wall,"
+        f" about {row['volume_litres']} L inside"
+    )
+
+
+def saggar_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{s['code']}: {s['diameter_cm']}x{s['height_cm']} cm"
+        f" {s['clay_type']} saggar, {s['wall_mm']} mm wall,"
+        f" max cone {s['max_cone']}, {s['firings']} firings,"
+        f" sound {s['success_pct']}%,"
+        f" {s['pieces_protected']} pieces protected,"
+        f" {s['material_used_kg']} kg material used,"
+        f" {s['firings_since_service']} firings since service"
+        for s in report["saggars"]
+    ]
+    if not lines:
+        lines.append("no saggars")
+    lines.extend(
+        f"  outcome {o['outcome']}: {o['firings']}" for o in report["outcomes"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def saggar_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"saggars: {summary['saggars']}"
+        f" ({summary['active']} active),"
+        f" {summary['firings']} firings,"
+        f" {summary['sound_firings']} sound,"
+        f" {summary['pieces_protected']} pieces protected,"
+        f" {summary['material_used_kg']} kg material used,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
