@@ -186,6 +186,8 @@ src/kilnly/
   handlers_blunger.py blunger CLI handlers
   sieve.py      sieves and sieving runs
   handlers_sieve.py sieve CLI handlers
+  claytrap.py      clay traps and inspections
+  handlers_claytrap.py clay trap CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

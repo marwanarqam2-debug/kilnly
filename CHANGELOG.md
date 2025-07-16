@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.87.0] - 2023-12-24
+
+### Added
+
+- Clay traps registered by capacity, chambers, material and sinks served, with sizing rules (litres per sink, chamber volume, material limits) and an expected-capacity calculator.
+- Trap inspections judged honestly: turbidity, sediment share, discharge pH band and flow consistency decide clear/cloudy/overdue, with a cleaning gate at the service interval.
+- Cleanings record sediment removed and disposal route and reset the counter; attention, report and summary surface overdue traps.
+
 ## [0.86.0] - 2023-12-24
 
 ### Added

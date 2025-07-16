@@ -330,6 +330,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Sieves**: register by mesh, diameter, material and frame; runs judged by computed residue, throughput ceiling and kind mesh floors, with a service gate and clean-rate report.
 
+- **Clay traps**: sediment interceptors under the sinks — capacity-per-sink sizing, honest clear/cloudy/overdue inspections with turbidity, pH and flow rules, a cleaning gate, and sediment disposal records.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
