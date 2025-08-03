@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.88.0] - 2023-12-24
+
+### Added
+
+- Saggars registered by diameter, height, wall thickness, clay type and max cone, with sizing rules (wall against diameter, porcelain cone cap, stability, refractory above cone 12) and an expected-size calculator.
+- Firings record cone, atmosphere, outcome and pieces protected; cracked or warped saggars go to maintenance, failed ones retire, and a service gate blocks firing past the interval.
+- Kiln-wash, patch and grind services reset the counter; attention, report and summary surface saggars due service or with poor records.
+
 ## [0.87.0] - 2023-12-24
 
 ### Added
