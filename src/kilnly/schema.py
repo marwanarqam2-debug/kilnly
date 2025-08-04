@@ -5009,6 +5009,63 @@ MIGRATIONS: list[list[str]] = [
         )
         """,
     ],
+    # v89: grog batches, grog gradings and grog issues.
+    [
+        """
+        CREATE TABLE grog_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            source TEXT NOT NULL
+                CHECK (source IN ('bisque_scrap', 'glaze_scrap',
+                    'purchased', 'waster')),
+            fired_cone INTEGER NOT NULL
+                CHECK (fired_cone BETWEEN 1 AND 14),
+            input_kg_tenths INTEGER NOT NULL
+                CHECK (input_kg_tenths BETWEEN 10 AND 50000),
+            crusher TEXT NOT NULL
+                CHECK (crusher IN ('hammer', 'jaw', 'roller',
+                    'hand', 'none')),
+            food_safe INTEGER NOT NULL DEFAULT 0
+                CHECK (food_safe IN (0, 1)),
+            graded_kg_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (graded_kg_tenths >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'graded', 'depleted',
+                    'retired')),
+            acquired_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE grog_grades (
+            id INTEGER PRIMARY KEY,
+            grog_batch_id INTEGER NOT NULL REFERENCES grog_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            mesh TEXT NOT NULL
+                CHECK (mesh IN ('coarse', 'medium', 'fine', 'dust')),
+            kg_tenths INTEGER NOT NULL CHECK (kg_tenths > 0),
+            graded_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE grog_issues (
+            id INTEGER PRIMARY KEY,
+            grog_batch_id INTEGER NOT NULL REFERENCES grog_batches(id),
+            mesh TEXT NOT NULL
+                CHECK (mesh IN ('coarse', 'medium', 'fine', 'dust')),
+            kg_tenths INTEGER NOT NULL CHECK (kg_tenths > 0),
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('body_blend', 'sculpture',
+                    'raku', 'tiles')),
+            issued_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)
@@ -5258,5 +5315,8 @@ TABLES = frozenset(
         "saggars",
         "saggar_firings",
         "saggar_repairs",
+        "grog_batches",
+        "grog_grades",
+        "grog_issues",
     }
 )
