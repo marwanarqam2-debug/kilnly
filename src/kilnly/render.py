@@ -6716,3 +6716,75 @@ def saggar_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['material_used_kg']} kg material used,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def grog_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['code']} | {row['status']} {row['name']},"
+        f" {row['source']} cone {row['fired_cone']},"
+        f" {int(row['input_kg_tenths']) / 10:.1f} kg in via"
+        f" {row['crusher']}, graded"
+        f" {int(row['graded_kg_tenths']) / 10:.1f} kg"
+        f" ({row['graded_pct']}%), issued"
+        f" {int(row['issued_kg_tenths']) / 10:.1f} kg, stock"
+        f" {int(row['stock_kg_tenths']) / 10:.1f} kg, dust"
+        f" {row['dust_pct']}%, food-safe {row['food_safe']}"
+    )
+
+
+def grog_attention_line(row: dict[str, Any]) -> str:
+    return f"{grog_line(row)} [{', '.join(row['reasons'])}]"
+
+
+def grog_grading_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['grog_batch_code']} {row['graded_on']}: graded"
+        f" {int(row['kg_tenths']) / 10:.1f} kg {row['mesh']}"
+    )
+
+
+def grog_issue_line(row: dict[str, Any]) -> str:
+    return (
+        f"{row['grog_batch_code']} {row['issued_on']}: issued"
+        f" {int(row['kg_tenths']) / 10:.1f} kg {row['mesh']}"
+        f" for {row['purpose']}"
+    )
+
+
+def grog_expected_line(row: dict[str, Any]) -> str:
+    return (
+        f"expected: {row['input_kg']} kg of {row['source']}"
+        f" yields about {row['expected_usable_kg']} kg usable"
+        f" grog ({row['yield_pct']}%), losing"
+        f" {row['dust_loss_kg']} kg to dust"
+    )
+
+
+def grog_report_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"{b['code']}: {b['source']} cone {b['fired_cone']},"
+        f" {b['input_kg']} kg in, {b['graded_kg']} kg graded,"
+        f" {b['issued_kg']} kg issued, {b['stock_kg']} kg in"
+        f" stock, dust {b['dust_pct']}%, {b['status']}"
+        for b in report["grog_batches"]
+    ]
+    if not lines:
+        lines.append("no grog batches")
+    lines.extend(
+        f"  source {s['source']}: {s['batches']} batches,"
+        f" {int(s['input_kg_tenths']) / 10:.1f} kg in"
+        for s in report["sources"]
+    )
+    lines.extend(f"  warning: {w}" for w in report["warnings"])
+    return "\n".join(lines)
+
+
+def grog_summary_text(summary: dict[str, Any]) -> str:
+    return (
+        f"grog batches: {summary['grog_batches']}"
+        f" ({summary['active']} active),"
+        f" {summary['graded_kg']} kg graded,"
+        f" {summary['issued_kg']} kg issued,"
+        f" {summary['stock_kg']} kg in stock,"
+        f" attention {', '.join(summary['attention']) or 'none'}"
+    )
