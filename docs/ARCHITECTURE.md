@@ -190,6 +190,8 @@ src/kilnly/
   handlers_claytrap.py clay trap CLI handlers
   saggar.py      saggars and firings
   handlers_saggar.py saggar CLI handlers
+  grog.py      grog batches and grading
+  handlers_grog.py grog CLI handlers
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

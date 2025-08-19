@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.89.0] - 2023-12-24
+
+### Added
+
+- Grog batches registered by source, fired cone, input weight and crusher, with food-safety and crushing rules (glaze scrap never food-safe, purchased grog uncrushed, studio scrap must be crushed) and an expected-yield calculator.
+- Grading by mesh with mass balance: graded output never exceeds input, dust over 40% means over-crushing, and a batch at 95% graded closes.
+- Issues draw down per-mesh stock with purpose rules (raku needs coarse or medium); attention, report and summary track ungraded and depleting batches.
+
 ## [0.88.0] - 2023-12-24
 
 ### Added
