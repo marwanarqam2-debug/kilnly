@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.90.0] - 2023-12-25
+
+### Added
+
+- Split the 6,790-line render.py into seven thematic render_* modules (core, glazes, ware, kilns, studio, materials, commerce) behind a re-exporting facade
+- Facade completeness tests assert every renderer is re-exported exactly once and no render module exceeds 1,400 lines
+
 ## [0.89.0] - 2023-12-24
 
 ### Added

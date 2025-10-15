@@ -192,6 +192,7 @@ src/kilnly/
   handlers_saggar.py saggar CLI handlers
   grog.py      grog batches and grading
   handlers_grog.py grog CLI handlers
+  render_*.py      thematic renderers behind the render facade
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

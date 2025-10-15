@@ -332,6 +332,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Clay traps**: sediment interceptors under the sinks — capacity-per-sink sizing, honest clear/cloudy/overdue inspections with turbidity, pH and flow rules, a cleaning gate, and sediment disposal records.
 
+- **Rendering**: thematic `render_*` modules behind the `render` facade
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
