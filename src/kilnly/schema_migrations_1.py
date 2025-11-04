@@ -1,0 +1,1082 @@
+"""Schema migrations v1-v22 (append-only; never edit shipped DDL)."""
+
+from __future__ import annotations
+
+MIGRATIONS_1: list[list[str]] = [
+    # v1: audit trail, members, clay bodies, invoicing core.
+    [
+        """
+        CREATE TABLE audit_log (
+            id INTEGER PRIMARY KEY,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            entity TEXT NOT NULL,
+            entity_id INTEGER,
+            detail TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE members (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            kind TEXT NOT NULL DEFAULT 'member'
+                CHECK (kind IN ('member', 'student', 'teacher', 'guest')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'left')),
+            joined_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE clays (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            supplier TEXT NOT NULL DEFAULT '',
+            cone_min TEXT NOT NULL,
+            cone_max TEXT NOT NULL,
+            cone_min_rank INTEGER NOT NULL,
+            cone_max_rank INTEGER NOT NULL,
+            shrinkage_tenths INTEGER NOT NULL
+                CHECK (shrinkage_tenths BETWEEN 0 AND 300),
+            absorption_tenths INTEGER NOT NULL
+                CHECK (absorption_tenths BETWEEN 0 AND 300),
+            grog_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (grog_tenths BETWEEN 0 AND 1000),
+            color TEXT NOT NULL DEFAULT '',
+            price_cents_per_kg INTEGER NOT NULL DEFAULT 0
+                CHECK (price_cents_per_kg >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'discontinued')),
+            created_at TEXT NOT NULL,
+            CHECK (cone_min_rank <= cone_max_rank)
+        )
+        """,
+        """
+        CREATE TABLE invoices (
+            id INTEGER PRIMARY KEY,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'issued', 'part_paid', 'paid',
+                                  'void')),
+            issued_on TEXT,
+            due_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE invoice_lines (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            source_type TEXT NOT NULL,
+            source_id INTEGER,
+            description TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+            UNIQUE (source_type, source_id)
+        )
+        """,
+        """
+        CREATE TABLE payments (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL DEFAULT 'cash'
+                CHECK (method IN ('cash', 'card', 'transfer')),
+            paid_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v2: glazes and their recipes.
+    [
+        """
+        CREATE TABLE glazes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            cone_min TEXT NOT NULL,
+            cone_max TEXT NOT NULL,
+            cone_min_rank INTEGER NOT NULL,
+            cone_max_rank INTEGER NOT NULL,
+            finish TEXT NOT NULL DEFAULT 'gloss'
+                CHECK (finish IN ('gloss', 'satin', 'matte', 'crystalline')),
+            food_safe INTEGER NOT NULL DEFAULT 0
+                CHECK (food_safe IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (cone_min_rank <= cone_max_rank)
+        )
+        """,
+        """
+        CREATE TABLE glaze_ingredients (
+            id INTEGER PRIMARY KEY,
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            material TEXT NOT NULL,
+            pct_tenths INTEGER NOT NULL
+                CHECK (pct_tenths BETWEEN 1 AND 1000),
+            role TEXT NOT NULL DEFAULT 'base'
+                CHECK (role IN ('base', 'flux', 'colorant', 'opacifier',
+                                'stiffener')),
+            UNIQUE (glaze_id, material)
+        )
+        """,
+    ],
+    # v3: ware pieces and their lifecycle history.
+    [
+        """
+        CREATE TABLE pieces (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            glaze_id INTEGER REFERENCES glazes(id),
+            form TEXT NOT NULL DEFAULT 'mug'
+                CHECK (form IN ('mug', 'bowl', 'plate', 'vase', 'teapot',
+                                'tile', 'sculpture', 'other')),
+            status TEXT NOT NULL DEFAULT 'thrown'
+                CHECK (status IN ('thrown', 'trimmed', 'drying',
+                                  'bisque_fired', 'glazed', 'glaze_fired',
+                                  'finished', 'sold', 'broken',
+                                  'reclaimed')),
+            thickness_mm INTEGER NOT NULL
+                CHECK (thickness_mm BETWEEN 2 AND 40),
+            height_mm INTEGER NOT NULL CHECK (height_mm > 0),
+            diameter_mm INTEGER NOT NULL CHECK (diameter_mm > 0),
+            weight_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (weight_grams >= 0),
+            food_ware INTEGER NOT NULL DEFAULT 0
+                CHECK (food_ware IN (0, 1)),
+            price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (price_cents >= 0),
+            thrown_on TEXT NOT NULL,
+            drying_since TEXT,
+            sold_on TEXT,
+            sold_price_cents INTEGER,
+            buyer TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE piece_events (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL,
+            on_date TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v4: kilns and firing schedules.
+    [
+        """
+        CREATE TABLE kilns (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            fuel TEXT NOT NULL DEFAULT 'electric'
+                CHECK (fuel IN ('electric', 'gas', 'wood')),
+            capacity_litres INTEGER NOT NULL CHECK (capacity_litres > 0),
+            max_cone TEXT NOT NULL,
+            max_cone_rank INTEGER NOT NULL,
+            shelf_count INTEGER NOT NULL DEFAULT 4
+                CHECK (shelf_count BETWEEN 1 AND 20),
+            shelf_diameter_mm INTEGER NOT NULL DEFAULT 500
+                CHECK (shelf_diameter_mm > 0),
+            chamber_height_mm INTEGER NOT NULL DEFAULT 600
+                CHECK (chamber_height_mm > 0),
+            power_watts INTEGER NOT NULL DEFAULT 0
+                CHECK (power_watts >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            installed_on TEXT,
+            last_serviced_on TEXT,
+            service_interval_days INTEGER NOT NULL DEFAULT 365
+                CHECK (service_interval_days > 0),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE schedules (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'glaze'
+                CHECK (kind IN ('bisque', 'glaze', 'luster', 'raku',
+                                'crystalline', 'other')),
+            target_cone TEXT NOT NULL,
+            target_cone_rank INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'retired')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE schedule_segments (
+            id INTEGER PRIMARY KEY,
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+            position INTEGER NOT NULL,
+            ramp_c_per_hour INTEGER NOT NULL CHECK (ramp_c_per_hour != 0),
+            target_c INTEGER NOT NULL CHECK (target_c BETWEEN 0 AND 1600),
+            hold_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (hold_minutes BETWEEN 0 AND 1440),
+            UNIQUE (schedule_id, position)
+        )
+        """,
+    ],
+    # v5: kiln loads and their packed pieces.
+    [
+        """
+        CREATE TABLE loads (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'ready', 'firing', 'fired',
+                                  'cancelled')),
+            planned_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE load_items (
+            id INTEGER PRIMARY KEY,
+            load_id INTEGER NOT NULL REFERENCES loads(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            shelf_no INTEGER NOT NULL CHECK (shelf_no >= 1),
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            created_at TEXT NOT NULL,
+            UNIQUE (load_id, piece_id)
+        )
+        """,
+    ],
+    # v6: firing logs and their faults.
+    [
+        """
+        CREATE TABLE firings (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            load_id INTEGER NOT NULL REFERENCES loads(id),
+            kiln_id INTEGER NOT NULL REFERENCES kilns(id),
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id),
+            status TEXT NOT NULL DEFAULT 'firing'
+                CHECK (status IN ('firing', 'cooling', 'completed',
+                                  'failed', 'aborted')),
+            operator TEXT NOT NULL DEFAULT '',
+            started_on TEXT NOT NULL,
+            finished_on TEXT,
+            witness_cone TEXT,
+            peak_c INTEGER CHECK (peak_c IS NULL OR peak_c BETWEEN 0 AND 1600),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE firing_faults (
+            id INTEGER PRIMARY KEY,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('overfire', 'underfire', 'bloating',
+                                'crawling', 'cracking', 'pinholing',
+                                'dunting', 'blistering', 'other')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'major', 'ruined')),
+            note TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v7: studio resources, bookings and open-studio passes.
+    [
+        """
+        CREATE TABLE resources (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'wheel'
+                CHECK (kind IN ('wheel', 'bench', 'glaze_booth',
+                                'kiln_room', 'other')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            hourly_rate_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (hourly_rate_cents >= 0),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE bookings (
+            id INTEGER PRIMARY KEY,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            resource_id INTEGER NOT NULL REFERENCES resources(id),
+            on_date TEXT NOT NULL,
+            start_min INTEGER NOT NULL CHECK (start_min BETWEEN 0 AND 1439),
+            end_min INTEGER NOT NULL CHECK (end_min BETWEEN 1 AND 1440),
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'cancelled', 'completed',
+                                  'no_show')),
+            purpose TEXT NOT NULL DEFAULT '',
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            created_at TEXT NOT NULL,
+            CHECK (end_min > start_min)
+        )
+        """,
+        """
+        CREATE TABLE passes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            kind TEXT NOT NULL DEFAULT 'open_studio'
+                CHECK (kind IN ('open_studio', 'class_pack', 'guest')),
+            visits_total INTEGER NOT NULL CHECK (visits_total > 0),
+            visits_used INTEGER NOT NULL DEFAULT 0
+                CHECK (visits_used >= 0),
+            expires_on TEXT NOT NULL,
+            price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (price_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'exhausted')),
+            created_at TEXT NOT NULL,
+            CHECK (visits_used <= visits_total)
+        )
+        """,
+    ],
+    # v8: member shelf rentals and ware stored on them.
+    [
+        """
+        CREATE TABLE shelves (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            location TEXT NOT NULL DEFAULT '',
+            size TEXT NOT NULL DEFAULT 'standard'
+                CHECK (size IN ('small', 'standard', 'large')),
+            capacity_pieces INTEGER NOT NULL DEFAULT 20
+                CHECK (capacity_pieces BETWEEN 1 AND 500),
+            monthly_rate_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (monthly_rate_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE shelf_rentals (
+            id INTEGER PRIMARY KEY,
+            shelf_id INTEGER NOT NULL REFERENCES shelves(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'ended', 'cancelled')),
+            monthly_rate_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (monthly_rate_cents >= 0),
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            ended_on TEXT,
+            created_at TEXT NOT NULL,
+            CHECK (ends_on > starts_on)
+        )
+        """,
+        """
+        CREATE TABLE shelf_pieces (
+            id INTEGER PRIMARY KEY,
+            rental_id INTEGER NOT NULL REFERENCES shelf_rentals(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            assigned_on TEXT NOT NULL,
+            removed_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX shelf_pieces_live_piece"
+        " ON shelf_pieces (piece_id) WHERE removed_on IS NULL",
+    ],
+    # v9: commissions for custom ware and their linked pieces.
+    [
+        """
+        CREATE TABLE commissions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            client_name TEXT NOT NULL,
+            client_email TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL,
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            glaze_id INTEGER REFERENCES glazes(id),
+            form TEXT NOT NULL DEFAULT 'mug'
+                CHECK (form IN ('mug', 'bowl', 'plate', 'vase', 'teapot',
+                                'tile', 'sculpture', 'other')),
+            quantity INTEGER NOT NULL DEFAULT 1
+                CHECK (quantity BETWEEN 1 AND 200),
+            food_ware INTEGER NOT NULL DEFAULT 0
+                CHECK (food_ware IN (0, 1)),
+            quoted_cents INTEGER NOT NULL CHECK (quoted_cents > 0),
+            deposit_cents INTEGER NOT NULL CHECK (deposit_cents > 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'quoted'
+                CHECK (status IN ('quoted', 'accepted', 'in_progress',
+                                  'ready', 'delivered', 'cancelled')),
+            quoted_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            accepted_on TEXT,
+            started_on TEXT,
+            ready_on TEXT,
+            delivered_on TEXT,
+            cancelled_on TEXT,
+            created_at TEXT NOT NULL,
+            CHECK (deposit_cents <= quoted_cents)
+        )
+        """,
+        """
+        CREATE TABLE commission_pieces (
+            id INTEGER PRIMARY KEY,
+            commission_id INTEGER NOT NULL REFERENCES commissions(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            added_on TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (commission_id, piece_id)
+        )
+        """,
+    ],
+    # v10: materials stock ledger.
+    [
+        """
+        CREATE TABLE materials (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'glaze_ingredient'
+                CHECK (kind IN ('clay', 'glaze_ingredient', 'chemical',
+                                'other')),
+            hazard TEXT NOT NULL DEFAULT 'none'
+                CHECK (hazard IN ('none', 'silica', 'toxic', 'corrosive')),
+            supplier TEXT NOT NULL DEFAULT '',
+            reorder_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (reorder_grams >= 0),
+            clay_id INTEGER REFERENCES clays(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'discontinued')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX materials_name_unique" " ON materials (lower(name))",
+        """
+        CREATE TABLE material_movements (
+            id INTEGER PRIMARY KEY,
+            material_id INTEGER NOT NULL REFERENCES materials(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('purchase', 'consume', 'waste', 'adjust')),
+            signed_grams INTEGER NOT NULL CHECK (signed_grams != 0),
+            unit_cost_cents_per_kg INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cost_cents_per_kg >= 0),
+            reference TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v11: reclaim clay batches, contributions and draws.
+    [
+        """
+        CREATE TABLE reclaim_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            source TEXT NOT NULL DEFAULT 'mixed'
+                CHECK (source IN ('trimmings', 'failed_pieces', 'slop',
+                                  'mixed')),
+            status TEXT NOT NULL DEFAULT 'collecting'
+                CHECK (status IN ('collecting', 'slaking', 'drying',
+                                  'wedging', 'ready', 'used_up',
+                                  'discarded')),
+            target_moisture_tenths INTEGER NOT NULL DEFAULT 220
+                CHECK (target_moisture_tenths BETWEEN 150 AND 300),
+            moisture_tenths INTEGER
+                CHECK (moisture_tenths BETWEEN 50 AND 700),
+            moisture_on TEXT,
+            wet_grams INTEGER CHECK (wet_grams >= 0),
+            started_on TEXT NOT NULL,
+            stage_since TEXT NOT NULL,
+            ready_on TEXT,
+            discard_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE reclaim_contributions (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES reclaim_batches(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX reclaim_contribution_piece"
+        " ON reclaim_contributions (piece_id) WHERE piece_id IS NOT NULL",
+        """
+        CREATE TABLE reclaim_uses (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES reclaim_batches(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            grams INTEGER NOT NULL CHECK (grams > 0),
+            purpose TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v12: maintenance tasks and safety checks.
+    [
+        """
+        CREATE TABLE maintenance_tasks (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            target_kind TEXT NOT NULL DEFAULT 'studio'
+                CHECK (target_kind IN ('kiln', 'resource', 'shelf',
+                                       'studio')),
+            target_ref TEXT NOT NULL DEFAULT 'studio',
+            kind TEXT NOT NULL DEFAULT 'preventive'
+                CHECK (kind IN ('preventive', 'repair', 'inspection')),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'in_progress', 'done',
+                                  'cancelled')),
+            due_on TEXT NOT NULL,
+            interval_days INTEGER CHECK (interval_days > 0),
+            downtime INTEGER NOT NULL DEFAULT 0 CHECK (downtime IN (0, 1)),
+            started_on TEXT,
+            completed_on TEXT,
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE safety_checks (
+            id INTEGER PRIMARY KEY,
+            area TEXT NOT NULL
+                CHECK (area IN ('kiln_room', 'glaze_room', 'studio',
+                                'chemical_store')),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('ventilation', 'dust_control',
+                                'respirator', 'chemical_storage',
+                                'fire_extinguisher', 'eyewash')),
+            result TEXT NOT NULL CHECK (result IN ('pass', 'fail')),
+            checked_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            task_id INTEGER REFERENCES maintenance_tasks(id),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v13: venues, consignments and retail sales.
+    [
+        """
+        CREATE TABLE venues (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'gallery'
+                CHECK (kind IN ('gallery', 'market', 'shop',
+                                'exhibition')),
+            commission_tenths INTEGER NOT NULL DEFAULT 400
+                CHECK (commission_tenths BETWEEN 0 AND 900),
+            contact TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'closed')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE consignments (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            venue_id INTEGER NOT NULL REFERENCES venues(id),
+            status TEXT NOT NULL DEFAULT 'consigned'
+                CHECK (status IN ('consigned', 'sold', 'returned',
+                                  'lost')),
+            asking_cents INTEGER NOT NULL CHECK (asking_cents > 0),
+            consigned_on TEXT NOT NULL,
+            sold_on TEXT,
+            sold_cents INTEGER CHECK (sold_cents >= 0),
+            commission_cents INTEGER CHECK (commission_cents >= 0),
+            payout_cents INTEGER CHECK (payout_cents >= 0),
+            settled_on TEXT,
+            invoice_id INTEGER REFERENCES invoices(id),
+            closed_on TEXT,
+            close_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX consignments_live_piece"
+        " ON consignments (piece_id) WHERE status = 'consigned'",
+        """
+        CREATE TABLE retail_sales (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            buyer TEXT NOT NULL,
+            list_cents INTEGER NOT NULL CHECK (list_cents > 0),
+            discount_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (discount_tenths BETWEEN 0 AND 500),
+            paid_cents INTEGER NOT NULL CHECK (paid_cents >= 0),
+            studio_cut_cents INTEGER NOT NULL CHECK (studio_cut_cents >= 0),
+            maker_payout_cents INTEGER NOT NULL
+                CHECK (maker_payout_cents >= 0),
+            method TEXT NOT NULL DEFAULT 'card'
+                CHECK (method IN ('cash', 'card', 'transfer')),
+            sold_on TEXT NOT NULL,
+            refunded_on TEXT,
+            refund_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v14: glaze test tiles and their assessed defects.
+    [
+        """
+        CREATE TABLE test_tiles (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            clay_id INTEGER NOT NULL REFERENCES clays(id),
+            piece_id INTEGER REFERENCES pieces(id),
+            firing_id INTEGER REFERENCES firings(id),
+            status TEXT NOT NULL DEFAULT 'made'
+                CHECK (status IN ('made', 'bisque', 'glazed', 'fired',
+                                  'assessed', 'discarded')),
+            coats INTEGER NOT NULL DEFAULT 2
+                CHECK (coats BETWEEN 1 AND 10),
+            application TEXT NOT NULL DEFAULT 'dip'
+                CHECK (application IN ('dip', 'pour', 'brush', 'spray')),
+            target_cone TEXT NOT NULL,
+            target_cone_rank INTEGER NOT NULL,
+            atmosphere TEXT NOT NULL DEFAULT 'oxidation'
+                CHECK (atmosphere IN ('oxidation', 'reduction',
+                                      'neutral')),
+            made_on TEXT NOT NULL,
+            bisque_on TEXT,
+            glazed_on TEXT,
+            fired_on TEXT,
+            assessed_on TEXT,
+            discarded_on TEXT,
+            discard_note TEXT NOT NULL DEFAULT '',
+            colour TEXT NOT NULL DEFAULT '',
+            surface TEXT NOT NULL DEFAULT ''
+                CHECK (surface IN ('', 'gloss', 'satin', 'matte',
+                                   'crystalline', 'dry')),
+            food_safety TEXT NOT NULL DEFAULT 'untested'
+                CHECK (food_safety IN ('pass', 'fail', 'untested')),
+            rating INTEGER CHECK (rating BETWEEN 1 AND 10),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE tile_defects (
+            id INTEGER PRIMARY KEY,
+            tile_id INTEGER NOT NULL REFERENCES test_tiles(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('crawling', 'pinholing', 'crazing',
+                                'blistering', 'running', 'shivering',
+                                'underfired', 'overfired', 'other')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'major', 'ruined')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (tile_id, kind)
+        )
+        """,
+    ],
+    # v15: exhibitions, markets and their juried entries.
+    [
+        """
+        CREATE TABLE exhibitions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'exhibition'
+                CHECK (kind IN ('exhibition', 'market', 'fair')),
+            location TEXT NOT NULL DEFAULT '',
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            entry_deadline TEXT NOT NULL,
+            entry_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (entry_fee_cents >= 0),
+            capacity INTEGER NOT NULL CHECK (capacity > 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'cancelled')),
+            created_at TEXT NOT NULL,
+            CHECK (ends_on >= starts_on),
+            CHECK (entry_deadline <= starts_on)
+        )
+        """,
+        """
+        CREATE TABLE exhibition_entries (
+            id INTEGER PRIMARY KEY,
+            exhibition_id INTEGER NOT NULL REFERENCES exhibitions(id),
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            status TEXT NOT NULL DEFAULT 'entered'
+                CHECK (status IN ('entered', 'accepted', 'rejected',
+                                  'waitlisted', 'withdrawn',
+                                  'checked_in', 'checked_out')),
+            entered_on TEXT NOT NULL,
+            decided_on TEXT,
+            jury_note TEXT NOT NULL DEFAULT '',
+            award TEXT NOT NULL DEFAULT '',
+            checked_in_on TEXT,
+            checked_out_on TEXT,
+            fee_invoice_id INTEGER REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            UNIQUE (exhibition_id, piece_id)
+        )
+        """,
+    ],
+    # v16: pyrometer readings and per-shelf witness cone packs.
+    [
+        """
+        CREATE TABLE firing_readings (
+            id INTEGER PRIMARY KEY,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            elapsed_minutes INTEGER NOT NULL CHECK (elapsed_minutes >= 0),
+            temp_c INTEGER NOT NULL CHECK (temp_c BETWEEN 0 AND 1600),
+            zone TEXT NOT NULL DEFAULT 'middle'
+                CHECK (zone IN ('top', 'middle', 'bottom', 'door',
+                                'flue')),
+            source TEXT NOT NULL DEFAULT 'pyrometer'
+                CHECK (source IN ('pyrometer', 'controller', 'manual')),
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (firing_id, zone, elapsed_minutes)
+        )
+        """,
+        """
+        CREATE TABLE cone_packs (
+            id INTEGER PRIMARY KEY,
+            firing_id INTEGER NOT NULL REFERENCES firings(id),
+            shelf_no INTEGER NOT NULL CHECK (shelf_no >= 1),
+            guide_cone TEXT NOT NULL,
+            target_cone TEXT NOT NULL,
+            guard_cone TEXT NOT NULL,
+            guide_state TEXT NOT NULL DEFAULT 'unrecorded'
+                CHECK (guide_state IN ('unrecorded', 'standing',
+                                       'tipping', 'touching', 'melted')),
+            target_state TEXT NOT NULL DEFAULT 'unrecorded'
+                CHECK (target_state IN ('unrecorded', 'standing',
+                                        'tipping', 'touching', 'melted')),
+            guard_state TEXT NOT NULL DEFAULT 'unrecorded'
+                CHECK (guard_state IN ('unrecorded', 'standing',
+                                       'tipping', 'touching', 'melted')),
+            recorded_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (firing_id, shelf_no)
+        )
+        """,
+    ],
+    # v17: kiln furniture and its assignment to loads.
+    [
+        """
+        CREATE TABLE furniture (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL DEFAULT 'shelf'
+                CHECK (kind IN ('shelf', 'post', 'stilt', 'cookie',
+                                'saggar', 'setter')),
+            material TEXT NOT NULL DEFAULT 'cordierite'
+                CHECK (material IN ('cordierite', 'silicon_carbide',
+                                    'alumina', 'mullite')),
+            kiln_id INTEGER REFERENCES kilns(id),
+            diameter_mm INTEGER NOT NULL DEFAULT 0
+                CHECK (diameter_mm >= 0),
+            height_mm INTEGER NOT NULL DEFAULT 15
+                CHECK (height_mm > 0),
+            max_cone TEXT NOT NULL DEFAULT '10',
+            max_cone_rank INTEGER NOT NULL,
+            condition TEXT NOT NULL DEFAULT 'good'
+                CHECK (condition IN ('good', 'warped', 'cracked',
+                                     'glaze_drip')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'retired')),
+            wash_coats INTEGER NOT NULL DEFAULT 0 CHECK (wash_coats >= 0),
+            firings_since_wash INTEGER NOT NULL DEFAULT 0
+                CHECK (firings_since_wash >= 0),
+            wash_interval_firings INTEGER NOT NULL DEFAULT 10
+                CHECK (wash_interval_firings > 0),
+            last_washed_on TEXT,
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            purchased_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE furniture_uses (
+            id INTEGER PRIMARY KEY,
+            furniture_id INTEGER NOT NULL REFERENCES furniture(id),
+            load_id INTEGER NOT NULL REFERENCES loads(id),
+            shelf_no INTEGER NOT NULL CHECK (shelf_no >= 1),
+            assigned_on TEXT NOT NULL,
+            returned_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX furniture_uses_live"
+        " ON furniture_uses (furniture_id) WHERE returned_on IS NULL",
+    ],
+    # v18: membership plans, memberships, freezes and dues charges.
+    [
+        """
+        CREATE TABLE membership_plans (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+            included_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (included_minutes >= 0),
+            shelf_discount_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (shelf_discount_tenths BETWEEN 0 AND 900),
+            firing_discount_tenths INTEGER NOT NULL DEFAULT 0
+                CHECK (firing_discount_tenths BETWEEN 0 AND 900),
+            guest_passes INTEGER NOT NULL DEFAULT 0
+                CHECK (guest_passes >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE memberships (
+            id INTEGER PRIMARY KEY,
+            member_id INTEGER NOT NULL REFERENCES members(id),
+            plan_id INTEGER NOT NULL REFERENCES membership_plans(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'frozen', 'ended')),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX memberships_live_member"
+        " ON memberships (member_id) WHERE status != 'ended'",
+        """
+        CREATE TABLE membership_freezes (
+            id INTEGER PRIMARY KEY,
+            membership_id INTEGER NOT NULL REFERENCES memberships(id),
+            from_on TEXT NOT NULL,
+            planned_until_on TEXT NOT NULL,
+            actual_until_on TEXT,
+            reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (planned_until_on > from_on)
+        )
+        """,
+        """
+        CREATE TABLE membership_charges (
+            id INTEGER PRIMARY KEY,
+            membership_id INTEGER NOT NULL REFERENCES memberships(id),
+            period TEXT NOT NULL,
+            active_days INTEGER NOT NULL CHECK (active_days >= 0),
+            days_in_month INTEGER NOT NULL CHECK (days_in_month > 0),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'due'
+                CHECK (status IN ('due', 'invoiced', 'waived')),
+            invoice_id INTEGER REFERENCES invoices(id),
+            waive_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (membership_id, period)
+        )
+        """,
+    ],
+    # v19: glaze buckets and their append-only events.
+    [
+        """
+        CREATE TABLE glaze_buckets (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            glaze_id INTEGER NOT NULL REFERENCES glazes(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'contaminated', 'retired')),
+            capacity_ml INTEGER NOT NULL CHECK (capacity_ml > 0),
+            volume_ml INTEGER NOT NULL
+                CHECK (volume_ml >= 0 AND volume_ml <= capacity_ml),
+            target_sg_milli INTEGER NOT NULL
+                CHECK (target_sg_milli BETWEEN 1000 AND 2000),
+            sg_milli INTEGER NOT NULL
+                CHECK (sg_milli BETWEEN 1000 AND 2000),
+            sieve_interval_days INTEGER NOT NULL DEFAULT 14
+                CHECK (sieve_interval_days >= 1),
+            mixed_on TEXT NOT NULL,
+            last_sieved_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE bucket_events (
+            id INTEGER PRIMARY KEY,
+            bucket_id INTEGER NOT NULL REFERENCES glaze_buckets(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('mix', 'sieve', 'water', 'flocculant',
+                                'dip', 'top_up', 'contaminate', 'clear',
+                                'retire')),
+            volume_delta_ml INTEGER NOT NULL DEFAULT 0,
+            sg_milli INTEGER
+                CHECK (sg_milli IS NULL OR sg_milli BETWEEN 1000 AND 2000),
+            piece_id INTEGER REFERENCES pieces(id),
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+    # v20: ware cost sheets.
+    [
+        """
+        CREATE TABLE cost_sheets (
+            id INTEGER PRIMARY KEY,
+            piece_id INTEGER NOT NULL REFERENCES pieces(id),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'final')),
+            labour_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (labour_minutes >= 0),
+            labour_rate_cents_per_hour INTEGER NOT NULL DEFAULT 0
+                CHECK (labour_rate_cents_per_hour >= 0),
+            glaze_cost_cents_per_litre INTEGER NOT NULL DEFAULT 0
+                CHECK (glaze_cost_cents_per_litre >= 0),
+            glaze_volume_ml INTEGER NOT NULL DEFAULT 0
+                CHECK (glaze_volume_ml >= 0),
+            wastage_tenths INTEGER NOT NULL DEFAULT 100
+                CHECK (wastage_tenths BETWEEN 0 AND 1000),
+            clay_cents INTEGER NOT NULL CHECK (clay_cents >= 0),
+            glaze_cents INTEGER NOT NULL CHECK (glaze_cents >= 0),
+            firing_cents INTEGER NOT NULL CHECK (firing_cents >= 0),
+            labour_cents INTEGER NOT NULL CHECK (labour_cents >= 0),
+            other_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (other_cents >= 0),
+            other_note TEXT NOT NULL DEFAULT '',
+            overhead_tenths INTEGER NOT NULL DEFAULT 150
+                CHECK (overhead_tenths BETWEEN 0 AND 1000),
+            overhead_cents INTEGER NOT NULL CHECK (overhead_cents >= 0),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            markup_tenths INTEGER NOT NULL DEFAULT 1000
+                CHECK (markup_tenths BETWEEN 0 AND 5000),
+            suggested_cents INTEGER NOT NULL CHECK (suggested_cents >= 0),
+            costed_on TEXT NOT NULL,
+            finalised_at TEXT,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "CREATE UNIQUE INDEX cost_sheets_one_draft"
+        " ON cost_sheets (piece_id) WHERE status = 'draft'",
+    ],
+    # v21: gift cards; payments gain the gift_card method (table rebuild).
+    [
+        """
+        CREATE TABLE gift_cards (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            purchaser_member_id INTEGER REFERENCES members(id),
+            recipient TEXT NOT NULL DEFAULT '',
+            initial_cents INTEGER NOT NULL CHECK (initial_cents > 0),
+            balance_cents INTEGER NOT NULL
+                CHECK (balance_cents >= 0 AND balance_cents <= initial_cents),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'exhausted', 'expired', 'void')),
+            issued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            invoice_id INTEGER REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            CHECK (expires_on > issued_on)
+        )
+        """,
+        """
+        CREATE TABLE gift_card_events (
+            id INTEGER PRIMARY KEY,
+            card_id INTEGER NOT NULL REFERENCES gift_cards(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('issue', 'redeem', 'refund', 'void',
+                                'expire', 'transfer')),
+            amount_cents INTEGER NOT NULL,
+            balance_after_cents INTEGER NOT NULL
+                CHECK (balance_after_cents >= 0),
+            invoice_id INTEGER REFERENCES invoices(id),
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE payments_new (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL DEFAULT 'cash'
+                CHECK (method IN ('cash', 'card', 'transfer', 'gift_card')),
+            paid_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        "INSERT INTO payments_new SELECT * FROM payments",
+        "DROP TABLE payments",
+        "ALTER TABLE payments_new RENAME TO payments",
+    ],
+    # v22: chemical register and silica cleaning log.
+    [
+        """
+        CREATE TABLE chemical_register (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            material_id INTEGER REFERENCES materials(id),
+            hazard TEXT NOT NULL DEFAULT 'none'
+                CHECK (hazard IN ('silica', 'toxic', 'corrosive',
+                                  'flammable', 'oxidizer', 'none')),
+            storage_area TEXT NOT NULL DEFAULT 'chemical_store'
+                CHECK (storage_area IN ('kiln_room', 'glaze_room',
+                                        'studio', 'chemical_store')),
+            ppe TEXT NOT NULL DEFAULT '',
+            max_quantity_grams INTEGER NOT NULL DEFAULT 0
+                CHECK (max_quantity_grams >= 0),
+            sds_filed_on TEXT,
+            sds_expires_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'quarantined', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (sds_expires_on IS NULL OR sds_filed_on IS NOT NULL),
+            CHECK (sds_expires_on IS NULL
+                   OR sds_expires_on > sds_filed_on)
+        )
+        """,
+        """
+        CREATE TABLE cleaning_logs (
+            id INTEGER PRIMARY KEY,
+            area TEXT NOT NULL
+                CHECK (area IN ('kiln_room', 'glaze_room', 'studio',
+                                'chemical_store')),
+            method TEXT NOT NULL
+                CHECK (method IN ('wet_wipe', 'wet_mop', 'hepa_vacuum',
+                                  'dry_sweep')),
+            minutes INTEGER NOT NULL DEFAULT 0 CHECK (minutes >= 0),
+            cleaned_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
+]
