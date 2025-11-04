@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.91.0] - 2023-12-25
+
+### Added
+
+- Split the 4,828-line parser.py into seven thematic parser_* registrar modules; build_parser now only wires global options and registrars
+- Parser tests assert all 106 commands still register and no registrar exceeds 1,000 lines
+
 ## [0.90.0] - 2023-12-25
 
 ### Added

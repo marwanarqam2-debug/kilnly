@@ -334,6 +334,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Rendering**: thematic `render_*` modules behind the `render` facade
 
+- **CLI parsing**: thematic `parser_*` registrar modules
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
