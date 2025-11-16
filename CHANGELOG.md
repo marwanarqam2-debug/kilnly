@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.92.0] - 2023-12-25
+
+### Added
+
+- Split the 5,322-line schema.py into four append-only schema_migrations_* parts (v1-v22, v23-v44, v45-v66, v67-v88) concatenated by schema.py; DDL verified byte-identical by hash
+- Schema tests assert the parts concatenate in order to the full migration chain
+
 ## [0.91.0] - 2023-12-25
 
 ### Added

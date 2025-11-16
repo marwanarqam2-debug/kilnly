@@ -194,6 +194,7 @@ src/kilnly/
   handlers_grog.py grog CLI handlers
   render_*.py      thematic renderers behind the render facade
   parser_*.py      thematic command registrars
+  schema_migrations_*.py  append-only migration parts
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
