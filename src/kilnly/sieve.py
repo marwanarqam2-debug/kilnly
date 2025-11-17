@@ -86,15 +86,25 @@ def _rate_hundredths(mesh: int) -> int:
     return _RATE_BANDS[-1][1]  # pragma: no cover - mesh is ranged
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    runs = store.one(
-        "SELECT COUNT(*) AS runs,"
+def _stats(store: Store, sieve_ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Run aggregates for many sieves in one GROUP BY query."""
+    if not sieve_ids:
+        return {}
+    marks = ", ".join("?" for _ in sieve_ids)
+    rows = store.all(
+        "SELECT sieve_id, COUNT(*) AS runs,"  # noqa: S608
         " COALESCE(SUM(input_kg_tenths), 0) AS input_kg,"
         " COALESCE(SUM(CASE WHEN outcome = 'clean' THEN 1 ELSE 0 END), 0)"
-        " AS clean"
-        " FROM sieve_runs WHERE sieve_id = ?",
-        (row["id"],),
+        f" AS clean FROM sieve_runs WHERE sieve_id IN ({marks})"  # noqa: S608
+        " GROUP BY sieve_id",
+        tuple(sieve_ids),
     )
+    return {int(row["sieve_id"]): row for row in rows}
+
+
+def _decorate(
+    row: dict[str, Any], runs: dict[str, Any] | None = None
+) -> dict[str, Any]:
     total = int((runs or {}).get("runs") or 0)
     clean = int((runs or {}).get("clean") or 0)
     return {
@@ -113,7 +123,7 @@ def get_sieve(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "sieves", ref)
     if row is None:
         raise NotFoundError(f"sieve not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(row, _stats(store, [int(row["id"])]).get(int(row["id"])))
 
 
 def list_sieves(
@@ -132,7 +142,8 @@ def list_sieves(
         f"SELECT * FROM sieves{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    stats = _stats(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, stats.get(int(row["id"]))) for row in rows]
 
 
 def add_sieve(

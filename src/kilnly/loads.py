@@ -121,27 +121,21 @@ def add_load(
 
 
 def _items(store: Store, load_id: int) -> list[dict[str, Any]]:
+    """Load items joined to their piece and owner in one query."""
     rows = store.all(
-        "SELECT * FROM load_items WHERE load_id = ? ORDER BY shelf_no, id",
+        "SELECT li.*, p.code AS piece_code, p.member_id AS member_id,"
+        " p.form AS form, p.status AS piece_status,"
+        " p.height_mm AS height_mm, p.diameter_mm AS diameter_mm,"
+        " m.code AS member_code"
+        " FROM load_items li"
+        " JOIN pieces p ON p.id = li.piece_id"
+        " JOIN members m ON m.id = p.member_id"
+        " WHERE li.load_id = ? ORDER BY li.shelf_no, li.id",
         (load_id,),
     )
-    items = []
-    for row in rows:
-        piece = pieces.get_piece(store, int(row["piece_id"]))
-        items.append(
-            {
-                **row,
-                "piece_code": piece["code"],
-                "member_code": piece["member_code"],
-                "member_id": piece["member_id"],
-                "form": piece["form"],
-                "piece_status": piece["status"],
-                "height_mm": piece["height_mm"],
-                "diameter_mm": piece["diameter_mm"],
-                "footprint_mm2": footprint_mm2(int(piece["diameter_mm"])),
-            }
-        )
-    return items
+    return [
+        {**row, "footprint_mm2": footprint_mm2(int(row["diameter_mm"]))} for row in rows
+    ]
 
 
 def get_load(store: Store, ref: str | int) -> dict[str, Any]:

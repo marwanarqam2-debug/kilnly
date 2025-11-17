@@ -41,7 +41,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, rows_by_id
 from .values import (
     format_time,
     now_iso,
@@ -72,19 +72,68 @@ def _zones(store: Store, fob_id: int) -> list[str]:
     return [str(row["zone"]) for row in rows]
 
 
+def _decorate_fobs(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate fobs with member, zones, occupancy and deposit.
+
+    Four batch queries total however many fobs: members by id, zone
+    grants, the latest allowed tap per (fob, zone), and deposit
+    invoice lines. The per-fob version of this was an N+1 in every
+    list view.
+    """
+    if not rows:
+        return []
+    fob_ids = [int(row["id"]) for row in rows]
+    marks = ", ".join("?" for _ in fob_ids)
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    zones: dict[int, list[str]] = {fid: [] for fid in fob_ids}
+    for grant in store.all(
+        f"SELECT fob_id, zone FROM fob_zones WHERE fob_id IN ({marks})"  # noqa: S608
+        " ORDER BY zone",
+        tuple(fob_ids),
+    ):
+        zones[int(grant["fob_id"])].append(str(grant["zone"]))
+    inside: dict[int, list[str]] = {fid: [] for fid in fob_ids}
+    for tap in store.all(
+        "SELECT fob_id, zone, direction FROM access_events"  # noqa: S608
+        f" WHERE fob_id IN ({marks}) AND allowed = 1"  # noqa: S608
+        " AND id IN (SELECT MAX(id) FROM access_events"
+        " WHERE allowed = 1 GROUP BY fob_id, zone)",
+        tuple(fob_ids),
+    ):
+        if tap["direction"] == "in":
+            inside[int(tap["fob_id"])].append(str(tap["zone"]))
+    deposits: dict[int, dict[str, Any]] = {}
+    for line in store.all(
+        "SELECT il.source_id AS fob_id, i.id AS invoice_id,"  # noqa: S608
+        " i.status AS status FROM invoice_lines il"
+        " JOIN invoices i ON i.id = il.invoice_id"
+        " WHERE il.source_type = 'access_fob_deposit'"
+        f" AND il.source_id IN ({marks})",  # noqa: S608
+        tuple(fob_ids),
+    ):
+        deposits[int(line["fob_id"])] = line
+    decorated = []
+    for row in rows:
+        fid = int(row["id"])
+        deposit = deposits.get(fid)
+        decorated.append(
+            {
+                **row,
+                "member_code": member_rows[int(row["member_id"])]["code"],
+                "zones": zones[fid],
+                "inside": [z for z in ZONES if z in inside[fid]],
+                "deposit_invoice_id": (int(deposit["invoice_id"]) if deposit else None),
+                "deposit_invoice_status": (deposit["status"] if deposit else None),
+            }
+        )
+    return decorated
+
+
 def get_fob(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "access_fobs", ref)
     if row is None:
         raise NotFoundError(f"access fob not found: {ref}")
-    invoice = billing.charge_invoice(store, "access_fob_deposit", int(row["id"]))
-    return {
-        **row,
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
-        "zones": _zones(store, int(row["id"])),
-        "inside": inside_zones(store, int(row["id"])),
-        "deposit_invoice_id": int(invoice["id"]) if invoice else None,
-        "deposit_invoice_status": invoice["status"] if invoice else None,
-    }
+    return _decorate_fobs(store, [row])[0]
 
 
 def list_fobs(
@@ -100,10 +149,10 @@ def list_fobs(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM access_fobs{where} ORDER BY issued_on, id",  # noqa: S608
+        f"SELECT * FROM access_fobs{where} ORDER BY issued_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_fob(store, int(row["id"])) for row in rows]
+    return _decorate_fobs(store, rows)
 
 
 def inside_zones(store: Store, fob_id: int) -> list[str]:

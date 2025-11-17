@@ -26,7 +26,13 @@ from .errors import KilnlyError, ValidationError
 from .schema import MIGRATIONS, SCHEMA_VERSION, TABLES
 from .values import now_iso, require_text
 
-__all__ = ["SCHEMA_VERSION", "Store", "lookup_code_or_id", "update_row"]
+__all__ = [
+    "SCHEMA_VERSION",
+    "Store",
+    "lookup_code_or_id",
+    "rows_by_id",
+    "update_row",
+]
 
 
 def lookup_code_or_id(
@@ -54,6 +60,27 @@ def lookup_code_or_id(
             (int(ref),),
         )
     return row
+
+
+def rows_by_id(store: Store, table: str, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Batch-fetch rows by id in one query, keyed by id.
+
+    List views decorate each row with related records; fetching those
+    one row at a time is the classic N+1. Callers collect the ids,
+    fetch once here, and join in memory. The table name is validated
+    against the TABLES allowlist like every dynamic identifier.
+    """
+    if table not in TABLES:
+        raise KilnlyError(f"unknown table: {table}")
+    unique = sorted(set(ids))
+    if not unique:
+        return {}
+    marks = ", ".join("?" for _ in unique)
+    rows = store.all(
+        f"SELECT * FROM {table} WHERE id IN ({marks})",  # noqa: S608
+        tuple(unique),
+    )
+    return {int(row["id"]): row for row in rows}
 
 
 def update_row(
