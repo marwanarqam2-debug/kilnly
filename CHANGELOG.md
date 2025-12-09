@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.93.0] - 2023-12-25
+
+### Added
+
+- Fix list-view N+1 queries: sieve stats in one GROUP BY, fob decoration in four batch queries, load items in one JOIN, plus a shared rows_by_id batch helper in the store
+- Move the read-only command set out of cli.py into readonly.py with a parser-classification test
+- Query-count tests assert list views stay flat as rows grow and match the single-record getters
+
 ## [0.92.0] - 2023-12-25
 
 ### Added

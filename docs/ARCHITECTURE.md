@@ -195,6 +195,7 @@ src/kilnly/
   render_*.py      thematic renderers behind the render facade
   parser_*.py      thematic command registrars
   schema_migrations_*.py  append-only migration parts
+  readonly.py      read-only command classification
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

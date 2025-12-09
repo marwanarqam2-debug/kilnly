@@ -336,6 +336,8 @@ Add `--json` before the command for machine-readable output.
 
 - **CLI parsing**: thematic `parser_*` registrar modules
 
+- **Performance**: batched list decoration, no N+1 queries
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
