@@ -37,6 +37,7 @@ from . import billing, clays, elements, glazes, kilns, pieces, schedules
 from .errors import (
     CompatibilityError,
     ConflictError,
+    KilnlyError,
     NotFoundError,
     TransitionError,
     ValidationError,
@@ -436,3 +437,144 @@ def _invoice_fees_inner(
             )
         invoices.append(invoice)
     return invoices
+
+
+def plan_load(
+    store: Store,
+    *,
+    kiln_ref: str | int,
+    schedule_ref: str | int,
+    piece_refs: list[str],
+    on: str | date | None = None,
+) -> dict[str, Any]:
+    """Dry-run packing plan: which pieces fit where, and what is refused.
+
+    Nothing is written. Candidates are placed largest-footprint first
+    (first-fit decreasing) onto the shelf whose remaining usable area
+    fits them most snugly (best-fit), so big ware is never stranded
+    by a shelf nibbled full of mugs. Every placement runs the same
+    compatibility checks as packing a real load — lifecycle stage,
+    drying readiness, clay and glaze cone ranges, rim and layer
+    clearances, shelf area, and not already packed in an open load —
+    so a plan that says "fits" can be packed as drawn. Pieces that
+    cannot go in are reported with the exact refusal reason instead
+    of failing the whole plan, because the useful answer at the kiln
+    is usually "these nine go in, that platter waits".
+    """
+    if not piece_refs:
+        raise ValidationError("a load plan needs at least one piece")
+    if len(set(piece_refs)) != len(piece_refs):
+        raise ValidationError("a piece may appear only once in a load plan")
+    kiln = kilns.get_kiln(store, kiln_ref)
+    schedule = schedules.get_schedule(store, schedule_ref)
+    plan_date = parse_date(on) if on else date.today()
+    candidates = [pieces.get_piece(store, ref) for ref in piece_refs]
+    candidates.sort(
+        key=lambda piece: footprint_mm2(int(piece["diameter_mm"])),
+        reverse=True,
+    )
+    usable = int(kilns.shelf_area_mm2(kiln) * USABLE_SHELF_FRACTION)
+    shelf_count = int(kiln["shelf_count"])
+    placed: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    synthetic: dict[str, Any] = {
+        "id": -1,
+        "code": "PLAN",
+        "kiln_id": kiln["id"],
+        "schedule_id": schedule["id"],
+        "items": placed,
+    }
+    for piece in candidates:
+        footprint = footprint_mm2(int(piece["diameter_mm"]))
+        used_by_shelf = {
+            shelf_no: sum(
+                int(item["footprint_mm2"])
+                for item in placed
+                if int(item["shelf_no"]) == shelf_no
+            )
+            for shelf_no in range(1, shelf_count + 1)
+        }
+        # Best-fit order: tightest shelf that could still hold it first.
+        shelf_order = sorted(
+            range(1, shelf_count + 1),
+            key=lambda shelf_no: usable - used_by_shelf[shelf_no],
+        )
+        refusal: str | None = None
+        for shelf_no in shelf_order:
+            if used_by_shelf[shelf_no] + footprint > usable:
+                continue
+            try:
+                _check_piece_fits(store, synthetic, piece, shelf_no, plan_date)
+            except KilnlyError as exc:
+                refusal = exc.message
+                break
+            placed.append(
+                {
+                    "piece_code": piece["code"],
+                    "member_code": piece["member_code"],
+                    "shelf_no": shelf_no,
+                    "footprint_mm2": footprint,
+                    "height_mm": int(piece["height_mm"]),
+                    "diameter_mm": int(piece["diameter_mm"]),
+                    "fee_cents": firing_fee_cents(piece, str(schedule["kind"])),
+                }
+            )
+            refusal = None
+            break
+        else:
+            refusal = refusal or (
+                f"no shelf in {kiln['code']} has {footprint}mm2 of usable"
+                " area left for this piece"
+            )
+        if refusal is not None:
+            rejected.append({"piece_code": piece["code"], "reason": refusal})
+    shelves: list[dict[str, Any]] = []
+    for shelf_no in range(1, shelf_count + 1):
+        items = [item for item in placed if int(item["shelf_no"]) == shelf_no]
+        used = sum(int(item["footprint_mm2"]) for item in items)
+        shelves.append(
+            {
+                "shelf_no": shelf_no,
+                "piece_count": len(items),
+                "used_mm2": used,
+                "usable_mm2": usable,
+                "utilisation_pct": round(used * 100 / usable) if usable else 0,
+                "tallest_mm": max(
+                    (int(item["height_mm"]) for item in items), default=0
+                ),
+                "pieces": [str(item["piece_code"]) for item in items],
+            }
+        )
+    by_member: dict[str, dict[str, Any]] = {}
+    for item in placed:
+        entry = by_member.setdefault(
+            str(item["member_code"]),
+            {"member_code": item["member_code"], "pieces": 0, "fee_cents": 0},
+        )
+        entry["pieces"] += 1
+        entry["fee_cents"] += int(item["fee_cents"])
+    warnings = [
+        f"shelf {shelf['shelf_no']} is {shelf['utilisation_pct']}% packed;"
+        " heat circulation will be uneven"
+        for shelf in shelves
+        if shelf["piece_count"] and int(shelf["utilisation_pct"]) > 75
+    ]
+    if rejected:
+        warnings.append(
+            f"{len(rejected)} piece(s) do not fit this plan and wait"
+            " for the next load"
+        )
+    return {
+        "kiln_code": kiln["code"],
+        "schedule_code": schedule["code"],
+        "schedule_kind": schedule["kind"],
+        "target_cone": schedule["target_cone"],
+        "planned_on": plan_date.isoformat(),
+        "placed": placed,
+        "rejected": rejected,
+        "shelves": shelves,
+        "members": sorted(by_member.values(), key=lambda e: str(e["member_code"])),
+        "piece_count": len(placed),
+        "total_fee_cents": sum(int(item["fee_cents"]) for item in placed),
+        "warnings": warnings,
+    }
