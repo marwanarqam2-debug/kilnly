@@ -47,6 +47,15 @@ def load_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
     if args.subcommand == "cancel":
         load = loads.cancel_load(store, actor, args.ref)
         return load, render.load_text(load)
+    if args.subcommand == "plan":
+        plan = loads.plan_load(
+            store,
+            kiln_ref=args.kiln,
+            schedule_ref=args.schedule,
+            piece_refs=args.pieces,
+            on=args.on or None,
+        )
+        return plan, render.load_plan_text(plan)
     if args.subcommand == "packing":
         report = loads.packing_report(store, args.ref)
         return report, render.packing_text(report)

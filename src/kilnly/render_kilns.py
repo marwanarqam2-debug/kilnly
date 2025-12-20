@@ -122,6 +122,30 @@ def packing_text(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def load_plan_text(plan: dict[str, Any]) -> str:
+    lines = [
+        f"plan for {plan['kiln_code']} ({plan['schedule_code']},"
+        f" {plan['schedule_kind']} to cone {plan['target_cone']},"
+        f" {plan['planned_on']}): {plan['piece_count']} pieces fit,"
+        f" fees {format_money(int(plan['total_fee_cents']))}"
+    ]
+    for shelf in plan["shelves"]:
+        pieces = ", ".join(shelf["pieces"]) or "empty"
+        lines.append(
+            f"  shelf {shelf['shelf_no']}: {shelf['utilisation_pct']}%"
+            f" of usable area, tallest {shelf['tallest_mm']}mm: {pieces}"
+        )
+    for member in plan["members"]:
+        lines.append(
+            f"  {member['member_code']}: {member['pieces']} pieces,"
+            f" {format_money(int(member['fee_cents']))}"
+        )
+    for rejected in plan["rejected"]:
+        lines.append(f"  refused {rejected['piece_code']}: {rejected['reason']}")
+    lines.extend(f"  warning: {warning}" for warning in plan["warnings"])
+    return "\n".join(lines)
+
+
 def firing_line(firing: dict[str, Any]) -> str:
     parts = [
         f"#{firing['id']} {firing['code']}",

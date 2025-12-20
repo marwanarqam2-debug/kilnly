@@ -81,6 +81,11 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     for action in ("show", "ready", "cancel", "packing", "invoice-fees"):
         sub = load_sub.add_parser(action, help=f"{action} a load")
         sub.add_argument("ref", help="load code or id")
+    sub = load_sub.add_parser("plan", help="dry-run shelf packing for candidate pieces")
+    sub.add_argument("--kiln", required=True, help="kiln code or id")
+    sub.add_argument("--schedule", required=True, help="schedule code or id")
+    sub.add_argument("--on", default="", help="ISO planned date")
+    sub.add_argument("pieces", nargs="+", help="piece codes or ids")
     listing = load_sub.add_parser("list", help="list loads")
     listing.add_argument("--status", default="")
     listing.add_argument("--kiln", default="")

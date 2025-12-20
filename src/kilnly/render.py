@@ -587,6 +587,9 @@ from .render_kilns import (
     load_line as load_line,
 )
 from .render_kilns import (
+    load_plan_text as load_plan_text,
+)
+from .render_kilns import (
     load_text as load_text,
 )
 from .render_kilns import (
