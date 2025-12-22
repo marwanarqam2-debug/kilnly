@@ -595,3 +595,117 @@ def bucket_summary(store: Store, *, on: str | date | None = None) -> dict[str, A
         "needing_attention": len(bucket_attention(store, on=when)),
         "glazes_with_buckets": len({b["glaze_code"] for b in active}),
     }
+
+
+def bucket_forecast(
+    store: Store,
+    *,
+    on: str | date | None = None,
+    window_days: int = 28,
+) -> list[dict[str, Any]]:
+    """When each active bucket runs dry at its recent dip rate.
+
+    Consumption is measured, not guessed: dip events carry the exact
+    millilitres each piece carried away, so the forecast divides the
+    volume dipped inside the window by the window length. A bucket
+    with no dips in the window reports ``no_recent_use`` rather than
+    a fantasy date, and one mixed inside the window is measured from
+    its mix date so a new bucket is not diluted by days it did not
+    exist. Verdicts: ``reorder`` under two weeks of glaze left,
+    ``watch`` under six, otherwise ``ok``. Sorted soonest-empty
+    first, with no-data buckets last.
+    """
+    if not 1 <= window_days <= 365:
+        raise ValidationError("forecast window must be 1-365 days")
+    when = parse_date(on, "report date") if on else date.today()
+    window_start = when - timedelta(days=window_days - 1)
+    rows = store.all(
+        "SELECT b.*, g.code AS glaze_code FROM glaze_buckets b"
+        " JOIN glazes g ON g.id = b.glaze_id"
+        " WHERE b.status = 'active' ORDER BY b.code"
+    )
+    usage: dict[int, dict[str, Any]] = {}
+    if rows:
+        marks = ", ".join("?" for _ in rows)
+        for event in store.all(
+            "SELECT bucket_id, COUNT(*) AS dips,"  # noqa: S608
+            " COALESCE(SUM(-volume_delta_ml), 0) AS used_ml"
+            " FROM bucket_events WHERE kind = 'dip'"
+            f" AND bucket_id IN ({marks})"  # noqa: S608
+            " AND on_date BETWEEN ? AND ? GROUP BY bucket_id",
+            (
+                *[int(row["id"]) for row in rows],
+                window_start.isoformat(),
+                when.isoformat(),
+            ),
+        ):
+            usage[int(event["bucket_id"])] = event
+    forecast = []
+    for row in rows:
+        mixed = parse_date(str(row["mixed_on"]))
+        measured_from = max(window_start, mixed)
+        measured_days = max(1, (when - measured_from).days + 1)
+        event = usage.get(int(row["id"]), {})
+        dips = int(event.get("dips") or 0)
+        used_ml = int(event.get("used_ml") or 0)
+        volume = int(row["volume_ml"])
+        capacity = int(row["capacity_ml"])
+        if dips == 0 or used_ml == 0:
+            forecast.append(
+                {
+                    "bucket_code": row["code"],
+                    "glaze_code": row["glaze_code"],
+                    "volume_ml": volume,
+                    "capacity_ml": capacity,
+                    "window_days": window_days,
+                    "dips_in_window": 0,
+                    "used_ml_in_window": 0,
+                    "ml_per_day": 0.0,
+                    "avg_dip_ml": None,
+                    "dips_left": None,
+                    "days_left": None,
+                    "empty_on": None,
+                    "top_up_ml": capacity - volume,
+                    "verdict": "no_recent_use",
+                }
+            )
+            continue
+        ml_per_day = used_ml / measured_days
+        days_left = int(volume / ml_per_day) if ml_per_day else None
+        avg_dip = used_ml / dips
+        if days_left is not None and days_left < 14:
+            verdict = "reorder"
+        elif days_left is not None and days_left < 42:
+            verdict = "watch"
+        else:
+            verdict = "ok"
+        forecast.append(
+            {
+                "bucket_code": row["code"],
+                "glaze_code": row["glaze_code"],
+                "volume_ml": volume,
+                "capacity_ml": capacity,
+                "window_days": window_days,
+                "dips_in_window": dips,
+                "used_ml_in_window": used_ml,
+                "ml_per_day": round(ml_per_day, 1),
+                "avg_dip_ml": round(avg_dip, 1),
+                "dips_left": int(volume / avg_dip) if avg_dip else None,
+                "days_left": days_left,
+                "empty_on": (
+                    (when + timedelta(days=days_left)).isoformat()
+                    if days_left is not None
+                    else None
+                ),
+                "top_up_ml": capacity - volume,
+                "verdict": verdict,
+            }
+        )
+    forecast.sort(
+        key=lambda row: (
+            row["days_left"] is None,
+            int(row["days_left"] or 0),
+            str(row["bucket_code"]),
+        )
+    )
+    return forecast
