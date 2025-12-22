@@ -102,5 +102,13 @@ def bucket_handler(store: Store, actor: str, args: argparse.Namespace) -> Result
             [render.bucket_attention_line(row) for row in rows],
             "no buckets need attention",
         )
+    if args.subcommand == "forecast":
+        rows = buckets.bucket_forecast(
+            store, on=args.on or None, window_days=args.window_days
+        )
+        return rows, render.listing(
+            [render.bucket_forecast_line(row) for row in rows],
+            "no active buckets",
+        )
     summary = buckets.bucket_summary(store, on=args.on or None)
     return summary, render.bucket_summary_text(summary)

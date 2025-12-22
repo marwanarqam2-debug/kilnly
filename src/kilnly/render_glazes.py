@@ -913,3 +913,19 @@ def kilnwash_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['live_coats']} live coats, attention"
         f" {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def bucket_forecast_line(row: dict[str, Any]) -> str:
+    if row["verdict"] == "no_recent_use":
+        return (
+            f"{row['bucket_code']} ({row['glaze_code']}):"
+            f" {row['volume_ml']}ml, no dips in the last"
+            f" {row['window_days']} days"
+        )
+    return (
+        f"{row['bucket_code']} ({row['glaze_code']}):"
+        f" {row['volume_ml']}ml at {row['ml_per_day']}ml/day"
+        f" ({row['dips_in_window']} dips), about {row['dips_left']} dips"
+        f" / {row['days_left']} days left, empty {row['empty_on']},"
+        f" top up {row['top_up_ml']}ml [{row['verdict']}]"
+    )

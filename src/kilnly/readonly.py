@@ -131,6 +131,7 @@ READ_ONLY = {
     ("bucket", "list"),
     ("bucket", "attention"),
     ("bucket", "summary"),
+    ("bucket", "forecast"),
     ("costing", "show"),
     ("costing", "list"),
     ("costing", "underpriced"),

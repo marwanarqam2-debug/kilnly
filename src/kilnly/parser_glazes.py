@@ -197,6 +197,11 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     sub.add_argument("--on", default="", help="ISO report date")
     sub = bucket_sub.add_parser("summary", help="bucket summary")
     sub.add_argument("--on", default="", help="ISO report date")
+    sub = bucket_sub.add_parser(
+        "forecast", help="when each bucket runs dry at its dip rate"
+    )
+    sub.add_argument("--on", default="", help="ISO report date")
+    sub.add_argument("--window-days", type=int, default=28)
 
     chemistry_cmd = commands.add_parser(
         "chemistry", help="glaze oxide chemistry and UMF analysis"
