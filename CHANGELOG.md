@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.94.0] - 2023-12-25
+
+### Added
+
+- Kiln load planner: `load plan` dry-runs best-fit shelf packing for candidate pieces using the real packing compatibility checks, reporting placements, per-member fees and exact refusal reasons without writing anything
+
 ## [0.93.0] - 2023-12-25
 
 ### Added

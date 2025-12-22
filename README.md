@@ -338,6 +338,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Performance**: batched list decoration, no N+1 queries
 
+- **Load planning**: `load plan` dry-run shelf packing with refusal reasons
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
