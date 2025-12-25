@@ -74,6 +74,9 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     listing.add_argument("--member", default="")
     balance = invoice_sub.add_parser("balance", help="member open balance")
     balance.add_argument("member", help="member code or id")
+    aging = invoice_sub.add_parser("aging", help="arrears aging statement per member")
+    aging.add_argument("--on", default="", help="ISO report date")
+    aging.add_argument("--member", default="", help="only this member")
 
     digest_cmd = commands.add_parser("digest", help="studio digest report")
     digest_cmd.add_argument("--since", default="", help="ISO window start")

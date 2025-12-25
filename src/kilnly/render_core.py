@@ -152,3 +152,28 @@ def verify_line(verdict: dict[str, Any]) -> str:
         f" schema v{verdict['schema_version']},"
         f" {verdict['tables']} tables, {verdict['rows']} rows"
     )
+
+
+def aging_line(row: dict[str, Any]) -> str:
+    buckets = row["buckets"]
+    parts = [
+        f"{row['member_code']} ({row['member_name']})",
+        f"balance {format_money(int(row['balance_cents']))}",
+        f"overdue {format_money(int(row['overdue_cents']))}",
+        "current " + format_money(int(buckets["current"])),
+        "1-30 " + format_money(int(buckets["days_1_30"])),
+        "31-60 " + format_money(int(buckets["days_31_60"])),
+        "61-90 " + format_money(int(buckets["days_61_90"])),
+        "90+ " + format_money(int(buckets["over_90"])),
+    ]
+    if row["unbilled_cents"]:
+        parts.append(f"unbilled {format_money(int(row['unbilled_cents']))}")
+    if row["spendable_credit_cents"]:
+        parts.append(
+            f"credit {format_money(int(row['spendable_credit_cents']))}"
+            f" net {format_money(int(row['net_due_cents']))}"
+        )
+    if row["max_days_overdue"]:
+        parts.append(f"oldest {row['max_days_overdue']}d overdue")
+    parts.append(f"[{row['severity']}] {row['next_action']}")
+    return " | ".join(parts)

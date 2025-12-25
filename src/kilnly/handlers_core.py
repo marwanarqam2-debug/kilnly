@@ -114,6 +114,12 @@ def invoice_handler(store: Store, actor: str, args: argparse.Namespace) -> Resul
         return rows, render.listing(
             [render.invoice_line(row) for row in rows], "no invoices"
         )
+    if args.subcommand == "aging":
+        rows = billing.arrears_aging(store, on=args.on or None, member_ref=args.member)
+        return rows, render.listing(
+            [render.aging_line(row) for row in rows],
+            "no member balances outstanding",
+        )
     balance = billing.member_balance(store, args.member)
     text = (
         f"{balance['member_code']}: {balance['open_invoices']} open"

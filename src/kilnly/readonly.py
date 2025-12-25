@@ -17,6 +17,7 @@ READ_ONLY = {
     ("invoice", "show"),
     ("invoice", "list"),
     ("invoice", "balance"),
+    ("invoice", "aging"),
     ("audit", ""),
     ("glaze", "show"),
     ("glaze", "list"),

@@ -224,6 +224,9 @@ from .render_core import (  # noqa: F401
     _kg as _kg,
 )
 from .render_core import (
+    aging_line as aging_line,
+)
+from .render_core import (
     audit_line as audit_line,
 )
 from .render_core import (
