@@ -270,3 +270,197 @@ def charge_paid_cents(invoice: dict[str, Any] | None) -> int:
     if total <= 0:
         return 0
     return int(invoice["paid_cents"])
+
+
+# Aging buckets by days past due_on; "current" is not yet due.
+AGING_BUCKETS = ("current", "days_1_30", "days_31_60", "days_61_90", "over_90")
+
+
+def _aging_bucket(days_overdue: int) -> str:
+    if days_overdue <= 0:
+        return "current"
+    if days_overdue <= 30:
+        return "days_1_30"
+    if days_overdue <= 60:
+        return "days_31_60"
+    if days_overdue <= 90:
+        return "days_61_90"
+    return "over_90"
+
+
+def _spendable_credit_cents(store: Store, when: date) -> dict[int, int]:
+    """Firing credit each member could spend today, by member id.
+
+    Mirrors the spendable rule in credits.member_balance (active,
+    unexpired, pack invoice paid) but computed for every member in
+    one query: billing cannot import credits, which imports billing.
+    """
+    rows = store.all(
+        "SELECT p.member_id AS member_id,"
+        " COALESCE(SUM(l.amount_cents), 0) AS balance_cents"
+        " FROM credit_packs p"
+        " JOIN credit_ledger l ON l.pack_id = p.id"
+        " JOIN invoice_lines il ON il.source_type = 'credit_pack'"
+        "  AND il.source_id = p.id"
+        " JOIN invoices i ON i.id = il.invoice_id AND i.status = 'paid'"
+        " WHERE p.status = 'active' AND p.expires_on >= ?"
+        " GROUP BY p.member_id",
+        (when.isoformat(),),
+    )
+    return {int(row["member_id"]): max(0, int(row["balance_cents"])) for row in rows}
+
+
+def arrears_aging(
+    store: Store,
+    *,
+    on: str | date | None = None,
+    member_ref: str = "",
+) -> list[dict[str, Any]]:
+    """Consolidated member statement: what is owed, how stale, next step.
+
+    Open invoices (issued or part-paid) are aged by days past their
+    due date into current / 1-30 / 31-60 / 61-90 / over-90 buckets;
+    draft invoices are reported separately as unbilled, because the
+    member cannot pay a bill the studio has not sent. Spendable
+    firing credit is netted against the balance so the statement
+    shows the member's true position, and the next action follows
+    the oldest bucket: credit that covers the arrears is applied
+    before anyone is chased for cash. Members with nothing open,
+    unbilled or in credit are omitted. Worst arrears first.
+    """
+    when = parse_date(on, "report date") if on else date.today()
+    clauses = ["i.status IN ('draft', 'issued', 'part_paid')"]
+    params: list[Any] = []
+    if member_ref:
+        clauses.append("i.member_id = ?")
+        params.append(int(members.get_member(store, member_ref)["id"]))
+    rows = store.all(
+        "SELECT i.id, i.member_id, i.status, i.issued_on, i.due_on,"  # noqa: S608
+        " m.code AS member_code, m.name AS member_name,"
+        " COALESCE((SELECT SUM(amount_cents) FROM invoice_lines"
+        "  WHERE invoice_id = i.id), 0) AS total_cents,"
+        " COALESCE((SELECT SUM(amount_cents) FROM payments"
+        "  WHERE invoice_id = i.id), 0) AS paid_cents"
+        " FROM invoices i JOIN members m ON m.id = i.member_id"
+        f" WHERE {' AND '.join(clauses)} ORDER BY i.due_on, i.id",
+        tuple(params),
+    )
+    credit = _spendable_credit_cents(store, when)
+    by_member: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        balance = int(row["total_cents"]) - int(row["paid_cents"])
+        if row["status"] != "draft" and balance <= 0:
+            continue
+        entry = by_member.setdefault(
+            int(row["member_id"]),
+            {
+                "member_code": row["member_code"],
+                "member_name": row["member_name"],
+                "on_date": when.isoformat(),
+                "open_invoices": 0,
+                "draft_invoices": 0,
+                "unbilled_cents": 0,
+                "balance_cents": 0,
+                "overdue_cents": 0,
+                "buckets": {bucket: 0 for bucket in AGING_BUCKETS},
+                "oldest_due_on": None,
+                "max_days_overdue": 0,
+                "invoices": [],
+            },
+        )
+        if row["status"] == "draft":
+            entry["draft_invoices"] += 1
+            entry["unbilled_cents"] += int(row["total_cents"])
+            bucket = "draft"
+            days_overdue = 0
+        else:
+            due = parse_date(str(row["due_on"])) if row["due_on"] else when
+            days_overdue = (when - due).days
+            bucket = _aging_bucket(days_overdue)
+            entry["open_invoices"] += 1
+            entry["balance_cents"] += balance
+            entry["buckets"][bucket] += balance
+            if days_overdue > 0:
+                entry["overdue_cents"] += balance
+                entry["max_days_overdue"] = max(
+                    int(entry["max_days_overdue"]), days_overdue
+                )
+            if entry["oldest_due_on"] is None or str(row["due_on"]) < str(
+                entry["oldest_due_on"]
+            ):
+                entry["oldest_due_on"] = row["due_on"]
+        entry["invoices"].append(
+            {
+                "invoice_id": int(row["id"]),
+                "status": row["status"],
+                "issued_on": row["issued_on"],
+                "due_on": row["due_on"],
+                "total_cents": int(row["total_cents"]),
+                "paid_cents": int(row["paid_cents"]),
+                "balance_cents": balance,
+                "bucket": bucket,
+                "days_overdue": max(0, days_overdue),
+            }
+        )
+    # Members holding spendable credit but owing nothing still get a
+    # statement line: the studio owes them firings.
+    if not member_ref:
+        for member_id, cents in credit.items():
+            if cents > 0 and member_id not in by_member:
+                member = members.get_member(store, member_id)
+                by_member[member_id] = {
+                    "member_code": member["code"],
+                    "member_name": member["name"],
+                    "on_date": when.isoformat(),
+                    "open_invoices": 0,
+                    "draft_invoices": 0,
+                    "unbilled_cents": 0,
+                    "balance_cents": 0,
+                    "overdue_cents": 0,
+                    "buckets": {bucket: 0 for bucket in AGING_BUCKETS},
+                    "oldest_due_on": None,
+                    "max_days_overdue": 0,
+                    "invoices": [],
+                }
+    statements = []
+    for member_id, entry in by_member.items():
+        spendable = credit.get(member_id, 0)
+        entry["spendable_credit_cents"] = spendable
+        entry["net_due_cents"] = int(entry["balance_cents"]) - spendable
+        buckets: dict[str, int] = entry["buckets"]
+        overdue = int(entry["overdue_cents"])
+        if overdue > 0 and spendable >= overdue:
+            action = "apply firing credit to the overdue balance"
+            severity = "watch"
+        elif buckets["over_90"] > 0:
+            action = "escalate: suspend firing privileges until settled"
+            severity = "critical"
+        elif buckets["days_61_90"] > 0:
+            action = "final reminder before suspending privileges"
+            severity = "high"
+        elif buckets["days_31_60"] > 0:
+            action = "chase payment; oldest invoice over a month late"
+            severity = "high"
+        elif buckets["days_1_30"] > 0:
+            action = "send a payment reminder"
+            severity = "watch"
+        elif int(entry["balance_cents"]) > 0:
+            action = "await due date"
+            severity = "ok"
+        elif int(entry["unbilled_cents"]) > 0:
+            action = "issue the draft invoice(s)"
+            severity = "watch"
+        else:
+            action = "in credit; no action"
+            severity = "ok"
+        entry["next_action"] = action
+        entry["severity"] = severity
+        statements.append(entry)
+    return sorted(
+        statements,
+        key=lambda row: (
+            -int(row["overdue_cents"]),
+            -int(row["balance_cents"]),
+            str(row["member_code"]),
+        ),
+    )
