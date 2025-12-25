@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.95.0] - 2023-12-25
+
+### Added
+
+- Glaze bucket forecast: `bucket forecast` projects when each active bucket runs dry from measured dip consumption in a configurable window, with dips/days left, empty date, top-up volume and reorder/watch verdicts
+
 ## [0.94.0] - 2023-12-25
 
 ### Added

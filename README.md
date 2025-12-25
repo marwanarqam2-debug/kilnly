@@ -340,6 +340,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Load planning**: `load plan` dry-run shelf packing with refusal reasons
 
+- **Bucket forecast**: `bucket forecast` consumption projection
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
