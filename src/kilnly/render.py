@@ -503,6 +503,9 @@ from .render_kilns import (
     corrected_reading_text as corrected_reading_text,
 )
 from .render_kilns import (
+    cost_recovery_line as cost_recovery_line,
+)
+from .render_kilns import (
     curve_text as curve_text,
 )
 from .render_kilns import (

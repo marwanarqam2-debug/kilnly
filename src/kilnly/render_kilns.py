@@ -1246,3 +1246,37 @@ def saggar_summary_text(summary: dict[str, Any]) -> str:
         f" {summary['material_used_kg']} kg material used,"
         f" attention {', '.join(summary['attention']) or 'none'}"
     )
+
+
+def cost_recovery_line(row: dict[str, Any]) -> str:
+    recovery = row["recovery_tenths"]
+    recovery_text = (
+        f"{int(recovery) // 10}.{abs(int(recovery)) % 10}% recovered"
+        if recovery is not None
+        else "no cost recorded"
+    )
+    parts = [
+        f"firing {row['firing_code']} (kiln {row['kiln_code']},"
+        f" load {row['load_code']})",
+        f"cost {format_money(int(row['total_cost_cents']))}"
+        f" (energy {format_money(int(row['energy_cost_cents']))}"
+        f" + wear {format_money(int(row['wear_cents']))})",
+        f"charged {format_money(int(row['charged_cents']))}"
+        f" (fees {format_money(int(row['fee_cents']))}"
+        f" + energy {format_money(int(row['energy_invoiced_cents']))})",
+        f"collected {format_money(int(row['collected_cents']))}",
+        recovery_text,
+        f"margin {format_money(int(row['margin_cents']))}",
+    ]
+    if row["shortfall_cents"]:
+        uplift = int(row["fee_uplift_tenths"])
+        parts.append(
+            f"short {format_money(int(row['shortfall_cents']))}: fees"
+            f" +{uplift // 10}.{uplift % 10}%"
+            f" ({format_money(int(row['uplift_per_piece_cents']))}/piece)"
+            " to break even"
+        )
+    if not row["furniture_items"]:
+        parts.append("no furniture assigned; wear uncounted")
+    parts.append(f"[{row['verdict']}]")
+    return " | ".join(parts)

@@ -76,5 +76,11 @@ def energy_handler(store: Store, actor: str, args: argparse.Namespace) -> Result
             [render.energy_member_line(row) for row in rows],
             "no allocated energy costs",
         )
+    if args.subcommand == "recovery":
+        rows = energy.cost_recovery(store, kiln_ref=args.kiln)
+        return rows, render.listing(
+            [render.cost_recovery_line(row) for row in rows],
+            "no metered firings yet",
+        )
     summary = energy.energy_summary(store)
     return summary, render.energy_summary_text(summary)

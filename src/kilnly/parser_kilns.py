@@ -382,6 +382,10 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
         ("summary", "energy summary"),
     ):
         energy_sub.add_parser(action, help=help_text)
+    recovery = energy_sub.add_parser(
+        "recovery", help="did each metered firing cover its cost"
+    )
+    recovery.add_argument("--kiln", default="", help="only this kiln")
 
     element_cmd = commands.add_parser(
         "element", help="kiln element zones and resistance health"

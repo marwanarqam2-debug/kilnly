@@ -179,6 +179,7 @@ READ_ONLY = {
     ("energy", "variance"),
     ("energy", "members"),
     ("energy", "summary"),
+    ("energy", "recovery"),
     ("set", "show"),
     ("set", "list"),
     ("set", "summary"),
