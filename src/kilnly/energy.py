@@ -584,3 +584,186 @@ def energy_summary(store: Store) -> dict[str, Any]:
         "unmetered_firings": len(unmetered_firings(store)),
         "members": member_energy_totals(store),
     }
+
+
+# Assumed firings over a furniture item's life, by material: the
+# wear allowance charged against a firing is replacement cost
+# spread over that life. Silicon carbide outlasts cordierite
+# several times over; mullite posts are the consumable end.
+FURNITURE_LIFE_FIRINGS = {
+    "cordierite": 100,
+    "silicon_carbide": 250,
+    "alumina": 150,
+    "mullite": 60,
+}
+# Charged must clear cost by this margin (tenths of a percent of
+# cost) before a firing counts as healthy rather than thin.
+HEALTHY_MARGIN_TENTHS = 100
+
+
+def _wear_cents(store: Store, load_id: int) -> tuple[int, int]:
+    """Furniture wear allowance for a load, and items assigned."""
+    rows = store.all(
+        "SELECT f.material, f.cost_cents FROM furniture_uses u"
+        " JOIN furniture f ON f.id = u.furniture_id WHERE u.load_id = ?",
+        (load_id,),
+    )
+    wear = sum(
+        int(row["cost_cents"]) // FURNITURE_LIFE_FIRINGS.get(str(row["material"]), 100)
+        for row in rows
+    )
+    return wear, len(rows)
+
+
+def _attributable_paid_cents(store: Store, lines: list[tuple[int, int]]) -> int:
+    """Cash collected toward (invoice_id, line_cents) charges.
+
+    A payment settles an invoice as a whole, so the share of it
+    attributable to these lines is pro-rated by line total against
+    invoice total, per invoice, rounded to the cent.
+    """
+    by_invoice: dict[int, int] = {}
+    for invoice_id, cents in lines:
+        by_invoice[invoice_id] = by_invoice.get(invoice_id, 0) + cents
+    collected = 0
+    for invoice_id, cents in by_invoice.items():
+        invoice = billing.get_invoice(store, invoice_id)
+        total = int(invoice["total_cents"])
+        if total > 0 and invoice["status"] != "void":
+            collected += round(int(invoice["paid_cents"]) * cents / total)
+    return collected
+
+
+def cost_recovery(store: Store, *, kiln_ref: str = "") -> list[dict[str, Any]]:
+    """Did each metered firing pay for itself?
+
+    The studio charges two things for a firing: the per-piece
+    firing fees set when the load was packed, and (once allocated
+    and invoiced) each owner's share of the metered energy cost.
+    Against that stands the real cost: the metered energy plus a
+    furniture wear allowance for the shelves and posts assigned
+    to the load, replacement cost spread over the material's
+    expected firing life. A firing whose charges do not cover
+    that cost is under-recovered — the fee table, not the meter,
+    is wrong — and the report says how far fees would have to
+    rise, per piece and in percent, to break even. Collected
+    cash is pro-rated from the invoices carrying the fee and
+    energy lines, so charged-but-unpaid is never mistaken for
+    recovered. Worst recovery first.
+    """
+    report = []
+    for row in list_energy(store, kiln_ref=kiln_ref):
+        firing = firings.get_firing(store, int(row["firing_id"]))
+        load = loads.get_load(store, int(firing["load_id"]))
+        items = load["items"]
+        fees = int(load["total_fee_cents"])
+        energy_cost = int(row["cost_cents"])
+        wear, furniture_items = _wear_cents(store, int(load["id"]))
+        total_cost = energy_cost + wear
+        allocations = row["allocations"]
+        energy_allocated = sum(int(a["allocated_cents"]) for a in allocations)
+        energy_invoiced = sum(
+            int(a["allocated_cents"])
+            for a in allocations
+            if a["invoice_id"] is not None
+        )
+        charged = fees + energy_invoiced
+        fee_lines = store.all(
+            "SELECT invoice_id, amount_cents FROM invoice_lines"
+            " WHERE source_type = 'load_item' AND source_id IN"
+            " (SELECT id FROM load_items WHERE load_id = ?)",
+            (int(load["id"]),),
+        )
+        lines = [
+            (int(line["invoice_id"]), int(line["amount_cents"])) for line in fee_lines
+        ] + [
+            (int(a["invoice_id"]), int(a["allocated_cents"]))
+            for a in allocations
+            if a["invoice_id"] is not None
+        ]
+        collected = _attributable_paid_cents(store, lines)
+        margin = charged - total_cost
+        recovery_tenths = round(charged * 1000 / total_cost) if total_cost > 0 else None
+        if total_cost == 0:
+            verdict = "no_cost_recorded"
+        elif charged < total_cost:
+            verdict = "under_recovered"
+        elif margin * 1000 < total_cost * HEALTHY_MARGIN_TENTHS:
+            verdict = "thin"
+        else:
+            verdict = "healthy"
+        shortfall = max(0, total_cost - charged)
+        pieces = len(items)
+        members: dict[str, dict[str, Any]] = {}
+        for item in items:
+            entry = members.setdefault(
+                str(item["member_code"]),
+                {
+                    "member_code": item["member_code"],
+                    "pieces": 0,
+                    "fee_cents": 0,
+                    "energy_cents": 0,
+                },
+            )
+            entry["pieces"] += 1
+            entry["fee_cents"] += int(item["fee_cents"])
+        for allocation in allocations:
+            entry = members.setdefault(
+                str(allocation["member_code"]),
+                {
+                    "member_code": allocation["member_code"],
+                    "pieces": 0,
+                    "fee_cents": 0,
+                    "energy_cents": 0,
+                },
+            )
+            entry["energy_cents"] += int(allocation["allocated_cents"])
+        for entry in members.values():
+            entry["charged_cents"] = int(entry["fee_cents"]) + (
+                int(entry["energy_cents"]) if energy_invoiced else 0
+            )
+            entry["cost_share_cents"] = (
+                round(total_cost * int(entry["fee_cents"]) / fees) if fees > 0 else 0
+            )
+        report.append(
+            {
+                "energy_code": row["code"],
+                "firing_code": row["firing_code"],
+                "kiln_code": row["kiln_code"],
+                "load_code": row["load_code"],
+                "energy_status": row["status"],
+                "pieces": pieces,
+                "energy_cost_cents": energy_cost,
+                "wear_cents": wear,
+                "furniture_items": furniture_items,
+                "total_cost_cents": total_cost,
+                "fee_cents": fees,
+                "energy_allocated_cents": energy_allocated,
+                "energy_invoiced_cents": energy_invoiced,
+                "charged_cents": charged,
+                "collected_cents": collected,
+                "outstanding_cents": charged - collected,
+                "margin_cents": margin,
+                "recovery_tenths": recovery_tenths,
+                "shortfall_cents": shortfall,
+                "uplift_per_piece_cents": (
+                    -(-shortfall // pieces) if pieces and shortfall else 0
+                ),
+                "fee_uplift_tenths": (
+                    round(shortfall * 1000 / fees) if fees > 0 and shortfall else 0
+                ),
+                "cost_per_piece_cents": (round(total_cost / pieces) if pieces else 0),
+                "verdict": verdict,
+                "members": sorted(
+                    members.values(), key=lambda e: str(e["member_code"])
+                ),
+            }
+        )
+    return sorted(
+        report,
+        key=lambda row: (
+            row["recovery_tenths"] is None,
+            int(row["recovery_tenths"] or 0),
+            str(row["firing_code"]),
+        ),
+    )
