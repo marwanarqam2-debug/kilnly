@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.96.0] - 2023-12-25
+
+### Added
+
+- Arrears aging statement: invoice aging buckets by due date, unbilled drafts, firing-credit netting and next-action severity per member (invoice aging)
+
 ## [0.95.0] - 2023-12-25
 
 ### Added

@@ -342,6 +342,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Bucket forecast**: `bucket forecast` consumption projection
 
+- **Arrears aging**: `invoice aging` member statement with due-date buckets and credit netting
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
