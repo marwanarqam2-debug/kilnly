@@ -344,6 +344,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Arrears aging**: `invoice aging` member statement with due-date buckets and credit netting
 
+- **Firing cost recovery**: `energy recovery` checks whether each metered firing paid for itself — fees plus invoiced energy against metered cost plus furniture wear — with collected-vs-charged, shortfall and the fee uplift needed to break even.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

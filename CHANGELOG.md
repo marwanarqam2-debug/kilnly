@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.97.0] - 2023-12-25
+
+### Added
+
+- Firing cost recovery: energy recovery reports whether each metered firing covered its metered energy plus a furniture wear allowance (replacement cost spread over material firing life) from firing fees and invoiced energy shares, with collected cash pro-rated from the carrying invoices, per-member shares, shortfall, fee uplift per piece and in percent, and healthy/thin/under-recovered verdicts
+
 ## [0.96.0] - 2023-12-25
 
 ### Added
