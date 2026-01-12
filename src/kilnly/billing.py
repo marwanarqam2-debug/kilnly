@@ -464,3 +464,205 @@ def arrears_aging(
             str(row["member_code"]),
         ),
     )
+
+
+def _sum_cents(store: Store, sql: str) -> int:
+    row = store.one(sql, ())
+    return int(row["total"]) if row and row["total"] is not None else 0
+
+
+# Expected collection share by invoice age, in tenths of face value:
+# money already overdue is worth less than money not yet due, and the
+# forecast says so instead of promising the full ledger.
+COLLECTION_TENTHS = {
+    "current": 1000,
+    "days_1_30": 900,
+    "days_31_60": 750,
+    "days_61_90": 500,
+    "over_90": 250,
+}
+
+
+def _week_index(when: date, due: date, weeks: int) -> int:
+    """0 = overdue or due this week; weeks = beyond the horizon."""
+    days = (due - when).days
+    if days <= 0:
+        return 0
+    return min(weeks, (days - 1) // 7) if days > 7 else 0
+
+
+def cashflow_forecast(
+    store: Store,
+    *,
+    on: str | date | None = None,
+    weeks: int = 8,
+) -> dict[str, Any]:
+    """What cash should arrive, week by week, and what is owed back.
+
+    Inflows are everything already earned or contracted but not yet
+    collected: open member invoices and wholesale invoices at their
+    due dates, layaway installments still unpaid (with unpaid late
+    fees), commission balances not yet invoiced at the commission
+    due date, and membership charges raised but not yet invoiced.
+    Anything already invoiced is counted once, as an invoice, never
+    again as its underlying event. Overdue money lands in week 0
+    but is haircut by age — a 90-day debt is not forecast at face
+    value. Against the inflows stand the studio's own liabilities:
+    gift-card balances, spendable firing credit and residency
+    deposits held. The verdict compares expected inflow inside the
+    horizon with those liabilities.
+    """
+    when = parse_date(on, "report date") if on else date.today()
+    if weeks < 1 or weeks > 26:
+        raise ValidationError("weeks must be between 1 and 26")
+    buckets: list[dict[str, Any]] = []
+    for index in range(weeks + 1):
+        start = when + timedelta(days=7 * index)
+        buckets.append(
+            {
+                "week": index,
+                "starts_on": start.isoformat(),
+                "member_invoices_cents": 0,
+                "wholesale_cents": 0,
+                "layaway_cents": 0,
+                "commissions_cents": 0,
+                "membership_cents": 0,
+                "face_cents": 0,
+                "expected_cents": 0,
+                "items": 0,
+            }
+        )
+
+    def add(due: date, field: str, cents: int, expected: int) -> None:
+        if cents <= 0:
+            return
+        bucket = buckets[_week_index(when, due, weeks)]
+        bucket[field] = int(bucket[field]) + cents
+        bucket["face_cents"] = int(bucket["face_cents"]) + cents
+        bucket["expected_cents"] = int(bucket["expected_cents"]) + expected
+        bucket["items"] = int(bucket["items"]) + 1
+
+    def expected_for(due: date, cents: int) -> int:
+        bucket = _aging_bucket((when - due).days)
+        return cents * COLLECTION_TENTHS[bucket] // 1000
+
+    invoice_rows = store.all(
+        "SELECT i.due_on AS due_on,"
+        " COALESCE((SELECT SUM(amount_cents) FROM invoice_lines"
+        "  WHERE invoice_id = i.id), 0)"
+        " - COALESCE((SELECT SUM(amount_cents) FROM payments"
+        "  WHERE invoice_id = i.id), 0) AS balance_cents"
+        " FROM invoices i WHERE i.status IN ('issued', 'part_paid')"
+        " AND NOT EXISTS (SELECT 1 FROM invoice_lines l"
+        "  WHERE l.invoice_id = i.id"
+        "  AND l.source_type = 'layaway_installment')",
+        (),
+    )
+    for row in invoice_rows:
+        due = parse_date(str(row["due_on"])) if row["due_on"] else when
+        cents = int(row["balance_cents"])
+        add(due, "member_invoices_cents", cents, expected_for(due, cents))
+
+    wholesale_rows = store.all(
+        "SELECT w.due_on AS due_on, w.total_cents - w.credit_cents"
+        " - COALESCE((SELECT SUM(amount_cents) FROM wholesale_payments"
+        "  WHERE invoice_id = w.id), 0) AS balance_cents"
+        " FROM wholesale_invoices w"
+        " WHERE w.status IN ('issued', 'part_paid')",
+        (),
+    )
+    for row in wholesale_rows:
+        due = parse_date(str(row["due_on"]))
+        cents = int(row["balance_cents"])
+        add(due, "wholesale_cents", cents, expected_for(due, cents))
+
+    layaway_rows = store.all(
+        "SELECT i.due_on AS due_on,"
+        " i.amount_cents - i.paid_cents"
+        " + i.late_fee_cents - i.late_fee_paid_cents AS balance_cents"
+        " FROM layaway_installments i"
+        " JOIN layaway_plans p ON p.id = i.plan_id"
+        " WHERE p.status = 'active' AND i.status != 'paid'",
+        (),
+    )
+    for row in layaway_rows:
+        due = parse_date(str(row["due_on"]))
+        cents = int(row["balance_cents"])
+        add(due, "layaway_cents", cents, expected_for(due, cents))
+
+    commission_rows = store.all(
+        "SELECT c.due_on AS due_on,"
+        " c.quoted_cents - c.deposit_cents AS balance_cents"
+        " FROM commissions c"
+        " WHERE c.status IN ('accepted', 'in_progress', 'ready')"
+        " AND NOT EXISTS (SELECT 1 FROM invoice_lines l"
+        "  WHERE l.source_type = 'commission_balance'"
+        "  AND l.source_id = c.id)",
+        (),
+    )
+    for row in commission_rows:
+        due = parse_date(str(row["due_on"]))
+        cents = int(row["balance_cents"])
+        # Not yet invoiced, so the studio still has to deliver and
+        # bill it: forecast at the current-invoice rate only once
+        # the due date is inside the horizon.
+        add(due, "commissions_cents", cents, expected_for(due, cents))
+
+    membership_rows = store.all(
+        "SELECT period, amount_cents FROM membership_charges" " WHERE status = 'due'",
+        (),
+    )
+    for row in membership_rows:
+        period = str(row["period"])
+        try:
+            due = date(int(period[:4]), int(period[5:7]), 1)
+        except (ValueError, IndexError):
+            due = when
+        cents = int(row["amount_cents"])
+        add(due, "membership_cents", cents, expected_for(due, cents))
+
+    gift_card_cents = _sum_cents(
+        store,
+        "SELECT COALESCE(SUM(balance_cents), 0) AS total FROM gift_cards"
+        " WHERE status = 'active'",
+    )
+    credit_cents = sum(_spendable_credit_cents(store, when).values())
+    deposit_cents = _sum_cents(
+        store,
+        "SELECT COALESCE(SUM(deposit_cents - deposit_refund_cents), 0)"
+        " AS total FROM residencies WHERE status IN ('active', 'paused')",
+    )
+    liabilities = gift_card_cents + credit_cents + deposit_cents
+    horizon = buckets[:weeks]
+    face = sum(int(b["face_cents"]) for b in horizon)
+    expected = sum(int(b["expected_cents"]) for b in horizon)
+    overdue_face = int(buckets[0]["face_cents"])
+    if expected >= liabilities and expected > 0:
+        verdict = "covered"
+    elif expected > 0:
+        verdict = "tight"
+    else:
+        verdict = "no_inflow_forecast"
+    cumulative = 0
+    for bucket in buckets:
+        cumulative += int(bucket["expected_cents"])
+        bucket["cumulative_expected_cents"] = cumulative
+    return {
+        "on_date": when.isoformat(),
+        "weeks": weeks,
+        "buckets": buckets,
+        "horizon_face_cents": face,
+        "horizon_expected_cents": expected,
+        "beyond_horizon_cents": int(buckets[weeks]["face_cents"]),
+        "due_now_cents": overdue_face,
+        "liabilities": {
+            "gift_cards_cents": gift_card_cents,
+            "firing_credit_cents": credit_cents,
+            "residency_deposits_cents": deposit_cents,
+            "total_cents": liabilities,
+        },
+        "coverage_tenths": (
+            expected * 1000 // liabilities if liabilities > 0 else None
+        ),
+        "verdict": verdict,
+    }
