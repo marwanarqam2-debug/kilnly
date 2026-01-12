@@ -114,6 +114,9 @@ def invoice_handler(store: Store, actor: str, args: argparse.Namespace) -> Resul
         return rows, render.listing(
             [render.invoice_line(row) for row in rows], "no invoices"
         )
+    if args.subcommand == "forecast":
+        report = billing.cashflow_forecast(store, on=args.on or None, weeks=args.weeks)
+        return report, render.cashflow_text(report)
     if args.subcommand == "aging":
         rows = billing.arrears_aging(store, on=args.on or None, member_ref=args.member)
         return rows, render.listing(

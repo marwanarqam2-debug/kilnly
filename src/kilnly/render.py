@@ -230,6 +230,9 @@ from .render_core import (
     audit_line as audit_line,
 )
 from .render_core import (
+    cashflow_text as cashflow_text,
+)
+from .render_core import (
     clay_line as clay_line,
 )
 from .render_core import (

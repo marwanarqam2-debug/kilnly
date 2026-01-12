@@ -177,3 +177,54 @@ def aging_line(row: dict[str, Any]) -> str:
         parts.append(f"oldest {row['max_days_overdue']}d overdue")
     parts.append(f"[{row['severity']}] {row['next_action']}")
     return " | ".join(parts)
+
+
+def cashflow_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"cashflow forecast from {report['on_date']}"
+        f" ({report['weeks']} weeks) [{report['verdict']}]",
+        f"due now {format_money(int(report['due_now_cents']))} |"
+        f" horizon face {format_money(int(report['horizon_face_cents']))}"
+        f" expected {format_money(int(report['horizon_expected_cents']))}"
+        f" | beyond {format_money(int(report['beyond_horizon_cents']))}",
+    ]
+    for bucket in report["buckets"]:
+        if not bucket["items"]:
+            continue
+        label = (
+            "beyond"
+            if bucket["week"] == report["weeks"]
+            else (f"week {bucket['week']} from {bucket['starts_on']}")
+        )
+        parts = [label]
+        for field, name in (
+            ("member_invoices_cents", "invoices"),
+            ("wholesale_cents", "wholesale"),
+            ("layaway_cents", "layaway"),
+            ("commissions_cents", "commissions"),
+            ("membership_cents", "membership"),
+        ):
+            if bucket[field]:
+                parts.append(f"{name} {format_money(int(bucket[field]))}")
+        parts.append(
+            f"expected {format_money(int(bucket['expected_cents']))}"
+            f" cumulative"
+            f" {format_money(int(bucket['cumulative_expected_cents']))}"
+        )
+        lines.append(" | ".join(parts))
+    liabilities = report["liabilities"]
+    lines.append(
+        "liabilities: gift cards"
+        f" {format_money(int(liabilities['gift_cards_cents']))} |"
+        f" firing credit"
+        f" {format_money(int(liabilities['firing_credit_cents']))} |"
+        f" residency deposits"
+        f" {format_money(int(liabilities['residency_deposits_cents']))}"
+        f" | total {format_money(int(liabilities['total_cents']))}"
+    )
+    if report["coverage_tenths"] is not None:
+        lines.append(
+            "coverage"
+            f" {format_tenths(int(report["coverage_tenths"]))} of liabilities"
+        )
+    return "\n".join(lines)
