@@ -346,6 +346,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Firing cost recovery**: `energy recovery` checks whether each metered firing paid for itself — fees plus invoiced energy against metered cost plus furniture wear — with collected-vs-charged, shortfall and the fee uplift needed to break even.
 
+- **Cashflow forecast**: `invoice forecast` projects expected inflow week by week — member/wholesale invoices, layaway installments, commission balances, membership charges — haircut by age and set against gift-card, credit and deposit liabilities.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

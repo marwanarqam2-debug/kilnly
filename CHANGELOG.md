@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.98.0] - 2023-12-25
+
+### Added
+
+- Cashflow forecast: invoice forecast buckets expected inflow by week from open member and wholesale invoices, layaway installments at their own due dates (plan invoices excluded so nothing counts twice), uninvoiced commission balances and due membership charges, haircut by invoice age, against gift-card, firing-credit and residency-deposit liabilities with a coverage verdict
+
 ## [0.97.0] - 2023-12-25
 
 ### Added
