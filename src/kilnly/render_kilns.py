@@ -1280,3 +1280,33 @@ def cost_recovery_line(row: dict[str, Any]) -> str:
         parts.append("no furniture assigned; wear uncounted")
     parts.append(f"[{row['verdict']}]")
     return " | ".join(parts)
+
+
+def calendar_line(row: dict[str, Any]) -> str:
+    parts = [
+        f"{row['kiln_code']} ({row['fuel']}, {row['status']})",
+        f"[{row['verdict']}]",
+        f"free {row['free_days_in_window']}/{row['days']}d",
+        f"utilisation {format_tenths(int(row['utilisation_tenths']))}",
+    ]
+    if row["clashes"]:
+        parts.append(f"{row['clashes']} clash(es)")
+    if row["unscheduled_loads"]:
+        parts.append(f"{row['unscheduled_loads']} unscheduled")
+    for entry in row["loads"]:
+        text = (
+            f"{entry['load_code']} {entry['planned_on']}"
+            f" {entry['kind']} cone {entry['target_cone']}"
+            f" {entry['pieces']}pc free {entry['free_on']}"
+        )
+        if entry["clashes_with"]:
+            text += (
+                f" CLASHES with {entry['clashes_with']},"
+                f" earliest {entry['earliest_start_on']}"
+            )
+        if entry["overdue"]:
+            text += " OVERDUE"
+        parts.append(text)
+    if row["warnings"]:
+        parts.append("; ".join(row["warnings"]))
+    return " | ".join(parts)

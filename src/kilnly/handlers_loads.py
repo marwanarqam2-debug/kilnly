@@ -47,6 +47,13 @@ def load_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
     if args.subcommand == "cancel":
         load = loads.cancel_load(store, actor, args.ref)
         return load, render.load_text(load)
+    if args.subcommand == "calendar":
+        rows = loads.firing_calendar(
+            store, on=args.on or None, days=args.days, kiln_ref=args.kiln
+        )
+        return rows, render.listing(
+            [render.calendar_line(row) for row in rows], "no kilns"
+        )
     if args.subcommand == "plan":
         plan = loads.plan_load(
             store,

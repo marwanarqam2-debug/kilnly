@@ -494,6 +494,9 @@ from .render_kilns import (
     burn_report_text as burn_report_text,
 )
 from .render_kilns import (
+    calendar_line as calendar_line,
+)
+from .render_kilns import (
     calibration_line as calibration_line,
 )
 from .render_kilns import (

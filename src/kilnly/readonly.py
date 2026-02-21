@@ -39,6 +39,7 @@ READ_ONLY = {
     ("load", "plan"),
     ("load", "list"),
     ("load", "packing"),
+    ("load", "calendar"),
     ("firing", "show"),
     ("firing", "list"),
     ("firing", "stats"),

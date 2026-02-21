@@ -86,6 +86,12 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     sub.add_argument("--schedule", required=True, help="schedule code or id")
     sub.add_argument("--on", default="", help="ISO planned date")
     sub.add_argument("pieces", nargs="+", help="piece codes or ids")
+    calendar = load_sub.add_parser(
+        "calendar", help="per-kiln firing outlook with clashes"
+    )
+    calendar.add_argument("--on", default="", help="ISO report date")
+    calendar.add_argument("--days", type=int, default=14, help="window days")
+    calendar.add_argument("--kiln", default="", help="only this kiln")
     listing = load_sub.add_parser("list", help="list loads")
     listing.add_argument("--status", default="")
     listing.add_argument("--kiln", default="")
