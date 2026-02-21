@@ -30,7 +30,7 @@ piece's owner exactly once through the billing core's sourced lines.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from . import billing, clays, elements, glazes, kilns, pieces, schedules
@@ -578,3 +578,134 @@ def plan_load(
         "total_fee_cents": sum(int(item["fee_cents"]) for item in placed),
         "warnings": warnings,
     }
+
+
+# Cooling allowance after the schedule ends before the kiln can be
+# unloaded and reloaded, by fuel: wood kilns hold heat longest.
+COOLING_MINUTES = {"electric": 480, "gas": 600, "wood": 1440}
+TURNAROUND_MINUTES = 120
+
+
+def firing_calendar(
+    store: Store,
+    *,
+    on: str | date | None = None,
+    days: int = 14,
+    kiln_ref: str = "",
+) -> list[dict[str, Any]]:
+    """Per-kiln firing outlook: planned loads, clashes and free days.
+
+    A planned or ready load occupies its kiln from its planned date
+    for the schedule duration plus cooling and turnaround; two loads
+    whose occupied windows overlap on one kiln cannot both fire as
+    planned, and the later one is flagged with the earliest date it
+    could actually start. Loads with no planned date are counted as
+    unscheduled rather than silently dropped, and a kiln that is
+    out of service, or falls due service inside the window, is
+    flagged so nobody plans a firing into a service week.
+    """
+    when = parse_date(on, "report date") if on else date.today()
+    if days < 1 or days > 90:
+        raise ValidationError("days must be between 1 and 90")
+    horizon_end = when + timedelta(days=days)
+    kiln_rows = kilns.list_kilns(store)
+    if kiln_ref:
+        wanted = kilns.get_kiln(store, kiln_ref)
+        kiln_rows = [k for k in kiln_rows if int(k["id"]) == int(wanted["id"])]
+    report = []
+    for kiln in kiln_rows:
+        loads_here = [
+            load
+            for load in list_loads(store, kiln_ref=str(kiln["id"]))
+            if load["status"] in ("planned", "ready")
+        ]
+        scheduled = []
+        unscheduled = 0
+        for load in loads_here:
+            if not load["planned_on"]:
+                unscheduled += 1
+                continue
+            schedule = schedules.get_schedule(store, int(load["schedule_id"]))
+            occupied = (
+                int(schedule["duration_minutes"])
+                + COOLING_MINUTES.get(str(kiln["fuel"]), 480)
+                + TURNAROUND_MINUTES
+            )
+            start = parse_date(str(load["planned_on"]))
+            scheduled.append(
+                {
+                    "load_code": load["code"],
+                    "status": load["status"],
+                    "schedule_code": load["schedule_code"],
+                    "kind": load["schedule_kind"],
+                    "target_cone": load["target_cone"],
+                    "pieces": int(load["piece_count"]),
+                    "fee_cents": int(load["total_fee_cents"]),
+                    "planned_on": start.isoformat(),
+                    "duration_minutes": int(schedule["duration_minutes"]),
+                    "occupied_minutes": occupied,
+                    "occupied_days": -(-occupied // 1440),
+                    "free_on": (start + timedelta(minutes=occupied)).isoformat(),
+                    "in_window": when <= start < horizon_end,
+                    "overdue": start < when,
+                    "clashes_with": None,
+                    "earliest_start_on": None,
+                }
+            )
+        scheduled.sort(key=lambda row: (str(row["planned_on"]), str(row["load_code"])))
+        busy_until: date | None = None
+        busy_code: str | None = None
+        for entry in scheduled:
+            start = parse_date(str(entry["planned_on"]))
+            if busy_until is not None and start < busy_until:
+                entry["clashes_with"] = busy_code
+                entry["earliest_start_on"] = busy_until.isoformat()
+            # Occupancy is counted in whole days from the planned
+            # date: a kiln freed mid-day is planned again next day.
+            free_day = start + timedelta(days=int(entry["occupied_days"]))
+            if busy_until is None or free_day > busy_until:
+                busy_until = free_day
+                busy_code = str(entry["load_code"])
+            entry["free_on"] = free_day.isoformat()
+        in_window = [e for e in scheduled if e["in_window"]]
+        occupied_days = sum(
+            int(e["occupied_days"]) for e in in_window if not e["clashes_with"]
+        )
+        service_due = kiln["service_due_on"]
+        warnings = []
+        if kiln["status"] != "active":
+            warnings.append(f"kiln is {kiln['status']}")
+        if service_due and parse_date(str(service_due)) < horizon_end:
+            warnings.append(f"service due {service_due}")
+        if unscheduled:
+            warnings.append(f"{unscheduled} load(s) have no planned date")
+        clashes = [e for e in scheduled if e["clashes_with"]]
+        if clashes:
+            warnings.append(f"{len(clashes)} planned load(s) clash")
+        report.append(
+            {
+                "kiln_code": kiln["code"],
+                "fuel": kiln["fuel"],
+                "status": kiln["status"],
+                "service_due_on": service_due,
+                "on_date": when.isoformat(),
+                "days": days,
+                "loads": scheduled,
+                "unscheduled_loads": unscheduled,
+                "clashes": len(clashes),
+                "occupied_days_in_window": min(occupied_days, days),
+                "free_days_in_window": max(0, days - occupied_days),
+                "utilisation_tenths": min(1000, occupied_days * 1000 // days),
+                "warnings": warnings,
+                "verdict": (
+                    "blocked"
+                    if kiln["status"] != "active" and scheduled
+                    else "clashes"
+                    if clashes
+                    else "busy"
+                    if occupied_days >= days
+                    else "has_space"
+                ),
+            }
+        )
+    return report
