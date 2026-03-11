@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [0.99.0] - 2023-12-25
+
+### Added
+
+- Firing calendar: load calendar gives a per-kiln outlook over a window — planned and ready loads occupy their kiln for schedule duration plus fuel cooling and turnaround, overlapping loads are flagged as clashes with the earliest feasible start, unscheduled loads are counted, and out-of-service or service-due kilns warn before anyone plans into a service week
+
 ## [0.98.0] - 2023-12-25
 
 ### Added

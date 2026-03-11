@@ -348,6 +348,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Cashflow forecast**: `invoice forecast` projects expected inflow week by week — member/wholesale invoices, layaway installments, commission balances, membership charges — haircut by age and set against gift-card, credit and deposit liabilities.
 
+- **Firing calendar**: `load calendar` shows per-kiln occupancy from planned loads (duration + cooling + turnaround), clash detection with earliest feasible start, unscheduled loads and service warnings.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
