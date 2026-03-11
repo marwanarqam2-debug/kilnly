@@ -438,3 +438,215 @@ def kiln_stats(store: Store, kiln_ref: str | int) -> dict[str, Any]:
         "witness_verdicts": witness_verdicts,
         "service_due_on": kiln["service_due_on"],
     }
+
+
+# Severity weights for the yield report: a ruined piece is not a
+# pinhole, and the ranking must not pretend otherwise.
+SEVERITY_WEIGHT = {"minor": 1, "major": 3, "ruined": 10}
+SMALL_SAMPLE_FIRINGS = 3
+
+
+def _yield_group() -> dict[str, Any]:
+    return {
+        "firings": 0,
+        "pieces": 0,
+        "faults": 0,
+        "weighted_faults": 0,
+        "ruined": 0,
+        "kinds": {},
+    }
+
+
+def _finish_yield_groups(
+    groups: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    rows = []
+    for name, group in groups.items():
+        pieces = int(group["pieces"])
+        weighted = int(group["weighted_faults"])
+        rows.append(
+            {
+                "name": name,
+                "firings": int(group["firings"]),
+                "pieces": pieces,
+                "faults": int(group["faults"]),
+                "weighted_faults": weighted,
+                "ruined": int(group["ruined"]),
+                "kinds": group["kinds"],
+                # Weighted faults per 100 pieces fired, in tenths.
+                "weighted_per_100_tenths": (
+                    weighted * 1000 // pieces if pieces else None
+                ),
+                "ruined_tenths": (
+                    int(group["ruined"]) * 1000 // pieces if pieces else None
+                ),
+                "small_sample": int(group["firings"]) < SMALL_SAMPLE_FIRINGS,
+            }
+        )
+    return sorted(
+        rows,
+        key=lambda row: (
+            row["small_sample"],
+            -int(row["weighted_per_100_tenths"] or 0),
+            str(row["name"]),
+        ),
+    )
+
+
+def yield_report(
+    store: Store,
+    *,
+    since: str | date | None = None,
+    until: str | date | None = None,
+) -> dict[str, Any]:
+    """Where ware is lost: fault rates by kiln, schedule, clay, glaze.
+
+    Every completed or failed firing in the window contributes its
+    load's pieces as the denominator. Faults are weighted by
+    severity and attributed to the kiln and schedule always, and to
+    the piece's clay and glaze when the fault names a piece — a
+    fault with no piece is kiln evidence, not glaze evidence, and
+    the report keeps that distinction. Witness-cone deviation is
+    averaged per kiln so a kiln drifting hot shows up before the
+    faults do. Groups under three firings are flagged small-sample
+    and ranked after established groups, never presented as fact.
+    """
+    start = parse_date(since, "since date") if since else None
+    end = parse_date(until, "until date") if until else None
+    if start and end and end < start:
+        raise ValidationError("until date is before since date")
+    clauses = ["f.status IN ('completed', 'failed')"]
+    params: list[Any] = []
+    if start:
+        clauses.append("f.started_on >= ?")
+        params.append(start.isoformat())
+    if end:
+        clauses.append("f.started_on <= ?")
+        params.append(end.isoformat())
+    firing_rows = store.all(
+        "SELECT f.id, f.code, f.status, f.witness_cone,"  # noqa: S608
+        " k.code AS kiln_code, s.code AS schedule_code,"
+        " s.target_cone AS target_cone, f.load_id"
+        " FROM firings f JOIN kilns k ON k.id = f.kiln_id"
+        " JOIN schedules s ON s.id = f.schedule_id"
+        f" WHERE {' AND '.join(clauses)} ORDER BY f.started_on, f.id",
+        tuple(params),
+    )
+    by_kiln: dict[str, dict[str, Any]] = {}
+    by_schedule: dict[str, dict[str, Any]] = {}
+    by_clay: dict[str, dict[str, Any]] = {}
+    by_glaze: dict[str, dict[str, Any]] = {}
+    witness: dict[str, list[int]] = {}
+    total_pieces = 0
+    total_faults = 0
+    total_weighted = 0
+    total_ruined = 0
+    for firing in firing_rows:
+        items = store.all(
+            "SELECT p.id, c.code AS clay_code, g.code AS glaze_code"
+            " FROM load_items li JOIN pieces p ON p.id = li.piece_id"
+            " JOIN clays c ON c.id = p.clay_id"
+            " LEFT JOIN glazes g ON g.id = p.glaze_id"
+            " WHERE li.load_id = ?",
+            (firing["load_id"],),
+        )
+        kiln_group = by_kiln.setdefault(str(firing["kiln_code"]), _yield_group())
+        sched_group = by_schedule.setdefault(
+            str(firing["schedule_code"]), _yield_group()
+        )
+        for group in (kiln_group, sched_group):
+            group["firings"] = int(group["firings"]) + 1
+            group["pieces"] = int(group["pieces"]) + len(items)
+        clay_firings: set[str] = set()
+        glaze_firings: set[str] = set()
+        piece_groups: dict[int, list[dict[str, Any]]] = {}
+        for item in items:
+            clay_group = by_clay.setdefault(str(item["clay_code"]), _yield_group())
+            clay_group["pieces"] = int(clay_group["pieces"]) + 1
+            if str(item["clay_code"]) not in clay_firings:
+                clay_group["firings"] = int(clay_group["firings"]) + 1
+                clay_firings.add(str(item["clay_code"]))
+            groups = [clay_group]
+            if item["glaze_code"]:
+                glaze_group = by_glaze.setdefault(
+                    str(item["glaze_code"]), _yield_group()
+                )
+                glaze_group["pieces"] = int(glaze_group["pieces"]) + 1
+                if str(item["glaze_code"]) not in glaze_firings:
+                    glaze_group["firings"] = int(glaze_group["firings"]) + 1
+                    glaze_firings.add(str(item["glaze_code"]))
+                groups.append(glaze_group)
+            piece_groups[int(item["id"])] = groups
+        total_pieces += len(items)
+        if firing["witness_cone"]:
+            diff = cone_rank(str(firing["witness_cone"])) - cone_rank(
+                str(firing["target_cone"])
+            )
+            witness.setdefault(str(firing["kiln_code"]), []).append(diff)
+        faults = store.all(
+            "SELECT piece_id, kind, severity FROM firing_faults" " WHERE firing_id = ?",
+            (firing["id"],),
+        )
+        for fault in faults:
+            weight = SEVERITY_WEIGHT.get(str(fault["severity"]), 1)
+            total_faults += 1
+            total_weighted += weight
+            if fault["severity"] == "ruined":
+                total_ruined += 1
+            targets = [kiln_group, sched_group]
+            if fault["piece_id"] is not None:
+                targets += piece_groups.get(int(fault["piece_id"]), [])
+            for group in targets:
+                group["faults"] = int(group["faults"]) + 1
+                group["weighted_faults"] = int(group["weighted_faults"]) + weight
+                if fault["severity"] == "ruined":
+                    group["ruined"] = int(group["ruined"]) + 1
+                kinds: dict[str, int] = group["kinds"]
+                kinds[str(fault["kind"])] = kinds.get(str(fault["kind"]), 0) + 1
+    kiln_rows = _finish_yield_groups(by_kiln)
+    for row in kiln_rows:
+        diffs = witness.get(str(row["name"]), [])
+        row["witness_readings"] = len(diffs)
+        row["mean_cone_difference_tenths"] = (
+            round(sum(diffs) * 10 / len(diffs)) if diffs else None
+        )
+        mean = row["mean_cone_difference_tenths"]
+        row["drift"] = (
+            "unrecorded"
+            if mean is None
+            else "running_hot"
+            if int(mean) >= 10
+            else "running_cool"
+            if int(mean) <= -10
+            else "on_target"
+        )
+    worst = next(
+        (row for row in kiln_rows if not row["small_sample"] and row["faults"]),
+        None,
+    )
+    return {
+        "since": start.isoformat() if start else None,
+        "until": end.isoformat() if end else None,
+        "firings": len(firing_rows),
+        "pieces": total_pieces,
+        "faults": total_faults,
+        "weighted_faults": total_weighted,
+        "ruined": total_ruined,
+        "weighted_per_100_tenths": (
+            total_weighted * 1000 // total_pieces if total_pieces else None
+        ),
+        "by_kiln": kiln_rows,
+        "by_schedule": _finish_yield_groups(by_schedule),
+        "by_clay": _finish_yield_groups(by_clay),
+        "by_glaze": _finish_yield_groups(by_glaze),
+        "worst_kiln": worst["name"] if worst else None,
+        "verdict": (
+            "no_firings_in_window"
+            if not firing_rows
+            else "losses_to_investigate"
+            if total_ruined
+            else "faults_present"
+            if total_faults
+            else "clean"
+        ),
+    }
