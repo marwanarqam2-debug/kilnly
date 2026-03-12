@@ -154,6 +154,11 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     listing = firing_sub.add_parser("list", help="list firings")
     listing.add_argument("--status", default="")
     listing.add_argument("--kiln", default="")
+    yield_cmd = firing_sub.add_parser(
+        "yield", help="severity-weighted fault rates by kiln/clay/glaze"
+    )
+    yield_cmd.add_argument("--since", default="", help="ISO window start")
+    yield_cmd.add_argument("--until", default="", help="ISO window end")
     sub = firing_sub.add_parser("stats", help="kiln firing statistics")
     sub.add_argument("--kiln", required=True, help="kiln code or id")
     sub = firing_sub.add_parser("add-reading", help="record a pyrometer reading")

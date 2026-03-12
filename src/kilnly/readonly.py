@@ -43,6 +43,7 @@ READ_ONLY = {
     ("firing", "show"),
     ("firing", "list"),
     ("firing", "stats"),
+    ("firing", "yield"),
     ("firing", "readings"),
     ("firing", "curve"),
     ("firing", "cone-packs"),

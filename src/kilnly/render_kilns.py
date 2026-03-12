@@ -1310,3 +1310,51 @@ def calendar_line(row: dict[str, Any]) -> str:
     if row["warnings"]:
         parts.append("; ".join(row["warnings"]))
     return " | ".join(parts)
+
+
+def _yield_group_text(title: str, rows: list[dict[str, Any]]) -> list[str]:
+    lines = [title]
+    for row in rows:
+        rate = row["weighted_per_100_tenths"]
+        text = (
+            f"  {row['name']}: {row['firings']} firing(s),"
+            f" {row['pieces']} piece(s), {row['faults']} fault(s)"
+            f" weighted {row['weighted_faults']}, ruined {row['ruined']}"
+        )
+        if rate is not None:
+            text += f", {int(rate) // 10}.{int(rate) % 10} weighted/100pc"
+        if row["kinds"]:
+            text += (
+                " ("
+                + ", ".join(
+                    f"{kind} x{count}" for kind, count in sorted(row["kinds"].items())
+                )
+                + ")"
+            )
+        if row["small_sample"]:
+            text += " [small sample]"
+        lines.append(text)
+    return lines
+
+
+def yield_text(report: dict[str, Any]) -> str:
+    lines = [
+        f"yield [{report['verdict']}]: {report['firings']} firing(s),"
+        f" {report['pieces']} piece(s), {report['faults']} fault(s)"
+        f" weighted {report['weighted_faults']},"
+        f" ruined {report['ruined']}"
+    ]
+    if report["worst_kiln"]:
+        lines.append(f"worst kiln: {report['worst_kiln']}")
+    for row in report["by_kiln"]:
+        if row["drift"] not in ("on_target", "unrecorded"):
+            lines.append(
+                f"  {row['name']} witness drift: {row['drift']}"
+                f" (mean {int(row['mean_cone_difference_tenths']) / 10:+.1f}"
+                " cones)"
+            )
+    lines += _yield_group_text("by kiln:", report["by_kiln"])
+    lines += _yield_group_text("by schedule:", report["by_schedule"])
+    lines += _yield_group_text("by clay:", report["by_clay"])
+    lines += _yield_group_text("by glaze:", report["by_glaze"])
+    return "\n".join(lines)

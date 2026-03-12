@@ -745,6 +745,9 @@ from .render_kilns import (
 from .render_kilns import (
     watch_summary_text as watch_summary_text,
 )
+from .render_kilns import (
+    yield_text as yield_text,
+)
 from .render_materials import (  # noqa: F401
     _lab_text as _lab_text,
 )

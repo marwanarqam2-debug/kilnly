@@ -120,5 +120,10 @@ def firing_handler(store: Store, actor: str, args: argparse.Namespace) -> Result
     if args.subcommand == "uniformity":
         report = pyro.uniformity_report(store, args.ref)
         return report, render.uniformity_text(report)
+    if args.subcommand == "yield":
+        report = firings.yield_report(
+            store, since=args.since or None, until=args.until or None
+        )
+        return report, render.yield_text(report)
     stats = firings.kiln_stats(store, args.kiln)
     return stats, render.kiln_stats_text(stats)
