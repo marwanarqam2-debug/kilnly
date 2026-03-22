@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.0.0] - 2023-12-25
+
+### Added
+
+- Yield report: firing yield ranks severity-weighted fault rates (minor 1, major 3, ruined 10) per 100 pieces by kiln, schedule, clay and glaze over a window, attributes piece-named faults to clay/glaze and unnamed faults only to kiln/schedule, averages witness-cone deviation per kiln to surface hot/cool drift, and flags groups under three firings as small-sample
+
 ## [0.99.0] - 2023-12-25
 
 ### Added
