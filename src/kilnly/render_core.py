@@ -228,3 +228,33 @@ def cashflow_text(report: dict[str, Any]) -> str:
             f" {format_tenths(int(report["coverage_tenths"]))} of liabilities"
         )
     return "\n".join(lines)
+
+
+def valuation_text(report: dict[str, Any]) -> str:
+    assets = report["assets"]
+    liabilities = report["liabilities"]
+    finished = report["finished_ware"]
+    lines = [
+        f"studio valuation on {report['on_date']} [{report['verdict']}]",
+        f"assets {format_money(int(report['total_assets_cents']))}:"
+        f" materials {format_money(int(assets['materials_cents']))} |"
+        f" finished ware {format_money(int(assets['finished_ware_cents']))}"
+        f" ({finished['pieces']}pc, cost"
+        f" {format_money(int(finished['cost_sheet_cents']))}, margin"
+        f" {format_money(int(finished['locked_margin_cents']))}) |"
+        f" work in progress"
+        f" {format_money(int(assets['work_in_progress_cents']))} |"
+        f" kiln furniture"
+        f" {format_money(int(assets['kiln_furniture_cents']))} |"
+        f" receivables {format_money(int(assets['receivables_cents']))}",
+        f"liabilities {format_money(int(report['total_liabilities_cents']))}:"
+        f" gift cards {format_money(int(liabilities['gift_cards_cents']))} |"
+        f" firing credit"
+        f" {format_money(int(liabilities['firing_credit_cents']))} |"
+        f" residency deposits"
+        f" {format_money(int(liabilities['residency_deposits_cents']))}",
+        f"net position {format_money(int(report['net_position_cents']))}",
+    ]
+    for warning in report["warnings"]:
+        lines.append(f"warning: {warning}")
+    return "\n".join(lines)

@@ -87,6 +87,10 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     digest_cmd.add_argument("--since", default="", help="ISO window start")
     digest_cmd.add_argument("--until", default="", help="ISO window end")
     digest_cmd.add_argument("--on", default="", help="ISO attention date")
+    valuation_cmd = commands.add_parser(
+        "valuation", help="studio assets, liabilities and net position"
+    )
+    valuation_cmd.add_argument("--on", default="", help="ISO report date")
 
     data = commands.add_parser("data", help="export, backup and verify")
     data_sub = data.add_subparsers(dest="subcommand", required=True)

@@ -254,6 +254,9 @@ from .render_core import (
     member_line as member_line,
 )
 from .render_core import (
+    valuation_text as valuation_text,
+)
+from .render_core import (
     verify_line as verify_line,
 )
 from .render_glazes import (  # noqa: F401

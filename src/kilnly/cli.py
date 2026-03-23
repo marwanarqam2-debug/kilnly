@@ -219,6 +219,7 @@ HANDLERS: dict[str, Handler] = {
     "fuel": handlers_fuel.fuel_handler,
     "bat": handlers_bats.bat_handler,
     "digest": handlers_digest.digest_handler,
+    "valuation": handlers_digest.valuation_handler,
     "data": handlers_digest.data_handler,
 }
 

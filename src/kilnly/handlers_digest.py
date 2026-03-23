@@ -36,3 +36,8 @@ def data_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
             f" {'; '.join(verdict['problems'])}"
         )
     return verdict, render.verify_line(verdict)
+
+
+def valuation_handler(store: Store, actor: str, args: argparse.Namespace) -> Result:
+    report = digest.studio_valuation(store, on=args.on or None)
+    return report, render.valuation_text(report)
