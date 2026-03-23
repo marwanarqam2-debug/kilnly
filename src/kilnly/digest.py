@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from . import bookings, maintenance, materials, shelves
+from . import billing, bookings, maintenance, materials, shelves
 from .errors import ValidationError
 from .store import Store
 from .values import parse_date
@@ -210,4 +210,188 @@ def studio_digest(
             "expiring_rentals": len(expiring_rentals),
             "expiring_passes": len(expiring_passes),
         },
+    }
+
+
+def studio_valuation(store: Store, *, on: str | date | None = None) -> dict[str, Any]:
+    """What the studio holds, what it is owed, and what it owes.
+
+    Assets are valued conservatively from the records themselves:
+    materials at weighted-average purchase cost, finished ware at
+    shelf price with its final cost-sheet total beside it (so the
+    margin locked in unsold ware is visible, and unpriced pieces
+    are counted rather than valued at a guess), work in progress
+    at the clay value of its recorded weight, kiln furniture at
+    replacement cost while it is still in service, and open
+    invoice balances as receivables. Glaze buckets and reclaim are
+    reported by volume and weight with contaminated buckets
+    flagged as write-off risk instead of being priced. Against
+    the assets stand gift-card balances, spendable firing credit
+    and residency deposits — money the studio holds for other
+    people. The net position is assets minus those liabilities.
+    """
+    when = parse_date(on, "report date") if on else date.today()
+    stock = materials.stock_summary(store)
+    finished_rows = store.all(
+        "SELECT p.id, p.price_cents,"
+        " (SELECT total_cents FROM cost_sheets c"
+        "  WHERE c.piece_id = p.id AND c.status = 'final'"
+        "  ORDER BY c.id DESC LIMIT 1) AS sheet_total_cents"
+        " FROM pieces p WHERE p.status = 'finished'",
+        (),
+    )
+    finished_price = sum(int(row["price_cents"]) for row in finished_rows)
+    finished_cost = sum(
+        int(row["sheet_total_cents"])
+        for row in finished_rows
+        if row["sheet_total_cents"] is not None
+    )
+    costed = sum(1 for row in finished_rows if row["sheet_total_cents"] is not None)
+    unpriced = sum(1 for row in finished_rows if int(row["price_cents"]) <= 0)
+    wip_rows = store.all(
+        "SELECT p.status, COUNT(*) AS n,"
+        " COALESCE(SUM(p.weight_grams * c.price_cents_per_kg / 1000), 0)"
+        " AS clay_cents"
+        " FROM pieces p JOIN clays c ON c.id = p.clay_id"
+        " WHERE p.status IN ('thrown', 'trimmed', 'drying',"
+        " 'bisque_fired', 'glazed', 'glaze_fired')"
+        " GROUP BY p.status",
+        (),
+    )
+    wip_by_status = {
+        str(row["status"]): {
+            "pieces": int(row["n"]),
+            "clay_value_cents": int(row["clay_cents"]),
+        }
+        for row in wip_rows
+    }
+    wip_pieces = sum(int(v["pieces"]) for v in wip_by_status.values())
+    wip_value = sum(int(v["clay_value_cents"]) for v in wip_by_status.values())
+    furniture_rows = store.all(
+        "SELECT status, COUNT(*) AS n,"
+        " COALESCE(SUM(cost_cents), 0) AS total"
+        " FROM furniture GROUP BY status",
+        (),
+    )
+    furniture_by_status = {
+        str(row["status"]): {
+            "items": int(row["n"]),
+            "replacement_cents": int(row["total"]),
+        }
+        for row in furniture_rows
+    }
+    furniture_value = sum(
+        int(v["replacement_cents"])
+        for status, v in furniture_by_status.items()
+        if status != "retired"
+    )
+    bucket_rows = store.all(
+        "SELECT status, COUNT(*) AS n,"
+        " COALESCE(SUM(volume_ml), 0) AS volume_ml"
+        " FROM glaze_buckets GROUP BY status",
+        (),
+    )
+    buckets = {
+        str(row["status"]): {
+            "buckets": int(row["n"]),
+            "volume_ml": int(row["volume_ml"]),
+        }
+        for row in bucket_rows
+    }
+    reclaim_rows = store.all(
+        "SELECT status, COUNT(*) AS n,"
+        " COALESCE(SUM(wet_grams), 0) AS wet_grams"
+        " FROM reclaim_batches"
+        " WHERE status NOT IN ('used_up', 'discarded') GROUP BY status",
+        (),
+    )
+    reclaim = {
+        str(row["status"]): {
+            "batches": int(row["n"]),
+            "wet_grams": int(row["wet_grams"]),
+        }
+        for row in reclaim_rows
+    }
+    receivables = _sum(
+        store,
+        "SELECT COALESCE(SUM(l.amount_cents), 0)"
+        " - COALESCE((SELECT SUM(p.amount_cents) FROM payments p"
+        "   JOIN invoices i2 ON i2.id = p.invoice_id"
+        "   WHERE i2.status IN ('issued', 'part_paid')), 0) AS total"
+        " FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id"
+        " WHERE i.status IN ('issued', 'part_paid')",
+        (),
+    )
+    gift_cards = _sum(
+        store,
+        "SELECT COALESCE(SUM(balance_cents), 0) AS total FROM gift_cards"
+        " WHERE status = 'active'",
+        (),
+    )
+    credit = sum(billing._spendable_credit_cents(store, when).values())
+    deposits = _sum(
+        store,
+        "SELECT COALESCE(SUM(deposit_cents - deposit_refund_cents), 0)"
+        " AS total FROM residencies WHERE status IN ('active', 'paused')",
+        (),
+    )
+    assets = {
+        "materials_cents": int(stock["total_value_cents"]),
+        "finished_ware_cents": finished_price,
+        "work_in_progress_cents": wip_value,
+        "kiln_furniture_cents": furniture_value,
+        "receivables_cents": receivables,
+    }
+    total_assets = sum(assets.values())
+    liabilities = {
+        "gift_cards_cents": gift_cards,
+        "firing_credit_cents": credit,
+        "residency_deposits_cents": deposits,
+    }
+    total_liabilities = sum(liabilities.values())
+    warnings = []
+    if unpriced:
+        warnings.append(f"{unpriced} finished piece(s) have no shelf price")
+    if finished_rows and costed < len(finished_rows):
+        warnings.append(
+            f"{len(finished_rows) - costed} finished piece(s)"
+            " have no final cost sheet"
+        )
+    contaminated = buckets.get("contaminated", {}).get("buckets", 0)
+    if contaminated:
+        warnings.append(f"{contaminated} contaminated glaze bucket(s) at risk")
+    if int(stock["below_reorder"]):
+        warnings.append(f"{stock['below_reorder']} material(s) below reorder")
+    return {
+        "on_date": when.isoformat(),
+        "assets": assets,
+        "total_assets_cents": total_assets,
+        "liabilities": liabilities,
+        "total_liabilities_cents": total_liabilities,
+        "net_position_cents": total_assets - total_liabilities,
+        "finished_ware": {
+            "pieces": len(finished_rows),
+            "shelf_price_cents": finished_price,
+            "cost_sheet_cents": finished_cost,
+            "costed_pieces": costed,
+            "unpriced_pieces": unpriced,
+            "locked_margin_cents": finished_price - finished_cost,
+        },
+        "work_in_progress": {
+            "pieces": wip_pieces,
+            "clay_value_cents": wip_value,
+            "by_status": wip_by_status,
+        },
+        "materials": stock,
+        "kiln_furniture": furniture_by_status,
+        "glaze_buckets": buckets,
+        "reclaim": reclaim,
+        "warnings": warnings,
+        "verdict": (
+            "net_positive"
+            if total_assets > total_liabilities
+            else "liabilities_exceed_assets"
+            if total_liabilities > 0
+            else "empty"
+        ),
     }
