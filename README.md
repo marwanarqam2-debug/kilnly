@@ -350,6 +350,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Firing calendar**: `load calendar` shows per-kiln occupancy from planned loads (duration + cooling + turnaround), clash detection with earliest feasible start, unscheduled loads and service warnings.
 
+- **Studio valuation**: `valuation` totals assets (materials, finished ware, work in progress, kiln furniture, receivables) against gift-card/credit/deposit liabilities for a net position, with unpriced and contaminated-bucket warnings.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

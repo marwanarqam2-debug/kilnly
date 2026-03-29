@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.1.0] - 2023-12-25
+
+### Added
+
+- Studio valuation: valuation reports assets from the records — materials at weighted-average cost, finished ware at shelf price beside final cost-sheet totals with unpriced/uncosted warnings, work in progress at clay value, kiln furniture at replacement cost, receivables — against gift-card, firing-credit and residency-deposit liabilities, with glaze bucket and reclaim volumes and a net position
+
 ## [1.0.0] - 2023-12-25
 
 ### Added
