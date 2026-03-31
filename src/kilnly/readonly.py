@@ -550,5 +550,6 @@ READ_ONLY = {
     ("bat", "show"),
     ("digest", ""),
     ("valuation", ""),
+    ("doctor", ""),
     ("data", "verify"),
 }

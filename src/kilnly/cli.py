@@ -48,6 +48,7 @@ from . import (
     handlers_decals,
     handlers_decoration,
     handlers_digest,
+    handlers_doctor,
     handlers_elements,
     handlers_energy,
     handlers_exhibitions,
@@ -220,6 +221,7 @@ HANDLERS: dict[str, Handler] = {
     "bat": handlers_bats.bat_handler,
     "digest": handlers_digest.digest_handler,
     "valuation": handlers_digest.valuation_handler,
+    "doctor": handlers_doctor.doctor_handler,
     "data": handlers_digest.data_handler,
 }
 

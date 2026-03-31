@@ -258,3 +258,27 @@ def valuation_text(report: dict[str, Any]) -> str:
     for warning in report["warnings"]:
         lines.append(f"warning: {warning}")
     return "\n".join(lines)
+
+
+def doctor_text(report: dict[str, Any]) -> str:
+    metrics = report["metrics"]
+    lines = [
+        f"studio doctor on {report['on_date']} [{report['verdict']}]:"
+        f" {report['checks_run']} checks,"
+        f" {report['errors']} errors, {report['warnings']} warnings",
+        f"database {metrics['database_bytes']} bytes,"
+        f" {metrics['rows_total']} rows in {metrics['tables']} tables,"
+        f" {metrics['audit_entries_30d']} audit entries (30d)"
+        f" by {metrics['audit_actors_30d']} actors",
+    ]
+    for check in report["checks"]:
+        if check["status"] == "fail":
+            samples = ", ".join(str(s) for s in check["samples"])
+            lines.append(
+                f"{check['severity']}: {check['name']}"
+                f" x{check['count']} -- {check['detail']}"
+                + (f" [{samples}]" if samples else "")
+            )
+    if report["checks_failed"] == 0:
+        lines.append("all checks passed")
+    return "\n".join(lines)

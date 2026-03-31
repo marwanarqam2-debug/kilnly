@@ -242,6 +242,9 @@ from .render_core import (
     digest_text as digest_text,
 )
 from .render_core import (
+    doctor_text as doctor_text,
+)
+from .render_core import (
     invoice_line as invoice_line,
 )
 from .render_core import (

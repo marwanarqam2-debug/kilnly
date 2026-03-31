@@ -91,6 +91,15 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
         "valuation", help="studio assets, liabilities and net position"
     )
     valuation_cmd.add_argument("--on", default="", help="ISO report date")
+    doctor_cmd = commands.add_parser(
+        "doctor", help="health, integrity and invariant checks"
+    )
+    doctor_cmd.add_argument("--on", default="", help="ISO report date")
+    doctor_cmd.add_argument(
+        "--strict",
+        action="store_true",
+        help="exit 1 when any error-severity check fails",
+    )
 
     data = commands.add_parser("data", help="export, backup and verify")
     data_sub = data.add_subparsers(dest="subcommand", required=True)
