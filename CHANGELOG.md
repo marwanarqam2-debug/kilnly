@@ -6,6 +6,12 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.2.0] - 2023-12-25
+
+### Added
+
+- Studio doctor: 25+ read-only health checks -- SQLite integrity, foreign keys, schema/table inventory, database permissions, invoice/gift-card/credit arithmetic, booking and shelf overlaps, firing/load kiln agreement, audit-trail sanity -- severity-ranked with samples, operational metrics, and --strict exit 1 for backup/CI gating.
+
 ## [1.1.0] - 2023-12-25
 
 ### Added

@@ -196,6 +196,7 @@ src/kilnly/
   parser_*.py      thematic command registrars
   schema_migrations_*.py  append-only migration parts
   readonly.py      read-only command classification
+  doctor.py        health, integrity and invariant checks
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

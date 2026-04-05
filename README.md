@@ -352,6 +352,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Studio valuation**: `valuation` totals assets (materials, finished ware, work in progress, kiln furniture, receivables) against gift-card/credit/deposit liabilities for a net position, with unpriced and contaminated-bucket warnings.
 
+- **Studio doctor**: `doctor` runs severity-ranked integrity and invariant checks (SQLite integrity, foreign keys, invoice arithmetic, overlaps, audit sanity) with metrics; `--strict` exits 1 on errors.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
