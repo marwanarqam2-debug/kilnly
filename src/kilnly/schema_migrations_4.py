@@ -1349,4 +1349,47 @@ MIGRATIONS_4: list[list[str]] = [
         )
         """,
     ],
+    # v89: accounting periods and their close snapshots.
+    [
+        """
+        CREATE TABLE accounting_periods (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            closed_on TEXT,
+            closed_by TEXT NOT NULL DEFAULT '',
+            reopen_count INTEGER NOT NULL DEFAULT 0
+                CHECK (reopen_count >= 0),
+            last_reopened_on TEXT,
+            last_reopen_reason TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (ends_on >= starts_on)
+        )
+        """,
+        """
+        CREATE TABLE period_snapshots (
+            id INTEGER PRIMARY KEY,
+            period_id INTEGER NOT NULL REFERENCES accounting_periods(id),
+            invoiced_cents INTEGER NOT NULL CHECK (invoiced_cents >= 0),
+            collected_cents INTEGER NOT NULL CHECK (collected_cents >= 0),
+            retail_cents INTEGER NOT NULL CHECK (retail_cents >= 0),
+            gift_card_liability_cents INTEGER NOT NULL
+                CHECK (gift_card_liability_cents >= 0),
+            receivables_cents INTEGER NOT NULL
+                CHECK (receivables_cents >= 0),
+            invoice_count INTEGER NOT NULL CHECK (invoice_count >= 0),
+            payment_count INTEGER NOT NULL CHECK (payment_count >= 0),
+            retail_count INTEGER NOT NULL CHECK (retail_count >= 0),
+            warnings_count INTEGER NOT NULL DEFAULT 0
+                CHECK (warnings_count >= 0),
+            captured_on TEXT NOT NULL,
+            captured_by TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+    ],
 ]

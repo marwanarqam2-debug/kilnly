@@ -270,5 +270,7 @@ TABLES = frozenset(
         "grog_batches",
         "grog_grades",
         "grog_issues",
+        "accounting_periods",
+        "period_snapshots",
     }
 )
