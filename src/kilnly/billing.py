@@ -16,7 +16,7 @@ import sqlite3
 from datetime import date, timedelta
 from typing import Any
 
-from . import members
+from . import members, periods
 from .errors import (
     ConflictError,
     NotFoundError,
@@ -150,6 +150,7 @@ def issue_invoice(
             raise TransitionError(f"cannot issue a {invoice['status']} invoice")
         if not invoice["lines"]:
             raise TransitionError("cannot issue an invoice with no lines")
+        periods.require_open(store, issued, "issue an invoice")
         due = issued + timedelta(days=terms_days)
         store.conn.execute(
             "UPDATE invoices SET status = 'issued', issued_on = ?,"
@@ -182,6 +183,7 @@ def record_payment(
         invoice = get_invoice(store, invoice_id)
         if invoice["status"] not in ("issued", "part_paid"):
             raise TransitionError(f"cannot pay a {invoice['status']} invoice")
+        periods.require_open(store, paid_date, "record a payment")
         if amount_cents > invoice["balance_cents"]:
             raise ConflictError(
                 "payment exceeds the outstanding balance"
