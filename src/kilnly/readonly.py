@@ -551,5 +551,8 @@ READ_ONLY = {
     ("digest", ""),
     ("valuation", ""),
     ("doctor", ""),
+    ("period", "list"),
+    ("period", "show"),
+    ("period", "report"),
     ("data", "verify"),
 }

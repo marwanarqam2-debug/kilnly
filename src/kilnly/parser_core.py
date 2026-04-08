@@ -101,6 +101,33 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
         help="exit 1 when any error-severity check fails",
     )
 
+    period = commands.add_parser(
+        "period", help="accounting periods and month-end close"
+    )
+    period_sub = period.add_subparsers(dest="subcommand", required=True)
+    add = period_sub.add_parser("add", help="define an accounting period")
+    add.add_argument("code", help="period code, e.g. 2026-03")
+    add.add_argument("--starts", required=True, help="ISO first day")
+    add.add_argument("--ends", required=True, help="ISO last day")
+    add.add_argument("--note", default="")
+    listing = period_sub.add_parser("list", help="list accounting periods")
+    listing.add_argument("--status", default="", choices=["", "open", "closed"])
+    show = period_sub.add_parser("show", help="show one accounting period")
+    show.add_argument("ref", help="period code or id")
+    close = period_sub.add_parser(
+        "close", help="close a period and freeze its snapshot"
+    )
+    close.add_argument("ref", help="period code or id")
+    close.add_argument("--on", default="", help="ISO close date")
+    reopen = period_sub.add_parser("reopen", help="reopen a closed period")
+    reopen.add_argument("ref", help="period code or id")
+    reopen.add_argument("--reason", required=True, help="why the books reopen")
+    reopen.add_argument("--on", default="", help="ISO reopen date")
+    report = period_sub.add_parser(
+        "report", help="live totals against the close snapshot"
+    )
+    report.add_argument("ref", help="period code or id")
+
     data = commands.add_parser("data", help="export, backup and verify")
     data_sub = data.add_subparsers(dest="subcommand", required=True)
     sub = data_sub.add_parser("export", help="export all tables as JSON")

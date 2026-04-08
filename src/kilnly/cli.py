@@ -73,6 +73,7 @@ from . import (
     handlers_memberships,
     handlers_mentorship,
     handlers_parties,
+    handlers_periods,
     handlers_pieces,
     handlers_pitfire,
     handlers_provenance,
@@ -222,6 +223,7 @@ HANDLERS: dict[str, Handler] = {
     "digest": handlers_digest.digest_handler,
     "valuation": handlers_digest.valuation_handler,
     "doctor": handlers_doctor.doctor_handler,
+    "period": handlers_periods.period_handler,
     "data": handlers_digest.data_handler,
 }
 

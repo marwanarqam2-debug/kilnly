@@ -224,6 +224,9 @@ from .render_core import (  # noqa: F401
     _kg as _kg,
 )
 from .render_core import (
+    _period_totals_text as _period_totals_text,
+)
+from .render_core import (
     aging_line as aging_line,
 )
 from .render_core import (
@@ -255,6 +258,15 @@ from .render_core import (
 )
 from .render_core import (
     member_line as member_line,
+)
+from .render_core import (
+    period_line as period_line,
+)
+from .render_core import (
+    period_report_text as period_report_text,
+)
+from .render_core import (
+    period_text as period_text,
 )
 from .render_core import (
     valuation_text as valuation_text,
@@ -492,6 +504,9 @@ from .render_glazes import (
 )
 from .render_kilns import (  # noqa: F401
     _variance_text as _variance_text,
+)
+from .render_kilns import (
+    _yield_group_text as _yield_group_text,
 )
 from .render_kilns import (
     atmosphere_report_text as atmosphere_report_text,

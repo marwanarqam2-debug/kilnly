@@ -282,3 +282,84 @@ def doctor_text(report: dict[str, Any]) -> str:
     if report["checks_failed"] == 0:
         lines.append("all checks passed")
     return "\n".join(lines)
+
+
+def period_line(period: dict[str, Any]) -> str:
+    parts = [
+        f"#{period['id']} {period['code']}",
+        f"{period['starts_on']}..{period['ends_on']}",
+        f"{period['days']} days",
+        str(period["status"]),
+    ]
+    if period["status"] == "closed":
+        parts.append(f"closed {period['closed_on']} by {period['closed_by']}")
+    if int(period["reopen_count"]):
+        parts.append(f"reopened x{period['reopen_count']}")
+    if period["note"]:
+        parts.append(str(period["note"]))
+    return " | ".join(parts)
+
+
+def _period_totals_text(totals: dict[str, Any]) -> str:
+    return (
+        f"invoiced {format_money(int(totals['invoiced_cents']))}"
+        f" | collected {format_money(int(totals['collected_cents']))}"
+        f" | retail {format_money(int(totals['retail_cents']))}"
+        f" | gift-card liability"
+        f" {format_money(int(totals['gift_card_liability_cents']))}"
+        f" | receivables {format_money(int(totals['receivables_cents']))}"
+    )
+
+
+def period_text(period: dict[str, Any]) -> str:
+    lines = [period_line(period)]
+    snapshot = period.get("snapshot")
+    if snapshot is not None:
+        lines.append(
+            f"snapshot #{snapshot['id']} captured {snapshot['captured_on']}"
+            f" by {snapshot['captured_by']}: "
+            + _period_totals_text(snapshot)
+            + f" | {snapshot['invoice_count']} invoices,"
+            f" {snapshot['payment_count']} payments,"
+            f" {snapshot['retail_count']} retail sales,"
+            f" {snapshot['warnings_count']} warning(s)"
+        )
+    if int(period["reopen_count"]):
+        lines.append(
+            f"last reopened {period['last_reopened_on']}:"
+            f" {period['last_reopen_reason']}"
+        )
+    for warning in period.get("warnings", []):
+        lines.append(f"warning: {warning}")
+    return "\n".join(lines)
+
+
+def period_report_text(report: dict[str, Any]) -> str:
+    period = report["period"]
+    lines = [
+        period_line(period),
+        "live: " + _period_totals_text(report["live"]),
+    ]
+    snapshot = report["snapshot"]
+    if snapshot is None:
+        lines.append("snapshot: none (period has never closed)")
+    else:
+        lines.append(
+            f"snapshot #{snapshot['id']} captured {snapshot['captured_on']}"
+            f" by {snapshot['captured_by']}: " + _period_totals_text(snapshot)
+        )
+        variance = report["variance"] or {}
+        if report["has_variance"]:
+            moved = ", ".join(
+                f"{field.removesuffix('_cents')}" f" {format_money(int(amount))}"
+                for field, amount in variance.items()
+                if amount
+            )
+            lines.append(f"variance (live - snapshot): {moved}")
+        else:
+            lines.append("variance: none; live totals match the snapshot")
+    for blocker in report["blockers"]:
+        lines.append(f"blocker: {blocker}")
+    for warning in report["warnings"]:
+        lines.append(f"warning: {warning}")
+    return "\n".join(lines)
