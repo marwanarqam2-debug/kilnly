@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.3.0] - 2023-12-25
+
+### Added
+
+- Accounting periods with non-overlapping windows, month-end close snapshots (invoiced, collected, retail, gift-card liability and receivables as of period end), blockers for contradictory records and warnings for drafts, unpaid invoices and expiring gift cards
+- Billing guard: issuing an invoice or recording a payment dated inside a closed period is refused; reopening needs a reason, goes in reverse order, keeps snapshot history and the period report flags live-vs-snapshot variance
+- period CLI command (add/list/show/close/reopen/report) with --json, plus fixes for a stale parser command count and a missing render re-export
+
 ## [1.2.0] - 2023-12-25
 
 ### Added

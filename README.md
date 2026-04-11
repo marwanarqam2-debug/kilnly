@@ -354,6 +354,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Studio doctor**: `doctor` runs severity-ranked integrity and invariant checks (SQLite integrity, foreign keys, invoice arithmetic, overlaps, audit sanity) with metrics; `--strict` exits 1 on errors.
 
+- **Accounting periods**: non-overlapping periods with month-end close snapshots, a billing guard against backdating into closed books, reasoned reverse-order reopening and live-vs-snapshot variance reporting (`period add/list/show/close/reopen/report`).
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

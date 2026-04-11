@@ -197,6 +197,7 @@ src/kilnly/
   schema_migrations_*.py  append-only migration parts
   readonly.py      read-only command classification
   doctor.py        health, integrity and invariant checks
+  periods.py       accounting period close and guards
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
