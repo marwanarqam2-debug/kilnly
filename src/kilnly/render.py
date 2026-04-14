@@ -656,6 +656,9 @@ from .render_kilns import (
     plan_line as plan_line,
 )
 from .render_kilns import (
+    planner_capacity_text as planner_capacity_text,
+)
+from .render_kilns import (
     queue_entry_line as queue_entry_line,
 )
 from .render_kilns import (

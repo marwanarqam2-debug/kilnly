@@ -76,6 +76,7 @@ from . import (
     handlers_periods,
     handlers_pieces,
     handlers_pitfire,
+    handlers_planner,
     handlers_provenance,
     handlers_pugmill,
     handlers_queue,
@@ -224,6 +225,7 @@ HANDLERS: dict[str, Handler] = {
     "valuation": handlers_digest.valuation_handler,
     "doctor": handlers_doctor.doctor_handler,
     "period": handlers_periods.period_handler,
+    "planner": handlers_planner.planner_handler,
     "data": handlers_digest.data_handler,
 }
 

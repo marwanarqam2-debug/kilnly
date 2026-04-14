@@ -893,3 +893,25 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     grog_sub.add_parser("report", help="grog report")
     sub = grog_sub.add_parser("summary", help="grog summary")
     sub.add_argument("--on", required=True, help="ISO date")
+
+    planner = commands.add_parser(
+        "planner", help="kiln capacity planning over a horizon"
+    )
+    planner_sub = planner.add_subparsers(dest="subcommand", required=True)
+    capacity = planner_sub.add_parser(
+        "capacity", help="project the firing queue against kiln slots"
+    )
+    capacity.add_argument("--weeks", type=int, default=4, help="horizon weeks")
+    capacity.add_argument("--on", default="", help="ISO plan start date")
+    capacity.add_argument("--kiln-down", default="", help="simulate losing this kiln")
+    capacity.add_argument(
+        "--extra-shift",
+        action="store_true",
+        help="extra shift works the turnaround the same day",
+    )
+    capacity.add_argument(
+        "--turnaround-days",
+        type=int,
+        default=1,
+        help="cooling/unload/reload days between firings",
+    )
