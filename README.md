@@ -356,6 +356,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Accounting periods**: non-overlapping periods with month-end close snapshots, a billing guard against backdating into closed books, reasoned reverse-order reopening and live-vs-snapshot variance reporting (`period add/list/show/close/reopen/report`).
 
+- **Kiln capacity planner**: horizon planning (`planner capacity --weeks N [--on DATE] [--kiln-down CODE] [--extra-shift]`) that turns schedule durations and turnaround into per-kiln firing slots, groups queue demand by cone window, projects every queued piece FIFO into cone-compatible simulated loads with shelf packing, and reports utilisation, the bottleneck kiln, backlog weeks and warnings.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

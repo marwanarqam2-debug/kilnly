@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.4.0] - 2023-12-25
+
+### Added
+
+- Kiln capacity planner (`planner capacity`): per-kiln firing slots from schedule durations plus turnaround, queue demand by cone group, FIFO projection of every queued piece into cone-compatible simulated loads with real shelf packing, bottleneck kiln, utilisation, backlog weeks and warnings for maintenance, expired entries and cone groups no kiln can fire
+- What-if planning with --kiln-down to simulate losing a kiln and --extra-shift to work the turnaround the same day, plus unqueued drying/glazed pipeline counts
+
 ## [1.3.0] - 2023-12-25
 
 ### Added

@@ -198,6 +198,7 @@ src/kilnly/
   readonly.py      read-only command classification
   doctor.py        health, integrity and invariant checks
   periods.py       accounting period close and guards
+  planner.py       kiln capacity planner and queue projection
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
