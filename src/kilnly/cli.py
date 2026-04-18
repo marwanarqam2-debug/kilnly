@@ -97,6 +97,7 @@ from . import (
     handlers_slabroller,
     handlers_sodafire,
     handlers_spraybooth,
+    handlers_statements,
     handlers_stoking,
     handlers_terrasig,
     handlers_tiles,
@@ -226,6 +227,7 @@ HANDLERS: dict[str, Handler] = {
     "doctor": handlers_doctor.doctor_handler,
     "period": handlers_periods.period_handler,
     "planner": handlers_planner.planner_handler,
+    "statement": handlers_statements.statement_handler,
     "data": handlers_digest.data_handler,
 }
 

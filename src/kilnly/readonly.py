@@ -555,5 +555,7 @@ READ_ONLY = {
     ("period", "show"),
     ("period", "report"),
     ("planner", "capacity"),
+    ("statement", "member"),
+    ("statement", "tax"),
     ("data", "verify"),
 }

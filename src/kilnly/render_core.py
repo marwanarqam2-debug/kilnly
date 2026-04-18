@@ -363,3 +363,186 @@ def period_report_text(report: dict[str, Any]) -> str:
     for warning in report["warnings"]:
         lines.append(f"warning: {warning}")
     return "\n".join(lines)
+
+
+def member_statement_text(statement: dict[str, Any]) -> str:
+    """Annual member statement across every money stream."""
+    money = format_money
+    lines = [
+        f"statement {statement['member_code']} {statement['member_name']}"
+        f" ({statement['member_kind']}) {statement['year']}:"
+        f" invoiced {money(int(statement['invoiced_cents']))}"
+        f" on {statement['invoice_count']} invoice(s),"
+        f" paid {money(int(statement['paid_cents']))}"
+        f" (cash {money(int(statement['paid_cash_cents']))},"
+        f" gift card {money(int(statement['paid_gift_card_cents']))},"
+        f" firing credit"
+        f" {money(int(statement['paid_firing_credit_cents']))}),"
+        f" outstanding at year end"
+        f" {money(int(statement['outstanding_at_year_end_cents']))}"
+    ]
+    for row in statement["invoiced_by_source"]:
+        lines.append(
+            f"  invoiced {row['label']}: {money(int(row['amount_cents']))}"
+            f" ({row['lines']} line(s))"
+        )
+    credit = statement["firing_credit"]
+    lines.append(
+        f"  firing credit: bought {credit['packs_bought']} pack(s)"
+        f" face {money(int(credit['face_bought_cents']))}"
+        f" for {money(int(credit['price_paid_cents']))},"
+        f" redeemed {money(int(credit['redeemed_cents']))},"
+        f" expired {money(int(credit['expired_cents']))},"
+        f" refunded {money(int(credit['refunded_cents']))},"
+        f" balance at year end"
+        f" {money(int(credit['balance_at_year_end_cents']))}"
+    )
+    gift = statement["gift_cards"]
+    lines.append(
+        f"  gift cards: bought {gift['cards_bought']}"
+        f" totalling {money(int(gift['bought_cents']))},"
+        f" redeemed against member invoices"
+        f" {money(int(gift['redeemed_against_member_invoices_cents']))},"
+        f" refunded to cards {money(int(gift['refunded_to_cards_cents']))}"
+    )
+    bought = statement["retail_bought"]
+    made = statement["retail_made"]
+    lines.append(
+        f"  retail bought: {bought['purchases']} purchase(s)"
+        f" net {money(int(bought['net_cents']))}"
+        f" (gross {money(int(bought['gross_cents']))},"
+        f" refunded {money(int(bought['refunded_cents']))});"
+        f" retail made: {made['sales']} sale(s)"
+        f" gross {money(int(made['gross_cents']))},"
+        f" studio cut {money(int(made['studio_cut_cents']))},"
+        f" maker payout {money(int(made['maker_payout_cents']))}"
+    )
+    commissions = statement["commissions"]
+    shelf = statement["shelf_rentals"]
+    classes = statement["classes"]
+    charges = statement["membership_charges_cents"]
+    lines.append(
+        f"  commissions: {commissions['quoted']} quoted"
+        f" {money(int(commissions['quoted_cents']))},"
+        f" {commissions['delivered']} delivered"
+        f" {money(int(commissions['delivered_cents']))},"
+        f" refunds {money(int(commissions['refund_cents']))};"
+        f" shelf rentals {shelf['rentals_overlapping_year']}"
+        f" fees {money(int(shelf['fees_cents']))};"
+        f" classes {classes['enrolments']} enrolment(s)"
+        f" {money(int(classes['course_price_cents']))};"
+        f" membership charges invoiced"
+        f" {money(int(charges['invoiced']))},"
+        f" due {money(int(charges['due']))},"
+        f" waived {money(int(charges['waived']))}"
+    )
+    for row in statement["monthly"]:
+        if row["invoiced_cents"] or row["paid_cents"] or row["retail_bought_cents"]:
+            lines.append(
+                f"  {row['month']}: invoiced"
+                f" {money(int(row['invoiced_cents']))}, paid"
+                f" {money(int(row['paid_cents']))}, retail bought"
+                f" {money(int(row['retail_bought_cents']))}"
+            )
+    yoy = statement["year_over_year"]
+    for label, key in (
+        ("invoiced", "invoiced"),
+        ("paid", "paid"),
+        ("outstanding", "outstanding_at_year_end"),
+    ):
+        delta = yoy[key]
+        pct = delta["delta_tenths_pct"]
+        pct_text = f" ({format_tenths(int(pct))})" if pct is not None else ""
+        lines.append(
+            f"  vs {yoy['previous_year']} {label}:"
+            f" {money(int(delta['previous_cents']))} ->"
+            f" {money(int(delta['current_cents']))}"
+            f" ({money(int(delta['delta_cents']))}{pct_text})"
+        )
+    for note in statement["notes"]:
+        lines.append(f"note: {note}")
+    return "\n".join(lines)
+
+
+def tax_summary_text(summary: dict[str, Any]) -> str:
+    """Studio tax summary: gross receipts by stream, no double count."""
+    money = format_money
+    period = (
+        f"{summary['year']} Q{summary['quarter']}"
+        if summary["quarter"]
+        else str(summary["year"])
+    )
+    streams = summary["streams_cents"]
+    lines = [
+        f"tax summary {period} ({summary['starts_on']}..{summary['ends_on']}):"
+        f" gross receipts {money(int(summary['gross_receipts_cents']))}"
+        f" = invoice cash {money(int(streams['invoice_cash_payments']))}"
+        f" + retail net {money(int(streams['retail_net']))}"
+        f" + wholesale {money(int(streams['wholesale_payments']))}"
+    ]
+    invoices = summary["invoices"]
+    lines.append(
+        f"  invoices: invoiced {money(int(invoices['invoiced_cents']))}"
+        f" on {invoices['invoice_count']} invoice(s),"
+        f" cash paid {money(int(invoices['cash_paid_cents']))},"
+        f" gift-card settled"
+        f" {money(int(invoices['gift_card_settled_cents']))} (excluded),"
+        f" firing-credit settled"
+        f" {money(int(invoices['firing_credit_settled_cents']))} (excluded)"
+    )
+    for row in invoices["invoiced_by_source"]:
+        lines.append(f"    invoiced {row['label']}: {money(int(row['amount_cents']))}")
+    retail = summary["retail"]
+    lines.append(
+        f"  retail: {retail['sales']} sale(s)"
+        f" gross {money(int(retail['gross_cents']))},"
+        f" refunds {money(int(retail['refunds_cents']))},"
+        f" net {money(int(retail['net_cents']))},"
+        f" studio cut {money(int(retail['studio_cut_cents']))},"
+        f" maker payout {money(int(retail['maker_payout_cents']))}"
+    )
+    wholesale = summary["wholesale"]
+    lines.append(
+        f"  wholesale: invoiced {money(int(wholesale['invoiced_cents']))},"
+        f" paid {money(int(wholesale['paid_cents']))},"
+        f" receivables at period end"
+        f" {money(int(wholesale['receivables_at_period_end_cents']))}"
+    )
+    gift = summary["gift_cards"]
+    lines.append(
+        f"  gift cards: sold {gift['cards_sold']}"
+        f" totalling {money(int(gift['sold_cents']))}"
+        f" (invoiced to purchaser"
+        f" {money(int(gift['sold_invoiced_to_purchaser_cents']))}),"
+        f" redeemed {money(int(gift['redeemed_cents']))} (excluded),"
+        f" expired {money(int(gift['expired_cents']))},"
+        f" liability at period end"
+        f" {money(int(gift['liability_at_period_end_cents']))}"
+    )
+    credit = summary["firing_credit"]
+    lines.append(
+        f"  firing credit: sold {credit['packs_sold']} pack(s)"
+        f" face {money(int(credit['face_sold_cents']))}"
+        f" for {money(int(credit['price_sold_cents']))},"
+        f" redeemed {money(int(credit['redeemed_cents']))} (excluded),"
+        f" expired {money(int(credit['expired_cents']))},"
+        f" liability at period end"
+        f" {money(int(credit['liability_at_period_end_cents']))}"
+    )
+    memo = summary["memo_excluded_from_gross_cents"]
+    lines.append(
+        f"  memo excluded from gross: consignment gross"
+        f" {money(int(memo['consignment_gross']))}"
+        f" (commission {money(int(memo['consignment_commission']))}),"
+        f" layaway payments {money(int(memo['layaway_payments']))}"
+    )
+    lines.append(
+        f"  receivables at period end"
+        f" {money(int(summary['receivables_at_period_end_cents']))}"
+        f" (members"
+        f" {money(int(summary['member_receivables_at_period_end_cents']))})"
+    )
+    lines.append(f"  sales tax collected: not recorded ({summary['sales_tax_note']})")
+    for note in summary["notes"]:
+        lines.append(f"note: {note}")
+    return "\n".join(lines)

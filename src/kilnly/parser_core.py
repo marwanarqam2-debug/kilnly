@@ -140,3 +140,20 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     audit = commands.add_parser("audit", help="audit trail")
     audit.add_argument("--entity", default="")
     audit.add_argument("--limit", type=int, default=50)
+
+    statement = commands.add_parser(
+        "statement", help="member annual statements and studio tax summary"
+    )
+    statement_sub = statement.add_subparsers(dest="subcommand", required=True)
+    member_stmt = statement_sub.add_parser(
+        "member", help="one member's annual statement"
+    )
+    member_stmt.add_argument("ref", help="member code or id")
+    member_stmt.add_argument("--year", type=int, required=True, help="statement year")
+    tax = statement_sub.add_parser(
+        "tax", help="studio gross receipts by stream for tax"
+    )
+    tax.add_argument("--year", type=int, required=True, help="tax year")
+    tax.add_argument(
+        "--quarter", type=int, default=0, help="quarter 1-4 (default: full year)"
+    )

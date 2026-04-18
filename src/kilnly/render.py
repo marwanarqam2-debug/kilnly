@@ -260,6 +260,9 @@ from .render_core import (
     member_line as member_line,
 )
 from .render_core import (
+    member_statement_text as member_statement_text,
+)
+from .render_core import (
     period_line as period_line,
 )
 from .render_core import (
@@ -267,6 +270,9 @@ from .render_core import (
 )
 from .render_core import (
     period_text as period_text,
+)
+from .render_core import (
+    tax_summary_text as tax_summary_text,
 )
 from .render_core import (
     valuation_text as valuation_text,
