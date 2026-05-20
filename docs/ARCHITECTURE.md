@@ -199,6 +199,7 @@ src/kilnly/
   doctor.py        health, integrity and invariant checks
   periods.py       accounting period close and guards
   planner.py       kiln capacity planner and queue projection
+  statements.py    member annual statement and tax summary
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

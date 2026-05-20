@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.5.0] - 2023-12-25
+
+### Added
+
+- Member annual statement (`statement member CODE --year YYYY`): invoiced and paid split cash vs gift-card/firing-credit settlement, invoiced charge types by source (shelf rent, class fees, membership, commissions, firing fees), firing credit bought/redeemed/expired, gift cards bought and redeemed, retail bought and made, commissions, shelf rentals, classes, monthly breakdown and year-over-year comparison
+- Studio tax summary (`statement tax --year YYYY [--quarter N]`): cash gross receipts by stream (invoice cash payments, retail net of refunds, wholesale payments) with gift-card and firing-credit redemptions and consignment gross excluded to avoid double counting, receivables and gift/credit liability at period end, and sales tax reported as not recorded because no tax field exists in the schema
+
 ## [1.4.0] - 2023-12-25
 
 ### Added

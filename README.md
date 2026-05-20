@@ -358,6 +358,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Kiln capacity planner**: horizon planning (`planner capacity --weeks N [--on DATE] [--kiln-down CODE] [--extra-shift]`) that turns schedule durations and turnaround into per-kiln firing slots, groups queue demand by cone window, projects every queued piece FIFO into cone-compatible simulated loads with shelf packing, and reports utilisation, the bottleneck kiln, backlog weeks and warnings.
 
+- **Member statements and tax summary**: `statement member CODE --year YYYY` gathers one member's year across invoices, firing credit, gift cards, retail, commissions, shelf rent and classes with monthly and year-over-year views; `statement tax --year YYYY [--quarter N]` reports studio gross receipts by stream without double-counting gift-card or firing-credit redemptions.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
