@@ -915,3 +915,17 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
         default=1,
         help="cooling/unload/reload days between firings",
     )
+
+    faults = commands.add_parser("faults", help="firing fault root-cause analysis")
+    faults_sub = faults.add_subparsers(dest="subcommand", required=True)
+    report = faults_sub.add_parser(
+        "report", help="fault rates, lift and findings over a window"
+    )
+    report.add_argument("--since", default="", help="ISO start date")
+    report.add_argument("--until", default="", help="ISO end date")
+    report.add_argument(
+        "--min-sample",
+        type=int,
+        default=5,
+        help="minimum firings before a group counts as evidence",
+    )

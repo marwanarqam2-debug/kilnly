@@ -557,5 +557,6 @@ READ_ONLY = {
     ("planner", "capacity"),
     ("statement", "member"),
     ("statement", "tax"),
+    ("faults", "report"),
     ("data", "verify"),
 }

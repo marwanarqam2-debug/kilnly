@@ -54,6 +54,7 @@ from . import (
     handlers_exhibitions,
     handlers_external,
     handlers_extruder,
+    handlers_faults,
     handlers_filterpress,
     handlers_firings,
     handlers_forms,
@@ -228,6 +229,7 @@ HANDLERS: dict[str, Handler] = {
     "period": handlers_periods.period_handler,
     "planner": handlers_planner.planner_handler,
     "statement": handlers_statements.statement_handler,
+    "faults": handlers_faults.faults_handler,
     "data": handlers_digest.data_handler,
 }
 

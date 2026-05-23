@@ -662,9 +662,6 @@ from .render_kilns import (
     plan_line as plan_line,
 )
 from .render_kilns import (
-    planner_capacity_text as planner_capacity_text,
-)
-from .render_kilns import (
     queue_entry_line as queue_entry_line,
 )
 from .render_kilns import (
@@ -1101,6 +1098,15 @@ from .render_materials import (
 )
 from .render_materials import (
     wildclay_test_line as wildclay_test_line,
+)
+from .render_reports import (
+    _fault_group_text as _fault_group_text,
+)
+from .render_reports import (
+    fault_report_text as fault_report_text,
+)
+from .render_reports import (
+    planner_capacity_text as planner_capacity_text,
 )
 from .render_studio import (  # noqa: F401
     access_summary_text as access_summary_text,
