@@ -360,6 +360,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Member statements and tax summary**: `statement member CODE --year YYYY` gathers one member's year across invoices, firing credit, gift cards, retail, commissions, shelf rent and classes with monthly and year-over-year views; `statement tax --year YYYY [--quarter N]` reports studio gross receipts by stream without double-counting gift-card or firing-credit redemptions.
 
+- **Fault root-cause analysis**: `faults report [--since DATE] [--until DATE] [--min-sample N]` correlates firing faults with kiln, schedule, cone, witness-cone deviation, operator, peak-temperature deviation, clay, glaze and shelf position, reporting denominators, lift versus baseline, excess faults, monthly trend and guarded plain-language findings.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,

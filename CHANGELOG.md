@@ -6,6 +6,14 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.6.0] - 2023-12-25
+
+### Added
+
+- Firing fault root-cause analysis (`faults report [--since DATE] [--until DATE] [--min-sample N]`): fault rates per firing and per 100 pieces, breakdown by kind and severity, monthly trend, and correlation dimensions (kiln, schedule, target cone, witness-cone deviation band, operator, peak-temperature deviation band, clay body, glaze, shelf position) each with denominators, lift against the window baseline and excess faults
+- Minimum-sample guard (default 5 firings) flags under-sampled groups and bars them from findings; plain-language findings are generated only from groups passing sample, lift, fault-count and excess thresholds, and worst combinations (kiln+glaze, schedule+cone, kiln+schedule) rank by excess faults
+- Analytical renderers (capacity planner, fault report) moved to a new render_reports module, bringing render_kilns back under the module-size limit; parser command-count test updated for planner, statement and faults
+
 ## [1.5.0] - 2023-12-25
 
 ### Added

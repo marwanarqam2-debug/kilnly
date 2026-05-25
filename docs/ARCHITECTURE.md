@@ -200,6 +200,8 @@ src/kilnly/
   periods.py       accounting period close and guards
   planner.py       kiln capacity planner and queue projection
   statements.py    member annual statement and tax summary
+  faults.py        firing fault root-cause analysis with lift and sample guards
+  render_reports.py analytical report renderers (planner, faults)
   cli.py           entry point, actor/db resolution, exit codes
 ```
 
