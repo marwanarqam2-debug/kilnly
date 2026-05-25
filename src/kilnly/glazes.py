@@ -105,6 +105,10 @@ def get_glaze(store: Store, ref: str | int) -> dict[str, Any]:
         " ORDER BY pct_tenths DESC, material",
         (row["id"],),
     )
+    return _decorate(row, ingredients)
+
+
+def _decorate(row: dict[str, Any], ingredients: list[dict[str, Any]]) -> dict[str, Any]:
     total = sum(int(i["pct_tenths"]) for i in ingredients)
     return {**row, "ingredients": ingredients, "recipe_tenths": total}
 
@@ -125,10 +129,20 @@ def list_glazes(
         clauses.append("food_safe = 1")
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM glazes{where} ORDER BY cone_min_rank, code",  # noqa: S608
+        f"SELECT * FROM glazes{where} ORDER BY cone_min_rank, code",  # noqa: S608
         tuple(params),
     )
-    return [get_glaze(store, int(row["id"])) for row in rows]
+    ingredients: dict[int, list[dict[str, Any]]] = {}
+    if rows:
+        marks = ", ".join("?" for _ in rows)
+        for ingredient in store.all(
+            "SELECT * FROM glaze_ingredients"  # noqa: S608
+            f" WHERE glaze_id IN ({marks})"
+            " ORDER BY pct_tenths DESC, material",
+            tuple(int(row["id"]) for row in rows),
+        ):
+            ingredients.setdefault(int(ingredient["glaze_id"]), []).append(ingredient)
+    return [_decorate(row, ingredients.get(int(row["id"]), [])) for row in rows]
 
 
 def _require_draft(glaze: dict[str, Any], action: str) -> None:

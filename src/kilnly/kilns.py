@@ -143,10 +143,10 @@ def list_kilns(
         params.append(require_choice(fuel, FUELS, "kiln fuel"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM kilns{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM kilns{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_kiln(store, int(row["id"])) for row in rows]
+    return [{**row, "service_due_on": _service_due(row)} for row in rows]
 
 
 def change_status(

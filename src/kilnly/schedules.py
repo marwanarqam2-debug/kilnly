@@ -125,6 +125,10 @@ def get_schedule(store: Store, ref: str | int) -> dict[str, Any]:
         "SELECT * FROM schedule_segments WHERE schedule_id = ?" " ORDER BY position",
         (row["id"],),
     )
+    return _decorate(row, segments)
+
+
+def _decorate(row: dict[str, Any], segments: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         **row,
         "segments": segments,
@@ -158,10 +162,19 @@ def list_schedules(
         params.append(require_choice(kind, KINDS, "schedule kind"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM schedules{where} ORDER BY target_cone_rank, code",  # noqa: S608
+        f"SELECT * FROM schedules{where} ORDER BY target_cone_rank, code",  # noqa: S608
         tuple(params),
     )
-    return [get_schedule(store, int(row["id"])) for row in rows]
+    segments: dict[int, list[dict[str, Any]]] = {}
+    if rows:
+        marks = ", ".join("?" for _ in rows)
+        for segment in store.all(
+            "SELECT * FROM schedule_segments"  # noqa: S608
+            f" WHERE schedule_id IN ({marks}) ORDER BY position",
+            tuple(int(row["id"]) for row in rows),
+        ):
+            segments.setdefault(int(segment["schedule_id"]), []).append(segment)
+    return [_decorate(row, segments.get(int(row["id"]), [])) for row in rows]
 
 
 def _require_draft(schedule: dict[str, Any], action: str) -> None:

@@ -33,7 +33,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, lookup_code_or_id, rows_by_id, update_row
 from .values import (
     now_iso,
     parse_date,
@@ -190,6 +190,15 @@ def get_piece(store: Store, ref: str | int) -> dict[str, Any]:
     glaze_code = None
     if row["glaze_id"] is not None:
         glaze_code = glazes.get_glaze(store, int(row["glaze_id"]))["code"]
+    return _decorate(row, member["code"], clay["code"], glaze_code)
+
+
+def _decorate(
+    row: dict[str, Any],
+    member_code: Any,
+    clay_code: Any,
+    glaze_code: Any,
+) -> dict[str, Any]:
     ready_on = None
     if row["status"] == "drying" and row["drying_since"]:
         since = parse_date(str(row["drying_since"]))
@@ -198,8 +207,8 @@ def get_piece(store: Store, ref: str | int) -> dict[str, Any]:
         ).isoformat()
     return {
         **row,
-        "member_code": member["code"],
-        "clay_code": clay["code"],
+        "member_code": member_code,
+        "clay_code": clay_code,
         "glaze_code": glaze_code,
         "bisque_ready_on": ready_on,
     }
@@ -225,10 +234,29 @@ def list_pieces(
         params.append(clays.get_clay(store, clay_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM pieces{where} ORDER BY thrown_on, code",  # noqa: S608
+        f"SELECT * FROM pieces{where} ORDER BY thrown_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_piece(store, int(row["id"])) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    glaze_rows = rows_by_id(
+        store,
+        "glazes",
+        [int(row["glaze_id"]) for row in rows if row["glaze_id"] is not None],
+    )
+    return [
+        _decorate(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            clay_rows[int(row["clay_id"])]["code"],
+            (
+                glaze_rows[int(row["glaze_id"])]["code"]
+                if row["glaze_id"] is not None
+                else None
+            ),
+        )
+        for row in rows
+    ]
 
 
 def piece_history(store: Store, ref: str | int) -> list[dict[str, Any]]:
