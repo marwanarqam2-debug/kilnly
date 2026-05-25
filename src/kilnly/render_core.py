@@ -546,3 +546,91 @@ def tax_summary_text(summary: dict[str, Any]) -> str:
     for note in summary["notes"]:
         lines.append(f"note: {note}")
     return "\n".join(lines)
+
+
+def retention_report_text(report: dict[str, Any]) -> str:
+    """Cohorts, lifetime value, concentration and at-risk members."""
+    money = format_money
+    lines = [
+        f"retention {report['on']} [{report['verdict']}]:"
+        f" {report['members']} member(s),"
+        f" {report['active_members']} active,"
+        f" {report['churned_members']} churned (left),"
+        f" {report['suspended_members']} suspended,"
+        f" at risk {report['at_risk_count']}"
+        f" (inactive >= {report['inactive_days']}d)"
+    ]
+    if report["median_tenure_tenths_days"] is not None:
+        lines.append(
+            "median tenure"
+            f" {int(report['median_tenure_tenths_days']) / 10:.1f} day(s)"
+            f" (active {int(report['median_active_tenure_tenths_days'] or 0) / 10:.1f})"
+        )
+    if report["activity_by_kind"]:
+        lines.append(
+            "activity: "
+            + ", ".join(
+                f"{kind} {count}"
+                for kind, count in sorted(report["activity_by_kind"].items())
+            )
+        )
+    for cohort in report["cohorts"]:
+        parts = []
+        for horizon in ("3", "6", "12"):
+            row = cohort["horizons"][horizon]
+            if row["retention_tenths_pct"] is None:
+                parts.append(f"{horizon}mo n/a")
+            else:
+                parts.append(
+                    f"{horizon}mo {row['retained']}/{row['eligible']}"
+                    f" ({format_tenths(int(row['retention_tenths_pct']))})"
+                )
+        lines.append(
+            f"cohort {cohort['cohort']}: {cohort['members']} member(s),"
+            f" {cohort['still_active']} still active,"
+            f" {cohort['left']} left; " + ", ".join(parts)
+        )
+    decile = report["top_decile"]
+    lines.append(
+        f"lifetime value: total {money(int(report['total_lifetime_value_cents']))},"
+        f" mean {money(int(report['mean_lifetime_value_cents'] or 0))},"
+        f" {report['members_with_value']} member(s) with value;"
+        f" top decile ({decile['members']} member(s))"
+        f" {money(int(decile['lifetime_value_cents']))}"
+    )
+    if decile["share_tenths_pct"] is not None:
+        lines[-1] += f" ({format_tenths(int(decile['share_tenths_pct']))} of total)"
+    for row in report["top_members"]:
+        lines.append(
+            f"  {row['member_code']} {row['member_name']} ({row['status']}):"
+            f" LTV {money(int(row['lifetime_value_cents']))}"
+            f" (paid invoices {money(int(row['paid_invoices_cents']))},"
+            f" retail bought {money(int(row['retail_bought_cents']))}),"
+            f" tenure {row['tenure_days']}d,"
+            f" last activity {row['last_activity_on'] or 'never'}"
+        )
+    if report["at_risk"]:
+        lines.append("at risk:")
+        for row in report["at_risk"]:
+            since = (
+                "never active"
+                if row["days_since_activity"] is None
+                else f"last activity {row['last_activity_on']}"
+                f" ({row['days_since_activity']}d ago)"
+            )
+            lines.append(
+                f"  {row['member_code']} {row['member_name']}:"
+                f" {', '.join(row['reasons'])}; {since};"
+                f" bookings {row['bookings_recent_90d']} recent /"
+                f" {row['bookings_prior_90d']} prior 90d;"
+                f" LTV {money(int(row['lifetime_value_cents']))}"
+            )
+            for membership in row["expiring_memberships"]:
+                lines.append(f"    membership ends {membership['ends_on']}")
+            for pass_row in row["expiring_passes"]:
+                lines.append(
+                    f"    pass {pass_row['code']} expires"
+                    f" {pass_row['expires_on']}"
+                    f" ({pass_row['visits_remaining']} visit(s) left)"
+                )
+    return "\n".join(lines)

@@ -87,6 +87,7 @@ from . import (
     handlers_relining,
     handlers_repairs,
     handlers_residencies,
+    handlers_retention,
     handlers_returns,
     handlers_saggar,
     handlers_sales,
@@ -230,6 +231,7 @@ HANDLERS: dict[str, Handler] = {
     "planner": handlers_planner.planner_handler,
     "statement": handlers_statements.statement_handler,
     "faults": handlers_faults.faults_handler,
+    "retention": handlers_retention.retention_handler,
     "data": handlers_digest.data_handler,
 }
 

@@ -272,6 +272,9 @@ from .render_core import (
     period_text as period_text,
 )
 from .render_core import (
+    retention_report_text as retention_report_text,
+)
+from .render_core import (
     tax_summary_text as tax_summary_text,
 )
 from .render_core import (

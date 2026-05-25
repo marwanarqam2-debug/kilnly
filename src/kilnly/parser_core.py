@@ -157,3 +157,18 @@ def register(commands: argparse._SubParsersAction) -> None:  # type: ignore[type
     tax.add_argument(
         "--quarter", type=int, default=0, help="quarter 1-4 (default: full year)"
     )
+
+    retention = commands.add_parser(
+        "retention", help="member retention and lifetime value analytics"
+    )
+    retention_sub = retention.add_subparsers(dest="subcommand", required=True)
+    report = retention_sub.add_parser(
+        "report", help="cohorts, lifetime value and at-risk members"
+    )
+    report.add_argument("--on", default="", help="ISO report date")
+    report.add_argument(
+        "--inactive-days",
+        type=int,
+        default=60,
+        help="days without activity before a member is at risk",
+    )

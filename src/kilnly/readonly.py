@@ -558,5 +558,6 @@ READ_ONLY = {
     ("statement", "member"),
     ("statement", "tax"),
     ("faults", "report"),
+    ("retention", "report"),
     ("data", "verify"),
 }
