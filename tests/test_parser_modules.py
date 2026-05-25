@@ -32,8 +32,19 @@ class ParserModulesTest(unittest.TestCase):
         action = next(
             a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
         )
-        self.assertEqual(len(action.choices), 109)
-        for name in ("init", "member", "kiln", "grog", "digest", "audit", "period"):
+        self.assertEqual(len(action.choices), 112)
+        for name in (
+            "init",
+            "member",
+            "kiln",
+            "grog",
+            "digest",
+            "audit",
+            "period",
+            "planner",
+            "statement",
+            "faults",
+        ):
             self.assertIn(name, action.choices)
 
     def test_representative_commands_parse(self) -> None:

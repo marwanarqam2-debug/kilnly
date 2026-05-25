@@ -10,6 +10,7 @@ from kilnly import (
     render_glazes,
     render_kilns,
     render_materials,
+    render_reports,
     render_studio,
     render_ware,
 )
@@ -22,6 +23,7 @@ MODULES = [
     render_studio,
     render_materials,
     render_commerce,
+    render_reports,
 ]
 
 
