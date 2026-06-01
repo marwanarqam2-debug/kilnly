@@ -32,7 +32,7 @@ class ParserModulesTest(unittest.TestCase):
         action = next(
             a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
         )
-        self.assertEqual(len(action.choices), 112)
+        self.assertEqual(len(action.choices), 113)
         for name in (
             "init",
             "member",
