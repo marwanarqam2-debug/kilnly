@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.7.0] - 2023-12-25
+
+### Added
+
+- Member retention analytics (`retention report [--on DATE] [--inactive-days N]`): join-month cohorts with 3/6/12-month activity retention (horizons not yet elapsed report as not measurable, never as churn), per-member lifetime value from invoice payments plus exactly-matched retail purchases net of refunds with ambiguous buyer text left unattributed, top-decile concentration, and at-risk members with named reasons (inactivity window, booking rhythm halved versus the prior quarter, membership/pass expiring within 30 days), plus churned count and median tenure
+- List batching: list_pieces, list_glazes, list_schedules and list_kilns now decorate from batched rows_by_id lookups instead of per-row get_* calls, with query-count tests pinning the bounded SELECT count
+
 ## [1.6.0] - 2023-12-25
 
 ### Added

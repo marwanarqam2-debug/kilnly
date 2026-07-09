@@ -202,6 +202,7 @@ src/kilnly/
   statements.py    member annual statement and tax summary
   faults.py        firing fault root-cause analysis with lift and sample guards
   render_reports.py analytical report renderers (planner, faults)
+  retention.py     member retention cohorts, lifetime value and at-risk analysis
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

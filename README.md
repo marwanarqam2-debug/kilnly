@@ -362,6 +362,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Fault root-cause analysis**: `faults report [--since DATE] [--until DATE] [--min-sample N]` correlates firing faults with kiln, schedule, cone, witness-cone deviation, operator, peak-temperature deviation, clay, glaze and shelf position, reporting denominators, lift versus baseline, excess faults, monthly trend and guarded plain-language findings.
 
+- **Member retention**: `retention report [--on DATE] [--inactive-days N]` groups members into join-month cohorts with 3/6/12-month retention, lifetime value with top-decile concentration, and at-risk members with named reasons.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
