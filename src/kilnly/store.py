@@ -31,6 +31,7 @@ __all__ = [
     "Store",
     "lookup_code_or_id",
     "rows_by_id",
+    "grouped_rows",
     "update_row",
 ]
 
@@ -81,6 +82,38 @@ def rows_by_id(store: Store, table: str, ids: list[int]) -> dict[int, dict[str, 
         tuple(unique),
     )
     return {int(row["id"]): row for row in rows}
+
+
+def grouped_rows(
+    store: Store,
+    table: str,
+    column: str,
+    ids: list[int],
+    allowed_columns: frozenset[str],
+) -> dict[int, list[dict[str, Any]]]:
+    """Batch-fetch child rows for many parents in one query, grouped.
+
+    The one-to-many sibling of rows_by_id: invoice lines for a page of
+    invoices, segments for a page of schedules. Table and column are
+    validated against the TABLES allowlist and the caller's closed
+    column set, like every dynamic identifier here.
+    """
+    if table not in TABLES:
+        raise KilnlyError(f"unknown table: {table}")
+    if column not in allowed_columns:
+        raise KilnlyError(f"column not allowed on {table}: {column}")
+    unique = sorted(set(ids))
+    grouped: dict[int, list[dict[str, Any]]] = {key: [] for key in unique}
+    if not unique:
+        return grouped
+    marks = ", ".join("?" for _ in unique)
+    rows = store.all(
+        f"SELECT * FROM {table} WHERE {column} IN ({marks}) ORDER BY id",  # noqa: S608
+        tuple(unique),
+    )
+    for row in rows:
+        grouped[int(row[column])].append(row)
+    return grouped
 
 
 def update_row(
