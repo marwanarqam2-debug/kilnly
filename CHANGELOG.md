@@ -6,6 +6,13 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.8.0] - 2023-12-25
+
+### Added
+
+- Batched list decoration for the core money and studio lists: list_invoices, list_bookings, list_passes and list_commissions now fetch related rows once (members, resources, invoice lines and payments, commission piece links and deposit/balance charge invoices) and join in memory instead of a get_* call per row, so SELECT counts stay bounded as rows grow
+- New grouped_rows store helper batch-fetches child rows for many parents in one query with the same TABLES/column allowlist validation as rows_by_id, and query-count tests pin the bounded counts for all four lists
+
 ## [1.7.0] - 2023-12-25
 
 ### Added

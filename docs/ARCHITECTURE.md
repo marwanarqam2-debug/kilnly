@@ -203,6 +203,7 @@ src/kilnly/
   faults.py        firing fault root-cause analysis with lift and sample guards
   render_reports.py analytical report renderers (planner, faults)
   retention.py     member retention cohorts, lifetime value and at-risk analysis
+  grouped_rows     batched child-row fetch in store.py
   cli.py           entry point, actor/db resolution, exit codes
 ```
 

@@ -364,6 +364,8 @@ Add `--json` before the command for machine-readable output.
 
 - **Member retention**: `retention report [--on DATE] [--inactive-days N]` groups members into join-month cohorts with 3/6/12-month retention, lifetime value with top-decile concentration, and at-risk members with named reasons.
 
+- **Batched lists**: invoice, booking, pass and commission lists decorate from batched lookups with bounded SELECT counts, pinned by query-count tests.
+
 ### Billing and audit
 
 - **Invoices**: draft → issued → part-paid → paid, void when unpaid,
