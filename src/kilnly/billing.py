@@ -23,7 +23,7 @@ from .errors import (
     TransitionError,
     ValidationError,
 )
-from .store import Store
+from .store import Store, grouped_rows, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_text
 
 PAYMENT_METHODS = ("cash", "card", "transfer", "gift_card", "firing_credit")
@@ -56,12 +56,21 @@ def get_invoice(store: Store, invoice_id: int) -> dict[str, Any]:
         "SELECT * FROM payments WHERE invoice_id = ? ORDER BY id",
         (invoice_id,),
     )
+    member = members.get_member(store, int(row["member_id"]))
+    return _decorate(row, str(member["code"]), lines, payments)
+
+
+def _decorate(
+    row: dict[str, Any],
+    member_code: str,
+    lines: list[dict[str, Any]],
+    payments: list[dict[str, Any]],
+) -> dict[str, Any]:
     total = sum(int(line["amount_cents"]) for line in lines)
     paid = sum(int(payment["amount_cents"]) for payment in payments)
-    member = members.get_member(store, int(row["member_id"]))
     return {
         **row,
-        "member_code": member["code"],
+        "member_code": member_code,
         "lines": lines,
         "payments": payments,
         "total_cents": total,
@@ -84,11 +93,27 @@ def list_invoices(
         params.append(member["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        "SELECT i.id FROM invoices i"  # noqa: S608
+        "SELECT i.* FROM invoices i"  # noqa: S608
         f"{where} ORDER BY i.id",
         tuple(params),
     )
-    return [get_invoice(store, int(row["id"])) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    lines = grouped_rows(
+        store, "invoice_lines", "invoice_id", ids, frozenset({"invoice_id"})
+    )
+    payments = grouped_rows(
+        store, "payments", "invoice_id", ids, frozenset({"invoice_id"})
+    )
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    return [
+        _decorate(
+            row,
+            str(member_rows[int(row["member_id"])]["code"]),
+            lines[int(row["id"])],
+            payments[int(row["id"])],
+        )
+        for row in rows
+    ]
 
 
 def add_line(

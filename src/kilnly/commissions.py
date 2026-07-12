@@ -33,7 +33,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     optional_email,
@@ -103,11 +103,31 @@ def get_commission(store: Store, ref: str | int) -> dict[str, Any]:
     )
     deposit_invoice = _charge_invoice(store, "commission_deposit", int(row["id"]))
     balance_invoice = _charge_invoice(store, "commission_balance", int(row["id"]))
+    return _decorate(
+        row,
+        str(maker["code"]),
+        str(clay["code"]),
+        glaze_code,
+        linked,
+        deposit_invoice,
+        balance_invoice,
+    )
+
+
+def _decorate(
+    row: dict[str, Any],
+    member_code: str,
+    clay_code: str,
+    glaze_code: Any,
+    linked: list[dict[str, Any]],
+    deposit_invoice: dict[str, Any] | None,
+    balance_invoice: dict[str, Any] | None,
+) -> dict[str, Any]:
     finished = sum(1 for item in linked if item["piece_status"] == "finished")
     return {
         **row,
-        "member_code": maker["code"],
-        "clay_code": clay["code"],
+        "member_code": member_code,
+        "clay_code": clay_code,
         "glaze_code": glaze_code,
         "balance_cents": int(row["quoted_cents"]) - int(row["deposit_cents"]),
         "per_piece_cents": int(row["quoted_cents"]) // int(row["quantity"]),
@@ -221,10 +241,75 @@ def list_commissions(
         params.append(members.get_member(store, member_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM commissions{where} ORDER BY due_on, code",  # noqa: S608
+        f"SELECT * FROM commissions{where} ORDER BY due_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_commission(store, int(row["id"])) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    glaze_rows = rows_by_id(
+        store,
+        "glazes",
+        [int(row["glaze_id"]) for row in rows if row["glaze_id"] is not None],
+    )
+    links = grouped_rows(
+        store,
+        "commission_pieces",
+        "commission_id",
+        ids,
+        frozenset({"commission_id"}),
+    )
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(link["piece_id"]) for group in links.values() for link in group],
+    )
+    marks = ", ".join("?" for _ in ids) or "NULL"
+    charge_lines = store.all(
+        "SELECT source_type, source_id, invoice_id FROM invoice_lines"  # noqa: S608
+        " WHERE source_type IN ('commission_deposit', 'commission_balance')"
+        f" AND source_id IN ({marks})",
+        tuple(ids),
+    )
+    invoice_rows = rows_by_id(
+        store, "invoices", [int(line["invoice_id"]) for line in charge_lines]
+    )
+    charges = {
+        (str(line["source_type"]), int(line["source_id"])): invoice_rows[
+            int(line["invoice_id"])
+        ]
+        for line in charge_lines
+    }
+    decorated = []
+    for row in rows:
+        linked = sorted(
+            (
+                {
+                    "piece_id": link["piece_id"],
+                    "piece_code": piece_rows[int(link["piece_id"])]["code"],
+                    "piece_status": piece_rows[int(link["piece_id"])]["status"],
+                    "added_on": link["added_on"],
+                }
+                for link in links[int(row["id"])]
+            ),
+            key=lambda item: str(item["piece_code"]),
+        )
+        decorated.append(
+            _decorate(
+                row,
+                str(member_rows[int(row["member_id"])]["code"]),
+                str(clay_rows[int(row["clay_id"])]["code"]),
+                (
+                    glaze_rows[int(row["glaze_id"])]["code"]
+                    if row["glaze_id"] is not None
+                    else None
+                ),
+                linked,
+                charges.get(("commission_deposit", int(row["id"]))),
+                charges.get(("commission_balance", int(row["id"]))),
+            )
+        )
+    return decorated
 
 
 def _invoice_charge(

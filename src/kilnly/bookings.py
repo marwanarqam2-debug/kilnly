@@ -38,7 +38,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, rows_by_id
 from .values import (
     format_time,
     now_iso,
@@ -233,6 +233,14 @@ def get_booking(store: Store, booking_id: int) -> dict[str, Any]:
         raise NotFoundError(f"booking not found: {booking_id}")
     member = members.get_member(store, int(row["member_id"]))
     resource = get_resource(store, int(row["resource_id"]))
+    return _decorate_booking(row, member, resource)
+
+
+def _decorate_booking(
+    row: dict[str, Any],
+    member: dict[str, Any],
+    resource: dict[str, Any],
+) -> dict[str, Any]:
     return {
         **row,
         "member_code": member["code"],
@@ -268,11 +276,22 @@ def list_bookings(
         params.append(parse_date(on, "booking date").isoformat())
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM bookings{where}"  # noqa: S608
+        f"SELECT * FROM bookings{where}"  # noqa: S608
         " ORDER BY on_date, start_min, id",
         tuple(params),
     )
-    return [get_booking(store, int(row["id"])) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    resource_rows = rows_by_id(
+        store, "resources", [int(row["resource_id"]) for row in rows]
+    )
+    return [
+        _decorate_booking(
+            row,
+            member_rows[int(row["member_id"])],
+            resource_rows[int(row["resource_id"])],
+        )
+        for row in rows
+    ]
 
 
 def _change_booking(
@@ -541,6 +560,10 @@ def get_pass(store: Store, ref: str | int) -> dict[str, Any]:
     if row is None:
         raise NotFoundError(f"pass not found: {ref}")
     member = members.get_member(store, int(row["member_id"]))
+    return _decorate_pass(row, member)
+
+
+def _decorate_pass(row: dict[str, Any], member: dict[str, Any]) -> dict[str, Any]:
     return {
         **row,
         "member_code": member["code"],
@@ -561,10 +584,11 @@ def list_passes(
         params.append(require_choice(status, ("active", "exhausted"), "pass status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM passes{where} ORDER BY expires_on, code",  # noqa: S608
+        f"SELECT * FROM passes{where} ORDER BY expires_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_pass(store, int(row["id"])) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    return [_decorate_pass(row, member_rows[int(row["member_id"])]) for row in rows]
 
 
 def redeem_pass(
