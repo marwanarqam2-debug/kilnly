@@ -68,15 +68,24 @@ MIN_RECOVERY_PCT = 70
 _PRESS_COLUMNS = frozenset({"status", "cycles_since_service", "last_service_on"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    cycles = store.one(
-        "SELECT COUNT(*) AS cycles,"
+def _cycle_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Cycle counts for many presses in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT press_id, COUNT(*) AS cycles,"  # noqa: S608
         " COALESCE(SUM(cake_kg_tenths), 0) AS cake,"
         " COALESCE(SUM(CASE WHEN outcome = 'firm' THEN 1 ELSE 0 END), 0)"
         " AS firm"
-        " FROM press_cycles WHERE press_id = ?",
-        (row["id"],),
+        f" FROM press_cycles WHERE press_id IN ({marks})"
+        " GROUP BY press_id",
+        tuple(ids),
     )
+    return {int(row["press_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], cycles: dict[str, Any] | None) -> dict[str, Any]:
     total = int((cycles or {}).get("cycles") or 0)
     firm = int((cycles or {}).get("firm") or 0)
     return {
@@ -94,7 +103,9 @@ def get_press(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "filter_presses", ref)
     if row is None:
         raise NotFoundError(f"filter press not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(
+        row, _cycle_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_presses(
@@ -113,7 +124,8 @@ def list_presses(
         f"SELECT * FROM filter_presses{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _cycle_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_press(

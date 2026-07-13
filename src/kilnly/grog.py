@@ -77,29 +77,59 @@ _GROG_COLUMNS = frozenset({"status", "graded_kg_tenths"})
 
 
 def _mesh_totals(store: Store, table: str, grog_batch_id: int) -> dict[str, int]:
+    return _mesh_totals_by_batch(store, table, [grog_batch_id])[grog_batch_id]
+
+
+def _mesh_totals_by_batch(
+    store: Store, table: str, ids: list[int]
+) -> dict[int, dict[str, int]]:
+    """Mesh totals for many batches in one GROUP BY query.
+
+    ``table`` is one of the two closed literals at the call sites
+    (grog_grades / grog_issues), as before.
+    """
+    totals = {key: {mesh: 0 for mesh in MESHES} for key in ids}
+    if not ids:
+        return totals
+    marks = ", ".join("?" for _ in ids)
     rows = store.all(
-        f"SELECT mesh, COALESCE(SUM(kg_tenths), 0) AS kg"  # noqa: S608
-        f" FROM {table} WHERE grog_batch_id = ? GROUP BY mesh",
-        (grog_batch_id,),
+        "SELECT grog_batch_id, mesh, COALESCE(SUM(kg_tenths), 0) AS kg"  # noqa: S608
+        f" FROM {table} WHERE grog_batch_id IN ({marks})"
+        " GROUP BY grog_batch_id, mesh",
+        tuple(ids),
     )
-    totals = {mesh: 0 for mesh in MESHES}
     for row in rows:
-        totals[str(row["mesh"])] = int(row["kg"])
+        totals[int(row["grog_batch_id"])][str(row["mesh"])] = int(row["kg"])
     return totals
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    graded_by_mesh = _mesh_totals(store, "grog_grades", int(row["id"]))
-    issued_by_mesh = _mesh_totals(store, "grog_issues", int(row["id"]))
+def _count_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Grading/issue counts for many batches in two GROUP BY queries."""
+    counts: dict[int, dict[str, Any]] = {
+        key: {"gradings": 0, "issues": 0} for key in ids
+    }
+    if not ids:
+        return counts
+    marks = ", ".join("?" for _ in ids)
+    for table, field in (("grog_grades", "gradings"), ("grog_issues", "issues")):
+        rows = store.all(
+            f"SELECT grog_batch_id, COUNT(*) AS n FROM {table}"  # noqa: S608
+            f" WHERE grog_batch_id IN ({marks}) GROUP BY grog_batch_id",
+            tuple(ids),
+        )
+        for row in rows:
+            counts[int(row["grog_batch_id"])][field] = int(row["n"])
+    return counts
+
+
+def _decorate(
+    row: dict[str, Any],
+    graded_by_mesh: dict[str, int],
+    issued_by_mesh: dict[str, int],
+    counts: dict[str, Any] | None,
+) -> dict[str, Any]:
     graded = sum(graded_by_mesh.values())
     issued = sum(issued_by_mesh.values())
-    counts = store.one(
-        "SELECT (SELECT COUNT(*) FROM grog_grades"
-        " WHERE grog_batch_id = ?) AS gradings,"
-        " (SELECT COUNT(*) FROM grog_issues"
-        " WHERE grog_batch_id = ?) AS issues",
-        (row["id"], row["id"]),
-    )
     input_kg = int(row["input_kg_tenths"])
     dust = graded_by_mesh["dust"]
     return {
@@ -123,7 +153,13 @@ def get_grog(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "grog_batches", ref)
     if row is None:
         raise NotFoundError(f"grog batch not found: {ref}")
-    return _decorate(store, row)
+    row_id = int(row["id"])
+    return _decorate(
+        row,
+        _mesh_totals_by_batch(store, "grog_grades", [row_id])[row_id],
+        _mesh_totals_by_batch(store, "grog_issues", [row_id])[row_id],
+        _count_aggregates(store, [row_id]).get(row_id),
+    )
 
 
 def list_grog(
@@ -142,7 +178,19 @@ def list_grog(
         f"SELECT * FROM grog_batches{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    graded = _mesh_totals_by_batch(store, "grog_grades", ids)
+    issued = _mesh_totals_by_batch(store, "grog_issues", ids)
+    counts = _count_aggregates(store, ids)
+    return [
+        _decorate(
+            row,
+            graded[int(row["id"])],
+            issued[int(row["id"])],
+            counts.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def add_grog_batch(

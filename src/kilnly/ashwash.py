@@ -72,17 +72,56 @@ def _cycles(store: Store, batch_id: int) -> list[dict[str, Any]]:
     )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    cycles = _cycles(store, int(row["id"]))
-    draws = store.one(
-        "SELECT COUNT(*) AS draws, COALESCE(SUM(grams), 0) AS drawn_grams"
-        " FROM ash_draws WHERE batch_id = ?",
-        (row["id"],),
+def _cycles_by_batch(store: Store, ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+    """Wash cycles for many batches in one query, grouped."""
+    grouped: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if not ids:
+        return grouped
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT * FROM ash_wash_cycles"  # noqa: S608
+        f" WHERE batch_id IN ({marks}) ORDER BY batch_id, cycle_no",
+        tuple(ids),
     )
-    melts = store.one(
-        "SELECT COUNT(*) AS melts FROM ash_melt_tests WHERE batch_id = ?",
-        (row["id"],),
+    for row in rows:
+        grouped[int(row["batch_id"])].append(row)
+    return grouped
+
+
+def _draw_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Draw totals for many batches in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT batch_id, COUNT(*) AS draws, COALESCE(SUM(grams), 0) AS drawn_grams"  # noqa: S608
+        f" FROM ash_draws WHERE batch_id IN ({marks})"
+        " GROUP BY batch_id",
+        tuple(ids),
     )
+    return {int(row["batch_id"]): row for row in rows}
+
+
+def _melt_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Melt-test counts for many batches in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT batch_id, COUNT(*) AS melts"  # noqa: S608
+        f" FROM ash_melt_tests WHERE batch_id IN ({marks})"
+        " GROUP BY batch_id",
+        tuple(ids),
+    )
+    return {int(row["batch_id"]): row for row in rows}
+
+
+def _decorate(
+    row: dict[str, Any],
+    cycles: list[dict[str, Any]],
+    draws: dict[str, Any] | None,
+    melts: dict[str, Any] | None,
+) -> dict[str, Any]:
     raw = int(row["raw_grams"])
     dried = row["dried_grams"]
     return {
@@ -104,7 +143,13 @@ def get_batch(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "ash_batches", ref)
     if row is None:
         raise NotFoundError(f"ash batch not found: {ref}")
-    return _decorate(store, row)
+    row_id = int(row["id"])
+    return _decorate(
+        row,
+        _cycles_by_batch(store, [row_id]).get(row_id, []),
+        _draw_aggregates(store, [row_id]).get(row_id),
+        _melt_aggregates(store, [row_id]).get(row_id),
+    )
 
 
 def list_batches(
@@ -123,7 +168,19 @@ def list_batches(
         f"{_BATCH_SELECT}{where} ORDER BY species, code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    cycles = _cycles_by_batch(store, ids)
+    draws = _draw_aggregates(store, ids)
+    melts = _melt_aggregates(store, ids)
+    return [
+        _decorate(
+            row,
+            cycles.get(int(row["id"]), []),
+            draws.get(int(row["id"])),
+            melts.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def add_batch(

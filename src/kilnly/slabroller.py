@@ -88,21 +88,64 @@ def _decorate_run(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _decorate_roller(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    stats = store.one(
-        "SELECT COUNT(*) AS runs, COALESCE(SUM(slabs), 0) AS slabs,"
+def _run_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Run totals for many rollers in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT roller_id, COUNT(*) AS runs,"  # noqa: S608
+        " COALESCE(SUM(slabs), 0) AS slabs,"
         " COALESCE(SUM(defect_count), 0) AS defects,"
         " COALESCE(SUM(clay_tenths_kg), 0) AS clay_tenths_kg,"
         " COALESCE(SUM(trim_tenths_kg), 0) AS trim_tenths_kg,"
-        " MAX(run_on) AS last_run_on FROM slab_runs WHERE roller_id = ?",
-        (row["id"],),
+        " MAX(run_on) AS last_run_on"
+        f" FROM slab_runs WHERE roller_id IN ({marks})"
+        " GROUP BY roller_id",
+        tuple(ids),
     )
-    services = store.one(
-        "SELECT COUNT(*) AS services, MAX(serviced_on) AS last_service"
-        " FROM slab_roller_services WHERE roller_id = ?",
-        (row["id"],),
+    return {int(row["roller_id"]): row for row in rows}
+
+
+def _service_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Service totals for many rollers in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT roller_id, COUNT(*) AS services, MAX(serviced_on) AS last_service"  # noqa: S608
+        f" FROM slab_roller_services WHERE roller_id IN ({marks})"
+        " GROUP BY roller_id",
+        tuple(ids),
     )
-    merged = {**row, **(stats or {}), **(services or {})}
+    return {int(row["roller_id"]): row for row in rows}
+
+
+_EMPTY_RUN_STATS: dict[str, Any] = {
+    "runs": 0,
+    "slabs": 0,
+    "defects": 0,
+    "clay_tenths_kg": 0,
+    "trim_tenths_kg": 0,
+    "last_run_on": None,
+}
+_EMPTY_SERVICE_STATS: dict[str, Any] = {"services": 0, "last_service": None}
+
+
+def _decorate_roller(
+    row: dict[str, Any],
+    stats: dict[str, Any] | None,
+    services: dict[str, Any] | None,
+) -> dict[str, Any]:
+    clean_stats = {k: v for k, v in (stats or {}).items() if k != "roller_id"}
+    clean_services = {k: v for k, v in (services or {}).items() if k != "roller_id"}
+    merged = {
+        **row,
+        **_EMPTY_RUN_STATS,
+        **clean_stats,
+        **_EMPTY_SERVICE_STATS,
+        **clean_services,
+    }
     slabs = int(merged.get("slabs") or 0)
     merged["defect_pct"] = (
         round(100 * int(merged.get("defects") or 0) / slabs) if slabs else None
@@ -114,7 +157,12 @@ def get_roller(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "slab_rollers", ref)
     if row is None:
         raise NotFoundError(f"slab roller not found: {ref}")
-    return _decorate_roller(store, row)
+    row_id = int(row["id"])
+    return _decorate_roller(
+        row,
+        _run_aggregates(store, [row_id]).get(row_id),
+        _service_aggregates(store, [row_id]).get(row_id),
+    )
 
 
 def list_rollers(
@@ -133,7 +181,13 @@ def list_rollers(
         f"SELECT * FROM slab_rollers{where} ORDER BY drive, code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate_roller(store, row) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    stats = _run_aggregates(store, ids)
+    services = _service_aggregates(store, ids)
+    return [
+        _decorate_roller(row, stats.get(int(row["id"])), services.get(int(row["id"])))
+        for row in rows
+    ]
 
 
 def add_roller(

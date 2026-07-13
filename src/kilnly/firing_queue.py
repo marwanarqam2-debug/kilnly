@@ -37,7 +37,7 @@ import sqlite3
 from datetime import date, timedelta
 from typing import Any
 
-from . import billing, elements, kilns, loads, members, memberships, pieces
+from . import billing, elements, kilns, loads, members, pieces
 from .errors import (
     ConflictError,
     KilnlyError,
@@ -46,7 +46,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code
 
 KINDS = tuple(loads.LOADABLE_STATUSES)
@@ -71,13 +71,51 @@ def _event(store: Store, entry_id: int, kind: str, on: date, detail: str = "") -
     )
 
 
-def priority_points(store: Store, entry: dict[str, Any], on: date) -> dict[str, Any]:
-    """The published score breakdown for one entry on a given day."""
-    member = members.get_member(store, int(entry["member_id"]))
+def _live_memberships_by_member(
+    store: Store, ids: list[int]
+) -> dict[int, dict[str, Any]]:
+    """Live membership (with plan fields) for many members, batched.
+
+    Mirrors memberships.live_membership: the member's membership whose
+    status is not 'ended', decorated with its plan code and price.
+    """
+    unique = sorted(set(ids))
+    if not unique:
+        return {}
+    marks = ", ".join("?" for _ in unique)
+    rows = store.all(
+        "SELECT * FROM memberships"  # noqa: S608
+        f" WHERE member_id IN ({marks}) AND status != 'ended' ORDER BY id",
+        tuple(unique),
+    )
+    first: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        first.setdefault(int(row["member_id"]), row)
+    plans = rows_by_id(
+        store, "membership_plans", [int(row["plan_id"]) for row in first.values()]
+    )
+    live: dict[int, dict[str, Any]] = {}
+    for member_id, row in first.items():
+        plan = plans.get(int(row["plan_id"]))
+        if plan is None:
+            raise NotFoundError(f"membership plan not found: {row['plan_id']}")
+        live[member_id] = {
+            **row,
+            "plan_code": plan["code"],
+            "monthly_cents": plan["monthly_cents"],
+        }
+    return live
+
+
+def _priority_points(
+    entry: dict[str, Any],
+    member: dict[str, Any],
+    live: dict[str, Any] | None,
+    on: date,
+) -> dict[str, Any]:
     kind_points = KIND_POINTS.get(str(member["kind"]), 0)
     tier_points = 0
     plan_code = ""
-    live = memberships.live_membership(store, int(entry["member_id"]))
     if live is not None and live["status"] == "active":
         plan_code = str(live["plan_code"])
         for threshold, points in TIER_POINTS:
@@ -98,25 +136,76 @@ def priority_points(store: Store, entry: dict[str, Any], on: date) -> dict[str, 
     }
 
 
+def priority_points(store: Store, entry: dict[str, Any], on: date) -> dict[str, Any]:
+    """The published score breakdown for one entry on a given day."""
+    member = members.get_member(store, int(entry["member_id"]))
+    live = _live_memberships_by_member(store, [int(entry["member_id"])]).get(
+        int(entry["member_id"])
+    )
+    return _priority_points(entry, member, live, on)
+
+
+def _bisque_ready_on(piece: dict[str, Any]) -> str | None:
+    """Same ready-date rule pieces.get_piece applies to a drying piece."""
+    if piece["status"] == "drying" and piece["drying_since"]:
+        since = parse_date(str(piece["drying_since"]))
+        return (
+            since
+            + timedelta(days=pieces.drying_days_required(int(piece["thickness_mm"])))
+        ).isoformat()
+    return None
+
+
 def _decorate(
-    store: Store, row: dict[str, Any], on: date | None = None
+    row: dict[str, Any],
+    piece: dict[str, Any] | None,
+    member: dict[str, Any] | None,
+    live: dict[str, Any] | None,
+    events: list[dict[str, Any]],
+    on: date | None = None,
 ) -> dict[str, Any]:
     when = on or date.today()
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    member = members.get_member(store, int(row["member_id"]))
-    events = store.all(
-        "SELECT * FROM queue_events WHERE entry_id = ? ORDER BY id", (row["id"],)
-    )
+    if piece is None:
+        raise NotFoundError(f"piece not found: {row['piece_id']}")
+    if member is None:
+        raise NotFoundError(f"member not found: {row['member_id']}")
     return {
         **row,
         "piece_code": piece["code"],
         "piece_status": piece["status"],
         "member_code": member["code"],
         "footprint_mm2": loads.footprint_mm2(int(piece["diameter_mm"])),
-        "bisque_ready_on": piece["bisque_ready_on"],
-        "priority": priority_points(store, row, when),
+        "bisque_ready_on": _bisque_ready_on(piece),
+        "priority": _priority_points(row, member, live, when),
         "events": events,
     }
+
+
+def _decorate_entries(
+    store: Store, rows: list[dict[str, Any]], on: date | None = None
+) -> list[dict[str, Any]]:
+    """Decorate entries with batched piece/member/membership/event lookups."""
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    live = _live_memberships_by_member(store, [int(row["member_id"]) for row in rows])
+    events = grouped_rows(
+        store,
+        "queue_events",
+        "entry_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"entry_id"}),
+    )
+    return [
+        _decorate(
+            row,
+            piece_rows.get(int(row["piece_id"])),
+            member_rows.get(int(row["member_id"])),
+            live.get(int(row["member_id"])),
+            events.get(int(row["id"]), []),
+            on,
+        )
+        for row in rows
+    ]
 
 
 def get_entry(
@@ -126,7 +215,7 @@ def get_entry(
     if row is None:
         raise NotFoundError(f"queue entry not found: {ref}")
     when = parse_date(on, "report date") if on else None
-    return _decorate(store, row, when)
+    return _decorate_entries(store, [row], when)[0]
 
 
 def _ordered(store: Store, kind: str, on: date) -> list[dict[str, Any]]:
@@ -135,7 +224,7 @@ def _ordered(store: Store, kind: str, on: date) -> list[dict[str, Any]]:
         " AND status IN ('waiting', 'offered') ORDER BY queued_on, id",
         (kind,),
     )
-    entries = [_decorate(store, row, on) for row in rows]
+    entries = _decorate_entries(store, rows, on)
     entries.sort(
         key=lambda e: (
             -int(e["priority"]["total"]),
@@ -243,7 +332,7 @@ def list_entries(
         f"SELECT * FROM queue_entries{where} ORDER BY queued_on, id",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row, when) for row in rows]
+    return _decorate_entries(store, rows, when)
 
 
 def _capacity_mm2(store: Store) -> int:

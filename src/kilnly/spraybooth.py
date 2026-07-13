@@ -63,15 +63,25 @@ SG_MAX_HUNDREDTHS = 160
 _BOOTH_COLUMNS = frozenset({"status", "filter_minutes", "last_filter_on"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    sessions = store.one(
-        "SELECT COUNT(*) AS sessions, COALESCE(SUM(pieces), 0) AS pieces,"
+def _session_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Session totals for many booths in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT booth_id, COUNT(*) AS sessions,"  # noqa: S608
+        " COALESCE(SUM(pieces), 0) AS pieces,"
         " COALESCE(SUM(minutes), 0) AS minutes,"
         " COALESCE(SUM(reclaim_grams), 0) AS reclaim_grams,"
         " COALESCE(SUM(glaze_used_grams), 0) AS glaze_used_grams"
-        " FROM spray_sessions WHERE booth_id = ?",
-        (row["id"],),
+        f" FROM spray_sessions WHERE booth_id IN ({marks})"
+        " GROUP BY booth_id",
+        tuple(ids),
     )
+    return {int(row["booth_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], sessions: dict[str, Any] | None) -> dict[str, Any]:
     used = int((sessions or {}).get("glaze_used_grams") or 0)
     reclaim = int((sessions or {}).get("reclaim_grams") or 0)
     return {
@@ -90,7 +100,9 @@ def get_booth(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "spray_booths", ref)
     if row is None:
         raise NotFoundError(f"spray booth not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(
+        row, _session_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_booths(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -104,7 +116,8 @@ def list_booths(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         f"SELECT * FROM spray_booths{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _session_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_booth(

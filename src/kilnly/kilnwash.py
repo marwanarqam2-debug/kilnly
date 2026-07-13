@@ -60,14 +60,23 @@ _BATCH_COLUMNS = frozenset({"status"})
 _APPLICATION_COLUMNS = frozenset({"firings", "retired_on"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    apps = store.one(
-        "SELECT COUNT(*) AS applications,"
+def _application_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Application counts for many batches in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT batch_id, COUNT(*) AS applications,"  # noqa: S608
         " COALESCE(SUM(CASE WHEN retired_on IS NULL THEN 1 ELSE 0 END), 0)"
         " AS live_coats, COALESCE(SUM(firings), 0) AS firings"
-        " FROM wash_applications WHERE batch_id = ?",
-        (row["id"],),
+        f" FROM wash_applications WHERE batch_id IN ({marks})"
+        " GROUP BY batch_id",
+        tuple(ids),
     )
+    return {int(row["batch_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], apps: dict[str, Any] | None) -> dict[str, Any]:
     return {
         **row,
         "applications": int((apps or {}).get("applications") or 0),
@@ -80,7 +89,9 @@ def get_batch(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "wash_batches", ref)
     if row is None:
         raise NotFoundError(f"kiln wash batch not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(
+        row, _application_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_batches(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -94,7 +105,8 @@ def list_batches(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         f"SELECT * FROM wash_batches{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _application_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_batch(

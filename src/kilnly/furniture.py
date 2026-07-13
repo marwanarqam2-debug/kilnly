@@ -36,7 +36,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     now_iso,
@@ -55,16 +55,25 @@ MELTING_KINDS = ("glaze", "crystalline", "luster")
 BOARDS = ("shelf", "cookie", "setter")
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    kiln_code = None
-    if row["kiln_id"] is not None:
-        kiln_code = kilns.get_kiln(store, int(row["kiln_id"]))["code"]
-    live = store.one(
-        "SELECT u.*, l.code AS load_code FROM furniture_uses u"
+def _live_uses(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """The unreturned use of many furniture pieces in one query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT u.*, l.code AS load_code FROM furniture_uses u"  # noqa: S608
         " JOIN loads l ON l.id = u.load_id"
-        " WHERE u.furniture_id = ? AND u.returned_on IS NULL",
-        (row["id"],),
+        f" WHERE u.furniture_id IN ({marks}) AND u.returned_on IS NULL",
+        tuple(ids),
     )
+    return {int(row["furniture_id"]): row for row in rows}
+
+
+def _decorate(
+    row: dict[str, Any],
+    kiln_code: Any,
+    live: dict[str, Any] | None,
+) -> dict[str, Any]:
     return {
         **row,
         "kiln_code": kiln_code,
@@ -143,7 +152,11 @@ def get_furniture(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "furniture", ref)
     if row is None:
         raise NotFoundError(f"furniture not found: {ref}")
-    return _decorate(store, row)
+    kiln_code = None
+    if row["kiln_id"] is not None:
+        kiln_code = kilns.get_kiln(store, int(row["kiln_id"]))["code"]
+    live = _live_uses(store, [int(row["id"])]).get(int(row["id"]))
+    return _decorate(row, kiln_code, live)
 
 
 def list_furniture(
@@ -173,7 +186,24 @@ def list_furniture(
         f"SELECT * FROM furniture{where} ORDER BY kind, code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    kiln_rows = rows_by_id(
+        store,
+        "kilns",
+        [int(row["kiln_id"]) for row in rows if row["kiln_id"] is not None],
+    )
+    live = _live_uses(store, [int(row["id"]) for row in rows])
+    return [
+        _decorate(
+            row,
+            (
+                kiln_rows[int(row["kiln_id"])]["code"]
+                if row["kiln_id"] is not None
+                else None
+            ),
+            live.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def wash_furniture(

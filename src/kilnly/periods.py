@@ -44,7 +44,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 STATUSES = ("open", "closed")
@@ -58,31 +58,29 @@ TOTAL_FIELDS = (
 EXPIRING_SOON_DAYS = 30
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    snapshot = store.one(
-        "SELECT * FROM period_snapshots WHERE period_id = ?"
-        " ORDER BY id DESC LIMIT 1",
-        (row["id"],),
-    )
-    count = store.one(
-        "SELECT COUNT(*) AS n FROM period_snapshots WHERE period_id = ?",
-        (row["id"],),
-    )
+def _decorate(row: dict[str, Any], snapshots: list[dict[str, Any]]) -> dict[str, Any]:
     starts = parse_date(str(row["starts_on"]))
     ends = parse_date(str(row["ends_on"]))
     return {
         **row,
         "days": (ends - starts).days + 1,
-        "snapshot": snapshot,
-        "snapshot_count": int(count["n"]) if count else 0,
+        "snapshot": snapshots[-1] if snapshots else None,
+        "snapshot_count": len(snapshots),
     }
+
+
+def _snapshots(store: Store, ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+    return grouped_rows(
+        store, "period_snapshots", "period_id", ids, frozenset({"period_id"})
+    )
 
 
 def get_period(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "accounting_periods", ref)
     if row is None:
         raise NotFoundError(f"accounting period not found: {ref}")
-    return _decorate(store, row)
+    snapshots = _snapshots(store, [int(row["id"])])
+    return _decorate(row, snapshots[int(row["id"])])
 
 
 def list_periods(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -97,7 +95,8 @@ def list_periods(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         " ORDER BY starts_on, id",
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    snapshots = _snapshots(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, snapshots[int(row["id"])]) for row in rows]
 
 
 def create_period(
@@ -148,7 +147,10 @@ def period_for_date(store: Store, day: str | date) -> dict[str, Any] | None:
         " WHERE starts_on <= ? AND ends_on >= ? ORDER BY starts_on LIMIT 1",
         (when.isoformat(), when.isoformat()),
     )
-    return _decorate(store, row) if row is not None else None
+    if row is None:
+        return None
+    snapshots = _snapshots(store, [int(row["id"])])
+    return _decorate(row, snapshots[int(row["id"])])
 
 
 def require_open(store: Store, day: str | date, what: str) -> None:

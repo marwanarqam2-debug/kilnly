@@ -69,15 +69,23 @@ SG_TOLERANCE_HUNDREDTHS = 8
 _BLUNGER_COLUMNS = frozenset({"status", "batches_since_service", "last_service_on"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    batches = store.one(
-        "SELECT COUNT(*) AS batches,"
+def _batch_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Batch counts for many blungers in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT blunger_id, COUNT(*) AS batches,"  # noqa: S608
         " COALESCE(SUM(dry_kg_tenths), 0) AS dry_kg,"
         " COALESCE(SUM(CASE WHEN outcome = 'smooth' THEN 1 ELSE 0 END), 0)"
-        " AS smooth"
-        " FROM blunge_batches WHERE blunger_id = ?",
-        (row["id"],),
+        f" AS smooth FROM blunge_batches WHERE blunger_id IN ({marks})"
+        " GROUP BY blunger_id",
+        tuple(ids),
     )
+    return {int(row["blunger_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], batches: dict[str, Any] | None) -> dict[str, Any]:
     total = int((batches or {}).get("batches") or 0)
     smooth = int((batches or {}).get("smooth") or 0)
     return {
@@ -95,7 +103,9 @@ def get_blunger(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "blungers", ref)
     if row is None:
         raise NotFoundError(f"blunger not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(
+        row, _batch_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_blungers(
@@ -114,7 +124,8 @@ def list_blungers(
         f"SELECT * FROM blungers{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _batch_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_blunger(

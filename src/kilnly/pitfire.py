@@ -74,15 +74,24 @@ def _floor_capacity(diameter_mm: int) -> int:
     return max(1, (314 * radius * radius // 100) // AREA_PER_PIECE_MM2)
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    firings = store.one(
-        "SELECT COUNT(*) AS firings,"
+def _firing_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Firing counts for many sites in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT site_id, COUNT(*) AS firings,"  # noqa: S608
         " COALESCE(SUM(pieces), 0) AS pieces,"
         " COALESCE(SUM(CASE WHEN outcome IN ('flashed', 'smoked',"
         " 'flashed_smoked') THEN pieces ELSE 0 END), 0) AS good_pieces"
-        " FROM pit_firings WHERE site_id = ?",
-        (row["id"],),
+        f" FROM pit_firings WHERE site_id IN ({marks})"
+        " GROUP BY site_id",
+        tuple(ids),
     )
+    return {int(row["site_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], firings: dict[str, Any] | None) -> dict[str, Any]:
     pieces = int((firings or {}).get("pieces") or 0)
     good = int((firings or {}).get("good_pieces") or 0)
     return {
@@ -100,7 +109,9 @@ def get_site(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "pit_sites", ref)
     if row is None:
         raise NotFoundError(f"pit firing site not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(
+        row, _firing_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_sites(
@@ -119,7 +130,8 @@ def list_sites(
         f"SELECT * FROM pit_sites{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _firing_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_site(

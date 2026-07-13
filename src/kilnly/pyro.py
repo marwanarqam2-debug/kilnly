@@ -297,11 +297,10 @@ def _pack_verdict(pack: dict[str, Any]) -> str:
     return "under"
 
 
-def _decorate_pack(store: Store, pack: dict[str, Any]) -> dict[str, Any]:
-    firing = firings.get_firing(store, int(pack["firing_id"]))
+def _decorate_pack(pack: dict[str, Any], firing_code: Any) -> dict[str, Any]:
     return {
         **pack,
-        "firing_code": firing["code"],
+        "firing_code": firing_code,
         "verdict": _pack_verdict(pack),
     }
 
@@ -359,7 +358,8 @@ def add_cone_pack(
     row = store.one("SELECT * FROM cone_packs WHERE id = ?", (pack_id,))
     if row is None:  # pragma: no cover - the row was just written
         raise KilnlyError("cone pack vanished after write")
-    return _decorate_pack(store, row)
+    firing = firings.get_firing(store, int(row["firing_id"]))
+    return _decorate_pack(row, firing["code"])
 
 
 def record_cone_pack(
@@ -433,7 +433,8 @@ def record_cone_pack(
     row = store.one("SELECT * FROM cone_packs WHERE id = ?", (pack_id,))
     if row is None:  # pragma: no cover - the row was just written
         raise KilnlyError("cone pack vanished after write")
-    return _decorate_pack(store, row)
+    firing = firings.get_firing(store, int(row["firing_id"]))
+    return _decorate_pack(row, firing["code"])
 
 
 def list_cone_packs(store: Store, ref: str | int) -> list[dict[str, Any]]:
@@ -442,7 +443,7 @@ def list_cone_packs(store: Store, ref: str | int) -> list[dict[str, Any]]:
         "SELECT * FROM cone_packs WHERE firing_id = ? ORDER BY shelf_no",
         (firing["id"],),
     )
-    return [_decorate_pack(store, row) for row in rows]
+    return [_decorate_pack(row, firing["code"]) for row in rows]
 
 
 _VERDICT_RANK = {"under": 0, "nearly": 1, "on": 2, "over": 3}

@@ -12,7 +12,33 @@ from typing import Any
 
 from helpers import ACTOR, make_store, seed_clay, seed_glaze, seed_member
 
-from kilnly import billing, bookings, commissions, glazes, kilns, pieces, schedules
+from kilnly import (
+    ashwash,
+    ballmill,
+    billing,
+    blunger,
+    bookings,
+    chucks,
+    claytrap,
+    commissions,
+    dampboxes,
+    filterpress,
+    forms,
+    furniture,
+    glazes,
+    grog,
+    kilns,
+    kilnwash,
+    periods,
+    pieces,
+    pitfire,
+    pugmill,
+    saggar,
+    schedules,
+    slabroller,
+    spraybooth,
+    wedging,
+)
 from kilnly.store import Store
 
 
@@ -184,3 +210,210 @@ def test_list_commissions_batches_links_and_charge_invoices() -> None:
     assert all(row["clay_code"] == "STONE6" for row in rows)
     assert all(row["deposit_state"] == "not_invoiced" for row in rows)
     assert selects <= 8
+
+
+def test_equipment_lists_batch_their_aggregates() -> None:
+    store = make_store()
+    for index in range(8):
+        blunger.add_blunger(
+            store,
+            ACTOR,
+            code=f"BL{index}",
+            name=f"Blunger {index}",
+            tank_litres=400,
+            blade="propeller",
+            motor_kw_tenths=22,
+            max_solids_tenths=550,
+        )
+        pugmill.add_mill(
+            store,
+            ACTOR,
+            code=f"PM{index}",
+            name=f"Pugmill {index}",
+            barrel_mm=100,
+            motor_kw_tenths=30,
+            deairing=True,
+            max_throughput_kg_h=300,
+        )
+        claytrap.add_claytrap(
+            store,
+            ACTOR,
+            code=f"CT{index}",
+            name=f"Trap {index}",
+            capacity_litres=120,
+            chambers=2,
+            material="plastic",
+            sinks_served=4,
+        )
+        furniture.add_furniture(store, ACTOR, code=f"SH{index}", diameter_mm=450)
+        periods.create_period(
+            store,
+            ACTOR,
+            code=f"2026-{index + 1:02d}",
+            starts_on=f"2026-{index + 1:02d}-01",
+            ends_on=f"2026-{index + 1:02d}-28",
+        )
+    for call, bound in (
+        (lambda: blunger.list_blungers(store), 2),
+        (lambda: pugmill.list_mills(store), 2),
+        (lambda: claytrap.list_claytraps(store), 3),
+        (lambda: furniture.list_furniture(store), 3),
+        (lambda: periods.list_periods(store), 2),
+    ):
+        rows, selects = count_selects(store, call)
+        assert len(rows) == 8
+        assert selects <= bound, (call, selects)
+
+
+def test_equipment_and_batch_lists_batch_their_aggregates() -> None:
+    store = make_store()
+    for index in range(8):
+        chucks.add_chuck(
+            store,
+            ACTOR,
+            code=f"CYL{index}",
+            name=f"Chuck {index}",
+            kind="cylinder",
+            material="clay",
+            diameter_mm=160,
+            height_mm=120,
+        )
+        filterpress.add_press(
+            store,
+            ACTOR,
+            code=f"PRESS{index}",
+            name=f"Press {index}",
+            plates=20,
+            plate_mm=500,
+            max_pressure_tenths=160,
+            cloth="polypropylene",
+        )
+        forms.add_form(
+            store,
+            ACTOR,
+            code=f"HUMP{index}",
+            name=f"Form {index}",
+            kind="hump",
+            material="foam",
+            diameter_mm=280,
+            depth_mm=40,
+        )
+        kilnwash.add_batch(
+            store,
+            ACTOR,
+            code=f"WASH{index}",
+            name=f"Wash {index}",
+            alumina_tenths=500,
+            kaolin_tenths=250,
+            silica_tenths=250,
+            cone="6",
+            sg_hundredths=140,
+            mixed_on="2026-01-10",
+        )
+        pitfire.add_site(
+            store,
+            ACTOR,
+            code=f"PIT{index}",
+            name=f"Pit {index}",
+            kind="pit",
+            lining="brick",
+            diameter_mm=1200,
+            depth_mm=600,
+            clearance_m=12,
+            capacity_pieces=10,
+        )
+        saggar.add_saggar(
+            store,
+            ACTOR,
+            code=f"SAG{index}",
+            name=f"Saggar {index}",
+            diameter_cm=40,
+            height_cm=30,
+            wall_mm=12,
+            clay_type="stoneware",
+            max_cone=10,
+        )
+        spraybooth.add_booth(
+            store,
+            ACTOR,
+            code=f"BOOTH{index}",
+            name=f"Booth {index}",
+            filter_type="pleated",
+            fan_cfm=800,
+        )
+        wedging.add_station(
+            store,
+            ACTOR,
+            code=f"WEDGE{index}",
+            name=f"Station {index}",
+            surface="canvas",
+        )
+        ballmill.add_mill(
+            store,
+            ACTOR,
+            code=f"BM{index}",
+            jar_volume_ml=10000,
+            media_grams=8000,
+        )
+        slabroller.add_roller(
+            store,
+            ACTOR,
+            code=f"SR{index}",
+            bed_width_mm=600,
+            bed_length_mm=900,
+        )
+        dampboxes.add_box(
+            store,
+            ACTOR,
+            code=f"BOX{index}",
+            name=f"Box {index}",
+            capacity_slots=2,
+        )
+        ashwash.add_batch(
+            store,
+            ACTOR,
+            code=f"OAK{index}",
+            species="oak",
+            source="studio wood kiln ash pit",
+            collected_on="2026-03-01",
+            raw_grams=8000,
+        )
+        grog.add_grog_batch(
+            store,
+            ACTOR,
+            code=f"GROG{index}",
+            name=f"Grog {index}",
+            source="bisque_scrap",
+            fired_cone=6,
+            input_kg_tenths=1000,
+            crusher="jaw",
+        )
+    # One query for the rows plus one batched aggregate/child query per
+    # relation, independent of the eight rows in each list.
+    for call, bound in (
+        (lambda: chucks.list_chucks(store), 2),
+        (lambda: filterpress.list_presses(store), 2),
+        (lambda: forms.list_forms(store), 2),
+        (lambda: kilnwash.list_batches(store), 2),
+        (lambda: pitfire.list_sites(store), 2),
+        (lambda: saggar.list_saggars(store), 3),
+        (lambda: spraybooth.list_booths(store), 2),
+        (lambda: wedging.list_stations(store), 2),
+        (lambda: ballmill.list_mills(store), 2),
+        (lambda: slabroller.list_rollers(store), 3),
+        (lambda: dampboxes.list_boxes(store), 6),
+        (lambda: ashwash.list_batches(store), 4),
+        (lambda: grog.list_grog(store), 5),
+    ):
+        rows, selects = count_selects(store, call)
+        assert len(rows) == 8
+        assert selects <= bound, (call, selects)
+    # Empty-child decoration keeps its zero/None fields.
+    mill = ballmill.list_mills(store)[0]
+    assert mill["runs"] == 0
+    assert mill["coarse_runs"] is None
+    assert mill["last_run_on"] is None
+    roller = slabroller.list_rollers(store)[0]
+    assert roller["runs"] == 0
+    assert roller["services"] == 0
+    assert roller["last_service"] is None

@@ -76,20 +76,38 @@ _CLAYTRAP_COLUMNS = frozenset(
 )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    inspections = store.one(
-        "SELECT COUNT(*) AS inspections,"
+def _trap_aggregates(
+    store: Store, ids: list[int]
+) -> tuple[dict[int, dict[str, Any]], dict[int, dict[str, Any]]]:
+    """Inspection and cleaning counts for many traps, two queries."""
+    if not ids:
+        return {}, {}
+    marks = ", ".join("?" for _ in ids)
+    inspections = store.all(
+        "SELECT clay_trap_id, COUNT(*) AS inspections,"  # noqa: S608
         " COALESCE(SUM(CASE WHEN outcome = 'clear' THEN 1 ELSE 0 END), 0)"
-        " AS clear"
-        " FROM trap_inspections WHERE clay_trap_id = ?",
-        (row["id"],),
+        f" AS clear FROM trap_inspections WHERE clay_trap_id IN ({marks})"
+        " GROUP BY clay_trap_id",
+        tuple(ids),
     )
-    cleanings = store.one(
-        "SELECT COUNT(*) AS cleanings,"
+    cleanings = store.all(
+        "SELECT clay_trap_id, COUNT(*) AS cleanings,"  # noqa: S608
         " COALESCE(SUM(sediment_kg_tenths), 0) AS sediment_kg"
-        " FROM trap_cleanings WHERE clay_trap_id = ?",
-        (row["id"],),
+        f" FROM trap_cleanings WHERE clay_trap_id IN ({marks})"
+        " GROUP BY clay_trap_id",
+        tuple(ids),
     )
+    return (
+        {int(row["clay_trap_id"]): row for row in inspections},
+        {int(row["clay_trap_id"]): row for row in cleanings},
+    )
+
+
+def _decorate(
+    row: dict[str, Any],
+    inspections: dict[str, Any] | None,
+    cleanings: dict[str, Any] | None,
+) -> dict[str, Any]:
     total = int((inspections or {}).get("inspections") or 0)
     clear = int((inspections or {}).get("clear") or 0)
     return {
@@ -108,7 +126,12 @@ def get_claytrap(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "clay_traps", ref)
     if row is None:
         raise NotFoundError(f"clay trap not found: {ref}")
-    return _decorate(store, row)
+    inspections, cleanings = _trap_aggregates(store, [int(row["id"])])
+    return _decorate(
+        row,
+        inspections.get(int(row["id"])),
+        cleanings.get(int(row["id"])),
+    )
 
 
 def list_claytraps(
@@ -127,7 +150,15 @@ def list_claytraps(
         f"SELECT * FROM clay_traps{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    inspections, cleanings = _trap_aggregates(store, [int(row["id"]) for row in rows])
+    return [
+        _decorate(
+            row,
+            inspections.get(int(row["id"])),
+            cleanings.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def add_claytrap(

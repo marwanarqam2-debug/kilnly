@@ -72,21 +72,43 @@ _SAGGAR_COLUMNS = frozenset(
 )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    firings = store.one(
-        "SELECT COUNT(*) AS firings,"
+def _firing_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Firing counts for many saggars in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT saggar_id, COUNT(*) AS firings,"  # noqa: S608
         " COALESCE(SUM(CASE WHEN outcome = 'sound' THEN 1 ELSE 0 END), 0)"
         " AS sound,"
         " COALESCE(SUM(pieces_protected), 0) AS pieces"
-        " FROM saggar_firings WHERE saggar_id = ?",
-        (row["id"],),
+        f" FROM saggar_firings WHERE saggar_id IN ({marks})"
+        " GROUP BY saggar_id",
+        tuple(ids),
     )
-    repairs = store.one(
-        "SELECT COUNT(*) AS repairs,"
+    return {int(row["saggar_id"]): row for row in rows}
+
+
+def _repair_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Repair counts for many saggars in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT saggar_id, COUNT(*) AS repairs,"  # noqa: S608
         " COALESCE(SUM(material_kg_tenths), 0) AS material_kg"
-        " FROM saggar_repairs WHERE saggar_id = ?",
-        (row["id"],),
+        f" FROM saggar_repairs WHERE saggar_id IN ({marks})"
+        " GROUP BY saggar_id",
+        tuple(ids),
     )
+    return {int(row["saggar_id"]): row for row in rows}
+
+
+def _decorate(
+    row: dict[str, Any],
+    firings: dict[str, Any] | None,
+    repairs: dict[str, Any] | None,
+) -> dict[str, Any]:
     total = int((firings or {}).get("firings") or 0)
     sound = int((firings or {}).get("sound") or 0)
     return {
@@ -106,7 +128,12 @@ def get_saggar(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "saggars", ref)
     if row is None:
         raise NotFoundError(f"saggar not found: {ref}")
-    return _decorate(store, row)
+    row_id = int(row["id"])
+    return _decorate(
+        row,
+        _firing_aggregates(store, [row_id]).get(row_id),
+        _repair_aggregates(store, [row_id]).get(row_id),
+    )
 
 
 def list_saggars(
@@ -125,7 +152,13 @@ def list_saggars(
         f"SELECT * FROM saggars{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    firings = _firing_aggregates(store, ids)
+    repairs = _repair_aggregates(store, ids)
+    return [
+        _decorate(row, firings.get(int(row["id"])), repairs.get(int(row["id"])))
+        for row in rows
+    ]
 
 
 def add_saggar(

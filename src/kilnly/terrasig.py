@@ -71,18 +71,56 @@ def _siphons(store: Store, batch_id: int) -> list[dict[str, Any]]:
     )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    siphons = _siphons(store, int(row["id"]))
-    draws = store.one(
-        "SELECT COUNT(*) AS draws, COALESCE(SUM(ml), 0) AS drawn_ml"
-        " FROM sig_draws WHERE batch_id = ?",
-        (row["id"],),
+def _siphons_by_batch(store: Store, ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+    """Siphons for many batches in one query, grouped."""
+    grouped: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if not ids:
+        return grouped
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT * FROM sig_siphons"  # noqa: S608
+        f" WHERE batch_id IN ({marks}) ORDER BY batch_id, siphon_no",
+        tuple(ids),
     )
-    tests = store.one(
-        "SELECT COUNT(*) AS tests, COALESCE(MAX(sheen), 0) AS best_sheen"
-        " FROM sig_burnish_tests WHERE batch_id = ?",
-        (row["id"],),
+    for row in rows:
+        grouped[int(row["batch_id"])].append(row)
+    return grouped
+
+
+def _draw_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Draw totals for many batches in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT batch_id, COUNT(*) AS draws, COALESCE(SUM(ml), 0) AS drawn_ml"  # noqa: S608
+        f" FROM sig_draws WHERE batch_id IN ({marks})"
+        " GROUP BY batch_id",
+        tuple(ids),
     )
+    return {int(row["batch_id"]): row for row in rows}
+
+
+def _test_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Burnish-test totals for many batches in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT batch_id, COUNT(*) AS tests, COALESCE(MAX(sheen), 0) AS best_sheen"  # noqa: S608
+        f" FROM sig_burnish_tests WHERE batch_id IN ({marks})"
+        " GROUP BY batch_id",
+        tuple(ids),
+    )
+    return {int(row["batch_id"]): row for row in rows}
+
+
+def _decorate(
+    row: dict[str, Any],
+    siphons: list[dict[str, Any]],
+    draws: dict[str, Any] | None,
+    tests: dict[str, Any] | None,
+) -> dict[str, Any]:
     suspension_ml = int(row["water_ml"]) + int(row["diluted_ml"])
     yield_ml = int(row["yield_ml"])
     return {
@@ -104,7 +142,13 @@ def get_batch(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "sig_batches", ref)
     if row is None:
         raise NotFoundError(f"terra sig batch not found: {ref}")
-    return _decorate(store, row)
+    row_id = int(row["id"])
+    return _decorate(
+        row,
+        _siphons_by_batch(store, [row_id]).get(row_id, []),
+        _draw_aggregates(store, [row_id]).get(row_id),
+        _test_aggregates(store, [row_id]).get(row_id),
+    )
 
 
 def list_batches(
@@ -123,7 +167,19 @@ def list_batches(
         f"SELECT * FROM sig_batches{where} ORDER BY clay_name, code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    siphons = _siphons_by_batch(store, ids)
+    draws = _draw_aggregates(store, ids)
+    tests = _test_aggregates(store, ids)
+    return [
+        _decorate(
+            row,
+            siphons.get(int(row["id"]), []),
+            draws.get(int(row["id"])),
+            tests.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def add_batch(

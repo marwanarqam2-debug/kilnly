@@ -77,17 +77,58 @@ def _introductions(store: Store, session_id: int) -> list[dict[str, Any]]:
     )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    intros = _introductions(store, int(row["id"]))
-    results = store.one(
-        "SELECT COUNT(*) AS results FROM soda_results WHERE session_id = ?",
-        (row["id"],),
+def _introductions_by_session(
+    store: Store, ids: list[int]
+) -> dict[int, list[dict[str, Any]]]:
+    """Introductions for many sessions in one query, grouped."""
+    grouped: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if not ids:
+        return grouped
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT * FROM soda_introductions"  # noqa: S608
+        f" WHERE session_id IN ({marks}) ORDER BY session_id, intro_no",
+        tuple(ids),
     )
-    inspection = store.one(
-        "SELECT * FROM soda_inspections WHERE session_id = ?"
-        " ORDER BY id DESC LIMIT 1",
-        (row["id"],),
+    for row in rows:
+        grouped[int(row["session_id"])].append(row)
+    return grouped
+
+
+def _result_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Result counts for many sessions in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT session_id, COUNT(*) AS results"  # noqa: S608
+        f" FROM soda_results WHERE session_id IN ({marks})"
+        " GROUP BY session_id",
+        tuple(ids),
     )
+    return {int(row["session_id"]): row for row in rows}
+
+
+def _latest_inspections(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Latest inspection for many sessions in one query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT * FROM soda_inspections WHERE id IN ("  # noqa: S608
+        " SELECT MAX(id) FROM soda_inspections"
+        f" WHERE session_id IN ({marks}) GROUP BY session_id)",
+        tuple(ids),
+    )
+    return {int(row["session_id"]): row for row in rows}
+
+
+def _decorate(
+    row: dict[str, Any],
+    intros: list[dict[str, Any]],
+    results: dict[str, Any] | None,
+    inspection: dict[str, Any] | None,
+) -> dict[str, Any]:
     introduced = sum(int(i["grams"]) for i in intros)
     capacity = int(row["capacity_litres"])
     return {
@@ -121,7 +162,13 @@ def get_session(store: Store, ref: str | int) -> dict[str, Any]:
     full = store.one(f"{_session_select()} WHERE s.id = ?", (row["id"],))
     if full is None:  # pragma: no cover - join on existing kiln
         raise NotFoundError(f"soda session not found: {ref}")
-    return _decorate(store, full)
+    row_id = int(full["id"])
+    return _decorate(
+        full,
+        _introductions_by_session(store, [row_id]).get(row_id, []),
+        _result_aggregates(store, [row_id]).get(row_id),
+        _latest_inspections(store, [row_id]).get(row_id),
+    )
 
 
 def list_sessions(
@@ -140,7 +187,19 @@ def list_sessions(
         f"{_session_select()}{where} ORDER BY s.planned_on, s.code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    intros = _introductions_by_session(store, ids)
+    results = _result_aggregates(store, ids)
+    inspections = _latest_inspections(store, ids)
+    return [
+        _decorate(
+            row,
+            intros.get(int(row["id"]), []),
+            results.get(int(row["id"])),
+            inspections.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def add_session(

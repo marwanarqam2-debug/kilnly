@@ -95,17 +95,40 @@ def _decorate_run(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _decorate_mill(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    stats = store.one(
-        "SELECT COUNT(*) AS runs, COALESCE(SUM(dry_grams), 0) AS dry_grams,"
+def _run_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Run totals for many mills in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT mill_id, COUNT(*) AS runs,"  # noqa: S608
+        " COALESCE(SUM(dry_grams), 0) AS dry_grams,"
         " COALESCE(SUM(duration_minutes), 0) AS minutes,"
         " COALESCE(SUM(media_wear_grams), 0) AS wear_grams,"
         " AVG(residue_tenths_pct) AS mean_residue_tenths,"
         " SUM(CASE WHEN verdict = 'coarse' THEN 1 ELSE 0 END) AS coarse_runs,"
-        " MAX(run_on) AS last_run_on FROM milling_runs WHERE mill_id = ?",
-        (row["id"],),
+        " MAX(run_on) AS last_run_on"
+        f" FROM milling_runs WHERE mill_id IN ({marks})"
+        " GROUP BY mill_id",
+        tuple(ids),
     )
-    merged = {**row, **(stats or {})}
+    return {int(row["mill_id"]): row for row in rows}
+
+
+_EMPTY_RUN_STATS: dict[str, Any] = {
+    "runs": 0,
+    "dry_grams": 0,
+    "minutes": 0,
+    "wear_grams": 0,
+    "mean_residue_tenths": None,
+    "coarse_runs": None,
+    "last_run_on": None,
+}
+
+
+def _decorate_mill(row: dict[str, Any], stats: dict[str, Any] | None) -> dict[str, Any]:
+    clean = {k: v for k, v in (stats or {}).items() if k != "mill_id"}
+    merged = {**row, **_EMPTY_RUN_STATS, **clean}
     registered = int(merged["registered_media_grams"])
     merged["media_charge_pct"] = (
         round(100 * int(merged["media_grams"]) / registered) if registered else 100
@@ -122,7 +145,9 @@ def get_mill(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "ball_mills", ref)
     if row is None:
         raise NotFoundError(f"ball mill not found: {ref}")
-    return _decorate_mill(store, row)
+    return _decorate_mill(
+        row, _run_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_mills(
@@ -141,7 +166,8 @@ def list_mills(
         f"SELECT * FROM ball_mills{where} ORDER BY media_type, code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate_mill(store, row) for row in rows]
+    aggregates = _run_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate_mill(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_mill(

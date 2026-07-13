@@ -64,14 +64,25 @@ MAX_POCKETS_READY = 2
 _STATION_COLUMNS = frozenset({"status", "grams_since_renewal", "last_renewal_on"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    sessions = store.one(
-        "SELECT COUNT(*) AS sessions, COALESCE(SUM(output_grams), 0) AS grams,"
+def _session_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Session totals for many stations in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT station_id, COUNT(*) AS sessions,"  # noqa: S608
+        " COALESCE(SUM(output_grams), 0) AS grams,"
         " COALESCE(SUM(minutes), 0) AS minutes,"
         " COALESCE(SUM(CASE WHEN air_pockets > ? THEN 1 ELSE 0 END), 0)"
-        " AS failed_checks FROM wedge_sessions WHERE station_id = ?",
-        (MAX_POCKETS_READY, row["id"]),
+        " AS failed_checks"
+        f" FROM wedge_sessions WHERE station_id IN ({marks})"
+        " GROUP BY station_id",
+        ((MAX_POCKETS_READY,) + tuple(ids)),
     )
+    return {int(row["station_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], sessions: dict[str, Any] | None) -> dict[str, Any]:
     return {
         **row,
         "sessions": int((sessions or {}).get("sessions") or 0),
@@ -87,7 +98,9 @@ def get_station(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "wedge_stations", ref)
     if row is None:
         raise NotFoundError(f"wedging station not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(
+        row, _session_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_stations(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -101,7 +114,8 @@ def list_stations(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         f"SELECT * FROM wedge_stations{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _session_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_station(

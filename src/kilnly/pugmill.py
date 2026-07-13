@@ -65,15 +65,23 @@ MIN_RECOVERY_PCT = 85
 _MILL_COLUMNS = frozenset({"status", "kg_since_service_tenths", "last_service_on"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    runs = store.one(
-        "SELECT COUNT(*) AS runs,"
+def _run_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Run counts for many mills in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT mill_id, COUNT(*) AS runs,"  # noqa: S608
         " COALESCE(SUM(output_kg_tenths), 0) AS output_kg,"
         " COALESCE(SUM(CASE WHEN outcome = 'smooth' THEN 1 ELSE 0 END), 0)"
-        " AS smooth"
-        " FROM pug_runs WHERE mill_id = ?",
-        (row["id"],),
+        f" AS smooth FROM pug_runs WHERE mill_id IN ({marks})"
+        " GROUP BY mill_id",
+        tuple(ids),
     )
+    return {int(row["mill_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], runs: dict[str, Any] | None) -> dict[str, Any]:
     total = int((runs or {}).get("runs") or 0)
     smooth = int((runs or {}).get("smooth") or 0)
     return {
@@ -92,7 +100,7 @@ def get_mill(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "pugmills", ref)
     if row is None:
         raise NotFoundError(f"pugmill not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(row, _run_aggregates(store, [int(row["id"])]).get(int(row["id"])))
 
 
 def list_mills(
@@ -112,7 +120,8 @@ def list_mills(
         f"SELECT * FROM pugmills{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _run_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_mill(

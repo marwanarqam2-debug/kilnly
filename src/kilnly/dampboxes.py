@@ -44,7 +44,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -73,18 +73,13 @@ def humidity_verdict(rh_tenths: int, low_tenths: int, high_tenths: int) -> str:
     return "in_band"
 
 
-def _open_placements(store: Store, box_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM damp_placements WHERE box_id = ?"
-        " AND removed_on IS NULL ORDER BY placed_on, id",
-        (box_id,),
-    )
-    return [_decorate_placement(store, row) for row in rows]
-
-
-def _decorate_placement(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    box = lookup_code_or_id(store, "damp_boxes", int(row["box_id"]))
+def _decorate_placement(
+    row: dict[str, Any],
+    piece: dict[str, Any] | None,
+    box: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if piece is None:
+        raise NotFoundError(f"piece not found: {row['piece_id']}")
     return {
         **row,
         "piece_code": piece["code"],
@@ -94,23 +89,94 @@ def _decorate_placement(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    placements = _open_placements(store, int(row["id"]))
-    readings = store.all(
-        "SELECT * FROM damp_readings WHERE box_id = ?"
-        " ORDER BY taken_on DESC, id DESC LIMIT 5",
-        (row["id"],),
+def _decorate_placements(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate placements with batched piece/box lookups."""
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    box_rows = rows_by_id(store, "damp_boxes", [int(row["box_id"]) for row in rows])
+    return [
+        _decorate_placement(
+            row,
+            piece_rows.get(int(row["piece_id"])),
+            box_rows.get(int(row["box_id"])),
+        )
+        for row in rows
+    ]
+
+
+def _open_placements_by_box(
+    store: Store, ids: list[int]
+) -> dict[int, list[dict[str, Any]]]:
+    """Open placements for many boxes in one query, grouped and decorated."""
+    grouped: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if not ids:
+        return grouped
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT * FROM damp_placements"  # noqa: S608
+        f" WHERE box_id IN ({marks}) AND removed_on IS NULL"
+        " ORDER BY box_id, placed_on, id",
+        tuple(ids),
     )
+    for placement in _decorate_placements(store, rows):
+        grouped[int(placement["box_id"])].append(placement)
+    return grouped
+
+
+def _open_placements(store: Store, box_id: int) -> list[dict[str, Any]]:
+    return _open_placements_by_box(store, [box_id]).get(box_id, [])
+
+
+def _recent_readings_by_box(
+    store: Store, ids: list[int]
+) -> dict[int, list[dict[str, Any]]]:
+    """Latest five readings per box in one windowed query, grouped."""
+    grouped: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if not ids:
+        return grouped
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT * FROM ("  # noqa: S608
+        " SELECT *, ROW_NUMBER() OVER ("
+        "  PARTITION BY box_id ORDER BY taken_on DESC, id DESC"
+        " ) AS _rn FROM damp_readings"
+        f" WHERE box_id IN ({marks})"
+        ") WHERE _rn <= 5 ORDER BY box_id, taken_on DESC, id DESC",
+        tuple(ids),
+    )
+    for row in rows:
+        clean = {k: v for k, v in row.items() if k != "_rn"}
+        grouped[int(clean["box_id"])].append(clean)
+    return grouped
+
+
+def _last_care_by_box(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Latest care event for many boxes in one query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT * FROM damp_events WHERE id IN ("  # noqa: S608
+        " SELECT MAX(id) FROM damp_events"
+        f" WHERE box_id IN ({marks}) GROUP BY box_id)",
+        tuple(ids),
+    )
+    return {int(row["box_id"]): row for row in rows}
+
+
+def _decorate(
+    row: dict[str, Any],
+    placements: list[dict[str, Any]],
+    readings: list[dict[str, Any]],
+    last_care: dict[str, Any] | None,
+) -> dict[str, Any]:
     latest = readings[0] if readings else None
     mould_risk = bool(
         readings
         and len(readings) >= 3
         and all(int(r["rh_tenths"]) > MOULD_RH_TENTHS for r in readings[:3])
     ) or bool(latest and int(latest["rh_tenths"]) > 950)
-    last_care = store.one(
-        "SELECT * FROM damp_events WHERE box_id = ? ORDER BY id DESC LIMIT 1",
-        (row["id"],),
-    )
     return {
         **row,
         "placements": placements,
@@ -127,7 +193,13 @@ def get_box(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "damp_boxes", ref)
     if row is None:
         raise NotFoundError(f"damp box not found: {ref}")
-    return _decorate(store, row)
+    row_id = int(row["id"])
+    return _decorate(
+        row,
+        _open_placements_by_box(store, [row_id]).get(row_id, []),
+        _recent_readings_by_box(store, [row_id]).get(row_id, []),
+        _last_care_by_box(store, [row_id]).get(row_id),
+    )
 
 
 def add_box(
@@ -183,10 +255,22 @@ def list_boxes(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, STATUSES, "box status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM damp_boxes{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM damp_boxes{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_box(store, int(row["id"])) for row in rows]
+    ids = [int(row["id"]) for row in rows]
+    placements = _open_placements_by_box(store, ids)
+    readings = _recent_readings_by_box(store, ids)
+    last_care = _last_care_by_box(store, ids)
+    return [
+        _decorate(
+            row,
+            placements.get(int(row["id"]), []),
+            readings.get(int(row["id"]), []),
+            last_care.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def retire_box(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
@@ -276,7 +360,7 @@ def remove_piece(
     stored = store.one("SELECT * FROM damp_placements WHERE id = ?", (placement_id,))
     if stored is None:
         raise NotFoundError("placement vanished")
-    result = _decorate_placement(store, stored)
+    result = _decorate_placements(store, [stored])[0]
     result["days_inside"] = (
         parse_date(str(stored["removed_on"]), "removed date")
         - parse_date(str(stored["placed_on"]), "placed date")
@@ -352,8 +436,7 @@ def overdue_report(store: Store, *, on: str | date | None = None) -> dict[str, A
     )
     overdue: list[dict[str, Any]] = []
     stale: list[dict[str, Any]] = []
-    for row in rows:
-        placement = _decorate_placement(store, row)
+    for row, placement in zip(rows, _decorate_placements(store, rows), strict=True):
         days = (when - parse_date(str(row["placed_on"]), "placed date")).days
         entry = {**placement, "days_inside": days}
         if days > int(placement["limit_days"]):

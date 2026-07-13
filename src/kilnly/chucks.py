@@ -70,14 +70,23 @@ MAX_SHAVINGS_GRAMS_PER_MINUTE = 60
 _CHUCK_COLUMNS = frozenset({"status", "uses_since_service", "last_service_on"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    sessions = store.one(
-        "SELECT COUNT(*) AS sessions,"
+def _session_aggregates(store: Store, ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Session counts for many chucks in one GROUP BY query."""
+    if not ids:
+        return {}
+    marks = ", ".join("?" for _ in ids)
+    rows = store.all(
+        "SELECT chuck_id, COUNT(*) AS sessions,"  # noqa: S608
         " COALESCE(SUM(CASE WHEN outcome = 'clean' THEN 1 ELSE 0 END), 0)"
         " AS clean, COALESCE(SUM(shavings_grams), 0) AS shavings"
-        " FROM trim_sessions WHERE chuck_id = ?",
-        (row["id"],),
+        f" FROM trim_sessions WHERE chuck_id IN ({marks})"
+        " GROUP BY chuck_id",
+        tuple(ids),
     )
+    return {int(row["chuck_id"]): row for row in rows}
+
+
+def _decorate(row: dict[str, Any], sessions: dict[str, Any] | None) -> dict[str, Any]:
     total = int((sessions or {}).get("sessions") or 0)
     clean = int((sessions or {}).get("clean") or 0)
     return {
@@ -95,7 +104,9 @@ def get_chuck(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "trim_chucks", ref)
     if row is None:
         raise NotFoundError(f"trimming chuck not found: {ref}")
-    return _decorate(store, row)
+    return _decorate(
+        row, _session_aggregates(store, [int(row["id"])]).get(int(row["id"]))
+    )
 
 
 def list_chucks(
@@ -114,7 +125,8 @@ def list_chucks(
         f"SELECT * FROM trim_chucks{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [_decorate(store, row) for row in rows]
+    aggregates = _session_aggregates(store, [int(row["id"]) for row in rows])
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def add_chuck(
