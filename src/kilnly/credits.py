@@ -190,13 +190,10 @@ def member_balance(
     for pack in packs:
         if pack["status"] != "active" or int(pack["balance_cents"]) <= 0:
             continue
-        if (
-            pack["invoice_status"] != "paid"
-            or parse_date(str(pack["expires_on"])) < when
-        ):
-            locked += int(pack["balance_cents"])
-        else:
+        if billing.pack_is_spendable(pack, when):
             spendable += int(pack["balance_cents"])
+        else:
+            locked += int(pack["balance_cents"])
     return {
         "member_code": member["code"],
         "balance_cents": spendable,
@@ -218,10 +215,7 @@ def _spendable_packs(store: Store, member_id: int, when: date) -> list[dict[str,
     packs = [
         pack
         for pack in list_packs(store, member_ref=str(member_id))
-        if pack["status"] == "active"
-        and int(pack["balance_cents"]) > 0
-        and pack["invoice_status"] == "paid"
-        and parse_date(str(pack["expires_on"])) >= when
+        if billing.pack_is_spendable(pack, when)
     ]
     return sorted(packs, key=lambda pack: (str(pack["expires_on"]), int(pack["id"])))
 

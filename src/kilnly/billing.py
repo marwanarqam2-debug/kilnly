@@ -315,12 +315,28 @@ def _aging_bucket(days_overdue: int) -> str:
     return "over_90"
 
 
-def _spendable_credit_cents(store: Store, when: date) -> dict[int, int]:
+def pack_is_spendable(pack: dict[str, Any], when: date) -> bool:
+    """The one spendable-credit rule: active, paid for, unexpired.
+
+    It lives in billing, the lower layer, because credits imports
+    billing to invoice packs; credits.member_balance and the FIFO
+    draw both call this predicate, and spendable_credit_cents below
+    is its set-based form for every member at once. One rule, two
+    shapes, no copy to drift.
+    """
+    return (
+        pack["status"] == "active"
+        and int(pack["balance_cents"]) > 0
+        and pack["invoice_status"] == "paid"
+        and parse_date(str(pack["expires_on"])) >= when
+    )
+
+
+def spendable_credit_cents(store: Store, when: date) -> dict[int, int]:
     """Firing credit each member could spend today, by member id.
 
-    Mirrors the spendable rule in credits.member_balance (active,
-    unexpired, pack invoice paid) but computed for every member in
-    one query: billing cannot import credits, which imports billing.
+    The set-based form of pack_is_spendable (active, unexpired, pack
+    invoice paid) for every member in one query.
     """
     rows = store.all(
         "SELECT p.member_id AS member_id,"
@@ -372,7 +388,7 @@ def arrears_aging(
         f" WHERE {' AND '.join(clauses)} ORDER BY i.due_on, i.id",
         tuple(params),
     )
-    credit = _spendable_credit_cents(store, when)
+    credit = spendable_credit_cents(store, when)
     by_member: dict[int, dict[str, Any]] = {}
     for row in rows:
         balance = int(row["total_cents"]) - int(row["paid_cents"])
@@ -653,7 +669,7 @@ def cashflow_forecast(
         "SELECT COALESCE(SUM(balance_cents), 0) AS total FROM gift_cards"
         " WHERE status = 'active'",
     )
-    credit_cents = sum(_spendable_credit_cents(store, when).values())
+    credit_cents = sum(spendable_credit_cents(store, when).values())
     deposit_cents = _sum_cents(
         store,
         "SELECT COALESCE(SUM(deposit_cents - deposit_refund_cents), 0)"

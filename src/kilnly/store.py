@@ -8,7 +8,10 @@ transaction, so a crash can never leave a change without attribution.
 
 The database file is created 0600: it holds member contact details
 and studio finances. A Store is safe to share between threads of one
-process; separate processes coordinate through SQLite's own locking.
+process: the connection is opened check_same_thread=False and every
+read and write runs under the store's re-entrant lock, so a mutation
+and its audit row are never interleaved with another thread's work.
+Separate processes coordinate through SQLite's own locking.
 """
 
 from __future__ import annotations
@@ -150,7 +153,9 @@ class Store:
         self._lock = threading.RLock()
         self._depth = 0
         existed = self.path.exists()
-        self.conn = sqlite3.connect(self.path, isolation_level=None)
+        self.conn = sqlite3.connect(
+            self.path, isolation_level=None, check_same_thread=False
+        )
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA busy_timeout = 5000")

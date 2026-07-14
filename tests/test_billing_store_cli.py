@@ -224,5 +224,39 @@ class CliTests(unittest.TestCase):
         self.assertEqual(json.loads(buffer.getvalue())["code"], "M1")
 
 
+class StoreThreadSharingTest(unittest.TestCase):
+    def test_one_store_shared_between_threads(self) -> None:
+        # store.py documents a Store as safe to share between threads
+        # of one process; concurrent invoice creation must neither
+        # raise sqlite3.ProgrammingError nor lose audit rows.
+        import threading
+
+        store = make_store()
+        seed_member(store)
+        errors: list[BaseException] = []
+
+        def create() -> None:
+            try:
+                for _ in range(5):
+                    billing.create_invoice(store, ACTOR, member_ref="M1")
+            except BaseException as exc:  # noqa: BLE001 - reported below
+                errors.append(exc)
+
+        threads = [threading.Thread(target=create) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(len(billing.list_invoices(store)), 20)
+        created = [
+            row
+            for row in store.audit_trail("invoice", limit=100)
+            if row["action"] == "invoice.create"
+        ]
+        self.assertEqual(len(created), 20)
+        store.close()
+
+
 if __name__ == "__main__":
     unittest.main()

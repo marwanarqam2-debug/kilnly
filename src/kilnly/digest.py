@@ -328,7 +328,7 @@ def studio_valuation(store: Store, *, on: str | date | None = None) -> dict[str,
         " WHERE status = 'active'",
         (),
     )
-    credit = sum(billing._spendable_credit_cents(store, when).values())
+    credit = sum(billing.spendable_credit_cents(store, when).values())
     deposits = _sum(
         store,
         "SELECT COALESCE(SUM(deposit_cents - deposit_refund_cents), 0)"
