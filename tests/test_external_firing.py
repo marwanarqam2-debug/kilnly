@@ -15,8 +15,7 @@ from helpers import (
     seed_schedule,
 )
 
-from kilnly import billing, firings, loads
-from kilnly import external_firing as ext
+from kilnly import billing, external_firing as ext, firings, loads
 from kilnly.cli import main
 from kilnly.errors import (
     CompatibilityError,

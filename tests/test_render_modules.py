@@ -43,6 +43,9 @@ class RenderModulesTest(unittest.TestCase):
         for module in MODULES:
             lines = len(inspect.getsource(module).splitlines())
             self.assertLess(lines, 1400, module.__name__)
+        # The facade itself is grouped imports only, not a god file.
+        facade_lines = len(inspect.getsource(render).splitlines())
+        self.assertLess(facade_lines, 600)
 
 
 if __name__ == "__main__":
