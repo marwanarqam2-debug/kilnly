@@ -27,3 +27,13 @@ jobs:
         run: pip-audit -r requirements-dev.txt
       - name: Test
         run: python -m pytest -q --cov=src/kilnly --cov-fail-under=90
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Build image
+        run: docker build -t kilnly .
+      - name: Smoke test the image
+        run: |
+          docker run --rm -v kilnly-data:/data kilnly init
+          docker run --rm -v kilnly-data:/data kilnly digest

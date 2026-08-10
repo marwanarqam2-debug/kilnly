@@ -24,3 +24,19 @@ jobs:
         with:
           name: kilnly-dist
           path: dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kilnly-dist
+          path: dist/
+      # PyPI Trusted Publishing (OIDC): no API token is stored in the
+      # repo. Configure the publisher once on PyPI for this repository,
+      # workflow release.yml and environment pypi, then tagging v*
+      # publishes the exact artifacts the build job smoke-tested.
+      - uses: pypa/gh-action-pypi-publish@release/v1
