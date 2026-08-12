@@ -32,7 +32,6 @@ class ParserModulesTest(unittest.TestCase):
         action = next(
             a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
         )
-        self.assertEqual(len(action.choices), 113)
         for name in (
             "init",
             "member",
@@ -44,8 +43,19 @@ class ParserModulesTest(unittest.TestCase):
             "planner",
             "statement",
             "faults",
+            "retention",
         ):
             self.assertIn(name, action.choices)
+
+    def test_every_command_has_a_handler(self) -> None:
+        from kilnly.cli import HANDLERS
+
+        parser = build_parser()
+        action = next(
+            a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+        )
+        # init is handled in cli.main before handler dispatch.
+        self.assertEqual(set(action.choices) - {"init"}, set(HANDLERS))
 
     def test_representative_commands_parse(self) -> None:
         parser = build_parser()

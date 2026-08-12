@@ -24,13 +24,28 @@ class ReadOnlyTest(unittest.TestCase):
     def test_read_only_pairs_exist_in_parser(self) -> None:
         self.assertLessEqual(READ_ONLY, all_pairs())
 
-    def test_classification_is_substantial(self) -> None:
-        pairs = all_pairs()
-        self.assertGreater(len(pairs), 1000)
-        # Roughly half the surface reads; a collapse here means the
-        # set drifted from the parser it describes.
-        self.assertGreater(len(READ_ONLY), 400)
-        self.assertLess(len(READ_ONLY), len(pairs))
+    def test_known_reads_are_read_only(self) -> None:
+        for pair in (
+            ("member", "list"),
+            ("invoice", "list"),
+            ("retention", "report"),
+            ("faults", "report"),
+            ("digest", ""),
+        ):
+            self.assertIn(pair, READ_ONLY)
+
+    def test_known_mutations_are_not_read_only(self) -> None:
+        # A mutating command classified read-only would run without an
+        # actor and skip its audit row; pin the dangerous direction.
+        for pair in (
+            ("member", "add"),
+            ("invoice", "pay"),
+            ("piece", "trim"),
+            ("kiln", "add"),
+            ("period", "close"),
+        ):
+            self.assertIn(pair, all_pairs())
+            self.assertNotIn(pair, READ_ONLY)
 
 
 if __name__ == "__main__":

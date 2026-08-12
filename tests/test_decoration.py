@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 import pytest
-from helpers import ACTOR, make_store, seed_clay, seed_member, seed_piece
+from helpers import (
+    ACTOR,
+    make_store,
+    seed_clay,
+    seed_glaze,
+    seed_member,
+    seed_piece,
+)
 
 from kilnly import decoration, pieces
 from kilnly.cli import main
@@ -123,6 +130,7 @@ def test_start_rechecks_stage() -> None:
 
 def test_overglaze_food_safety_and_refire_cone() -> None:
     store = seeded()
+    seed_glaze(store)
     for action, on in (
         ("trim", "2026-03-02"),
         ("dry", "2026-03-03"),
@@ -130,16 +138,9 @@ def test_overglaze_food_safety_and_refire_cone() -> None:
         ("glaze", "2026-03-11"),
         ("glaze-fire", "2026-03-12"),
     ):
-        kw = {"glaze_ref": ""} if action == "glaze" else {}
-        try:
-            pieces.advance(store, ACTOR, "P1", action, on=on, **kw)  # type: ignore[arg-type]
-        except Exception:
-            if action != "glaze":
-                raise
-            from helpers import seed_glaze
-
-            seed_glaze(store)
-            pieces.advance(store, ACTOR, "P1", "glaze", on=on, glaze_ref="TENMOKU")
+        kw = {"glaze_ref": "TENMOKU"} if action == "glaze" else {}
+        pieces.advance(store, ACTOR, "P1", action, on=on, **kw)  # type: ignore[arg-type]
+    assert pieces.get_piece(store, "P1")["status"] == "glaze_fired"
     with pytest.raises(ValidationError, match="hotter than 018"):
         session(store, "D1", "lustre", refire_cone="06")
     with pytest.raises(ValidationError, match="food ware"):
