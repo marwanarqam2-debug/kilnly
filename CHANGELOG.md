@@ -6,6 +6,16 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.9.0] - 2023-12-25
+
+### Added
+
+- Batched list decoration everywhere: every remaining equipment, materials and queue list (blungers, pugmills, clay traps, kiln furniture, accounting periods, ash wash, chucks, filter press, forms, grog, kiln wash, pit fire, saggars, soda firing, spray booth, terra sigillata, wedging, ball mills, slab rollers, damp boxes, cone packs, firing queue) now fetches aggregates and child rows in bounded GROUP BY / IN queries instead of per-row SELECTs, with query-count tests pinning the bounds
+- One spendable-credit rule: billing.pack_is_spendable is the single predicate used by credits.member_balance, the FIFO draw and the set-based spendable_credit_cents, removing the duplicated money rule
+- Store thread-safety made true: the SQLite connection is opened check_same_thread=False under the store lock, as documented
+- Docker image (stdlib-only, non-root, database on a /data volume) with a CI docker build-and-smoke job, and a PyPI Trusted Publishing job in the release workflow
+- Render facade grouped to one import block per thematic module (1516 to 526 lines, combine-as-imports) with a facade size cap in tests; structural tests replaced with behavioural ones
+
 ## [1.8.0] - 2023-12-25
 
 ### Added

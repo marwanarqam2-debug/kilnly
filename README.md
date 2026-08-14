@@ -31,6 +31,15 @@ python3 -m kilnly audit --limit 10
 
 Add `--json` before the command for machine-readable output.
 
+Or run it in Docker, with the database on a named volume:
+
+```sh
+docker build -t kilnly .
+docker run --rm -v kilnly-data:/data kilnly init
+docker run --rm -v kilnly-data:/data -e KILNLY_ACTOR=front-desk \
+    kilnly member add M1 --name "Maya Potter" --kind teacher
+```
+
 ## Exit codes
 
 - `0` — the request was answered
@@ -336,7 +345,7 @@ Add `--json` before the command for machine-readable output.
 
 - **CLI parsing**: thematic `parser_*` registrar modules
 
-- **Performance**: batched list decoration, no N+1 queries
+- **Performance**: batched list decoration on every list view (core money/studio lists and all equipment and materials lists), with query-count tests pinning the bounded SELECT counts
 
 - **Load planning**: `load plan` dry-run shelf packing with refusal reasons
 
@@ -365,6 +374,8 @@ Add `--json` before the command for machine-readable output.
 - **Member retention**: `retention report [--on DATE] [--inactive-days N]` groups members into join-month cohorts with 3/6/12-month retention, lifetime value with top-decile concentration, and at-risk members with named reasons.
 
 - **Batched lists**: invoice, booking, pass and commission lists decorate from batched lookups with bounded SELECT counts, pinned by query-count tests.
+
+- **Grade fixes**: batched lists everywhere, Docker image, PyPI trusted publishing
 
 ### Billing and audit
 
