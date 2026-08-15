@@ -43,7 +43,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code
 
 STATUSES = ("planned", "ready", "firing", "fired", "cancelled")
@@ -121,41 +121,74 @@ def add_load(
     return get_load(store, load_id)
 
 
-def _items(store: Store, load_id: int) -> list[dict[str, Any]]:
-    """Load items joined to their piece and owner in one query."""
-    rows = store.all(
-        "SELECT li.*, p.code AS piece_code, p.member_id AS member_id,"
-        " p.form AS form, p.status AS piece_status,"
-        " p.height_mm AS height_mm, p.diameter_mm AS diameter_mm,"
-        " m.code AS member_code"
-        " FROM load_items li"
-        " JOIN pieces p ON p.id = li.piece_id"
-        " JOIN members m ON m.id = p.member_id"
-        " WHERE li.load_id = ? ORDER BY li.shelf_no, li.id",
-        (load_id,),
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate load rows, batch-fetching kilns, schedules and items."""
+    kiln_rows = rows_by_id(store, "kilns", [int(row["kiln_id"]) for row in rows])
+    schedule_rows = rows_by_id(
+        store, "schedules", [int(row["schedule_id"]) for row in rows]
     )
-    return [
-        {**row, "footprint_mm2": footprint_mm2(int(row["diameter_mm"]))} for row in rows
-    ]
+    items_by_load = grouped_rows(
+        store,
+        "load_items",
+        "load_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"load_id"}),
+    )
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(item["piece_id"]) for items in items_by_load.values() for item in items],
+    )
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(piece["member_id"]) for piece in piece_rows.values()],
+    )
+    decorated = []
+    for row in rows:
+        kiln = kiln_rows[int(row["kiln_id"])]
+        schedule = schedule_rows[int(row["schedule_id"])]
+        # grouped_rows orders by id; items were ordered shelf, then id.
+        raw_items = sorted(
+            items_by_load[int(row["id"])],
+            key=lambda item: (int(item["shelf_no"]), int(item["id"])),
+        )
+        items = []
+        for item in raw_items:
+            piece = piece_rows[int(item["piece_id"])]
+            items.append(
+                {
+                    **item,
+                    "piece_code": piece["code"],
+                    "member_id": piece["member_id"],
+                    "form": piece["form"],
+                    "piece_status": piece["status"],
+                    "height_mm": piece["height_mm"],
+                    "diameter_mm": piece["diameter_mm"],
+                    "member_code": member_rows[int(piece["member_id"])]["code"],
+                    "footprint_mm2": footprint_mm2(int(piece["diameter_mm"])),
+                }
+            )
+        decorated.append(
+            {
+                **row,
+                "kiln_code": kiln["code"],
+                "schedule_code": schedule["code"],
+                "schedule_kind": schedule["kind"],
+                "target_cone": schedule["target_cone"],
+                "items": items,
+                "piece_count": len(items),
+                "total_fee_cents": sum(int(i["fee_cents"]) for i in items),
+            }
+        )
+    return decorated
 
 
 def get_load(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "loads", ref)
     if row is None:
         raise NotFoundError(f"load not found: {ref}")
-    kiln = kilns.get_kiln(store, int(row["kiln_id"]))
-    schedule = schedules.get_schedule(store, int(row["schedule_id"]))
-    items = _items(store, int(row["id"]))
-    return {
-        **row,
-        "kiln_code": kiln["code"],
-        "schedule_code": schedule["code"],
-        "schedule_kind": schedule["kind"],
-        "target_cone": schedule["target_cone"],
-        "items": items,
-        "piece_count": len(items),
-        "total_fee_cents": sum(int(i["fee_cents"]) for i in items),
-    }
+    return _decorate_rows(store, [row])[0]
 
 
 def list_loads(
@@ -171,10 +204,10 @@ def list_loads(
         params.append(kilns.get_kiln(store, kiln_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM loads{where} ORDER BY id",  # noqa: S608
+        f"SELECT * FROM loads{where} ORDER BY id",  # noqa: S608
         tuple(params),
     )
-    return [get_load(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _require_planned(load: dict[str, Any], action: str) -> None:

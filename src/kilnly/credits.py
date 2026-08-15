@@ -39,7 +39,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, parse_tenths, require_code, require_range
 
 STATUSES = ("active", "exhausted", "expired", "refunded")
@@ -55,35 +55,47 @@ def refund_split(balance_cents: int, haircut_tenths: int) -> tuple[int, int]:
     return balance_cents - haircut, haircut
 
 
-def _ledger(store: Store, pack_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM credit_ledger WHERE pack_id = ? ORDER BY id", (pack_id,)
-    )
+def _decorate_pack(
+    row: dict[str, Any],
+    member_code: Any,
+    ledger: list[dict[str, Any]],
+    invoice: dict[str, Any] | None,
+) -> dict[str, Any]:
+    return {
+        **row,
+        "member_code": member_code,
+        "ledger": ledger,
+        "balance_cents": sum(int(entry["amount_cents"]) for entry in ledger),
+        "invoice_id": int(invoice["id"]) if invoice else None,
+        "invoice_status": invoice["status"] if invoice else None,
+        "discount_cents": int(row["face_cents"]) - int(row["price_cents"]),
+    }
 
 
-def _balance(store: Store, pack_id: int) -> int:
-    row = store.one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS n FROM credit_ledger"
-        " WHERE pack_id = ?",
-        (pack_id,),
+def _decorate_packs(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many packs with batch lookups, not one round-trip each."""
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    ledger = grouped_rows(
+        store, "credit_ledger", "pack_id", ids, frozenset({"pack_id"})
     )
-    return int(row["n"]) if row else 0
+    invoices = billing.charge_invoices(store, "credit_pack", ids)
+    return [
+        _decorate_pack(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            ledger[int(row["id"])],
+            invoices[int(row["id"])],
+        )
+        for row in rows
+    ]
 
 
 def get_pack(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "credit_packs", ref)
     if row is None:
         raise NotFoundError(f"credit pack not found: {ref}")
-    invoice = billing.charge_invoice(store, "credit_pack", int(row["id"]))
-    return {
-        **row,
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
-        "ledger": _ledger(store, int(row["id"])),
-        "balance_cents": _balance(store, int(row["id"])),
-        "invoice_id": int(invoice["id"]) if invoice else None,
-        "invoice_status": invoice["status"] if invoice else None,
-        "discount_cents": int(row["face_cents"]) - int(row["price_cents"]),
-    }
+    return _decorate_packs(store, [row])[0]
 
 
 def list_packs(
@@ -101,10 +113,10 @@ def list_packs(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM credit_packs{where} ORDER BY expires_on, id",  # noqa: S608
+        f"SELECT * FROM credit_packs{where} ORDER BY expires_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_pack(store, int(row["id"])) for row in rows]
+    return _decorate_packs(store, rows)
 
 
 def buy_pack(

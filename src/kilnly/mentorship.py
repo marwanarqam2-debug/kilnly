@@ -47,7 +47,13 @@ from .errors import (
     conflict_or_validation,
 )
 from .layaway import add_months
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     now_iso,
     parse_date,
@@ -92,69 +98,104 @@ REVIEW_OVERDUE_DAYS = 35
 MIN_HOURS_PER_MONTH = 10
 
 
-def _milestones(store: Store, mentorship_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM mentorship_milestones WHERE mentorship_id = ?"
-        " ORDER BY core DESC, id",
-        (mentorship_id,),
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate mentorship rows, batch-fetching every child collection."""
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["mentor_id"]) for row in rows]
+        + [int(row["apprentice_id"]) for row in rows],
     )
-
-
-def _periods(store: Store, mentorship_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM mentorship_periods WHERE mentorship_id = ?" " ORDER BY seq",
-        (mentorship_id,),
+    milestones_by_id = grouped_rows(
+        store,
+        "mentorship_milestones",
+        "mentorship_id",
+        ids,
+        frozenset({"mentorship_id"}),
     )
-
-
-def _hours_minutes(store: Store, mentorship_id: int) -> int:
-    row = store.one(
-        "SELECT COALESCE(SUM(minutes), 0) AS total FROM mentorship_hours"
-        " WHERE mentorship_id = ?",
-        (mentorship_id,),
+    periods_by_id = grouped_rows(
+        store,
+        "mentorship_periods",
+        "mentorship_id",
+        ids,
+        frozenset({"mentorship_id"}),
     )
-    return int(row["total"]) if row else 0
+    reviews_by_id = grouped_rows(
+        store,
+        "mentorship_reviews",
+        "mentorship_id",
+        ids,
+        frozenset({"mentorship_id"}),
+    )
+    hours_by_id = aggregates_by_parent(
+        store,
+        "mentorship_hours",
+        "mentorship_id",
+        {"total": "COALESCE(SUM(minutes), 0)"},
+        ids,
+        allowed_columns=frozenset({"mentorship_id"}),
+    )
+    decorated = []
+    for row in rows:
+        # grouped_rows orders by id; restore each collection's order.
+        milestones = sorted(
+            milestones_by_id[int(row["id"])],
+            key=lambda m: (-int(m["core"]), int(m["id"])),
+        )
+        periods = sorted(
+            periods_by_id[int(row["id"])], key=lambda period: int(period["seq"])
+        )
+        reviews = sorted(
+            reviews_by_id[int(row["id"])],
+            key=lambda review: (str(review["reviewed_on"]), int(review["id"])),
+        )
+        core = [m for m in milestones if m["core"]]
+        core_signed = [m for m in core if m["signed_on"]]
+        hours = int((hours_by_id.get(int(row["id"])) or {}).get("total") or 0)
+        stipend_accrued = sum(int(period["stipend_cents"]) for period in periods)
+        decorated.append(
+            {
+                **row,
+                "mentor_code": member_rows[int(row["mentor_id"])]["code"],
+                "apprentice_code": member_rows[int(row["apprentice_id"])]["code"],
+                "milestones": milestones,
+                "periods": periods,
+                "reviews": reviews,
+                "core_signed": len(core_signed),
+                "core_total": len(core),
+                "elective_signed": len(
+                    [m for m in milestones if not m["core"] and m["signed_on"]]
+                ),
+                "progress_tenths": (
+                    len(core_signed) * 1000 // len(core) if core else 1000
+                ),
+                "hours_minutes": hours,
+                "min_hours_minutes": int(row["min_hours"]) * 60,
+                "fees_billed_cents": sum(
+                    int(period["fee_cents"]) for period in periods
+                ),
+                "stipend_accrued_cents": stipend_accrued,
+                "stipend_owed_cents": stipend_accrued - int(row["stipend_paid_cents"]),
+                "current_period": next(
+                    (period for period in periods if period["status"] == "open"),
+                    None,
+                ),
+                "last_review_on": reviews[-1]["reviewed_on"] if reviews else None,
+                "ready_to_complete": (
+                    len(core_signed) == len(core)
+                    and hours >= int(row["min_hours"]) * 60
+                ),
+            }
+        )
+    return decorated
 
 
 def get_mentorship(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "mentorships", ref)
     if row is None:
         raise NotFoundError(f"mentorship not found: {ref}")
-    milestones = _milestones(store, int(row["id"]))
-    periods = _periods(store, int(row["id"]))
-    core = [m for m in milestones if m["core"]]
-    core_signed = [m for m in core if m["signed_on"]]
-    hours = _hours_minutes(store, int(row["id"]))
-    reviews = store.all(
-        "SELECT * FROM mentorship_reviews WHERE mentorship_id = ?"
-        " ORDER BY reviewed_on, id",
-        (row["id"],),
-    )
-    stipend_accrued = sum(int(p["stipend_cents"]) for p in periods)
-    return {
-        **row,
-        "mentor_code": members.get_member(store, int(row["mentor_id"]))["code"],
-        "apprentice_code": members.get_member(store, int(row["apprentice_id"]))["code"],
-        "milestones": milestones,
-        "periods": periods,
-        "reviews": reviews,
-        "core_signed": len(core_signed),
-        "core_total": len(core),
-        "elective_signed": len(
-            [m for m in milestones if not m["core"] and m["signed_on"]]
-        ),
-        "progress_tenths": (len(core_signed) * 1000 // len(core) if core else 1000),
-        "hours_minutes": hours,
-        "min_hours_minutes": int(row["min_hours"]) * 60,
-        "fees_billed_cents": sum(int(p["fee_cents"]) for p in periods),
-        "stipend_accrued_cents": stipend_accrued,
-        "stipend_owed_cents": stipend_accrued - int(row["stipend_paid_cents"]),
-        "current_period": next((p for p in periods if p["status"] == "open"), None),
-        "last_review_on": reviews[-1]["reviewed_on"] if reviews else None,
-        "ready_to_complete": (
-            len(core_signed) == len(core) and hours >= int(row["min_hours"]) * 60
-        ),
-    }
+    return _decorate_rows(store, [row])[0]
 
 
 def list_mentorships(
@@ -177,10 +218,10 @@ def list_mentorships(
         params.append(int(members.get_member(store, apprentice_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM mentorships{where} ORDER BY started_on, id",  # noqa: S608
+        f"SELECT * FROM mentorships{where} ORDER BY started_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_mentorship(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def mentor_eligible(store: Store, member: dict[str, Any], on: date) -> tuple[bool, str]:

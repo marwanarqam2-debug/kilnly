@@ -48,7 +48,7 @@ from .errors import (
     conflict_or_validation,
 )
 from .maintenance import AREAS
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 HAZARD_CLASSES = (
@@ -121,35 +121,11 @@ def format_litres(tenths: int) -> str:
     return f"{tenths // 10}.{abs(tenths) % 10}L"
 
 
-def _additions(store: Store, drum_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM waste_additions WHERE drum_id = ? ORDER BY added_on, id",
-        (drum_id,),
-    )
-    for row in rows:
-        row["member_code"] = (
-            members.get_member(store, int(row["member_id"]))["code"]
-            if row["member_id"] is not None
-            else None
-        )
-        row["chemical_code"] = (
-            safety.get_chemical(store, int(row["chemical_id"]))["code"]
-            if row["chemical_id"] is not None
-            else None
-        )
-        row["glaze_code"] = (
-            glazes.get_glaze(store, int(row["glaze_id"]))["code"]
-            if row["glaze_id"] is not None
-            else None
-        )
-    return rows
-
-
-def get_drum(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "waste_drums", ref)
-    if row is None:
-        raise NotFoundError(f"waste drum not found: {ref}")
-    additions = _additions(store, int(row["id"]))
+def _decorate_drum(
+    row: dict[str, Any],
+    additions: list[dict[str, Any]],
+    manifest_code: Any,
+) -> dict[str, Any]:
     fill = sum(int(a["volume_tenths"]) for a in additions)
     capacity = int(row["capacity_tenths"])
     deadline = None
@@ -162,13 +138,6 @@ def get_drum(store: Store, ref: str | int) -> dict[str, Any]:
         inspection_due = parse_date(str(row["last_inspected_on"])) + timedelta(
             days=int(row["inspection_interval_days"])
         )
-    manifest = store.one(
-        "SELECT m.code AS code FROM waste_manifest_drums md"
-        " JOIN waste_manifests m ON m.id = md.manifest_id"
-        " WHERE md.drum_id = ? AND m.status != 'cancelled'"
-        " ORDER BY md.id DESC LIMIT 1",
-        (row["id"],),
-    )
     return {
         **row,
         "additions": additions,
@@ -178,8 +147,83 @@ def get_drum(store: Store, ref: str | int) -> dict[str, Any]:
         "fill_percent_tenths": fill * 1000 // capacity if capacity else 0,
         "pickup_deadline_on": deadline.isoformat() if deadline else None,
         "inspection_due_on": (inspection_due.isoformat() if inspection_due else None),
-        "manifest_code": manifest["code"] if manifest else None,
+        "manifest_code": manifest_code,
     }
+
+
+def _decorate_drums(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    raw_additions = grouped_rows(
+        store, "waste_additions", "drum_id", ids, frozenset({"drum_id"})
+    )
+    # _additions ordered by added_on, id; grouped_rows orders by id.
+    additions = {
+        drum_id: sorted(
+            drum_additions,
+            key=lambda a: (str(a["added_on"] or ""), int(a["id"])),
+        )
+        for drum_id, drum_additions in raw_additions.items()
+    }
+    flat = [a for drum_additions in additions.values() for a in drum_additions]
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(a["member_id"]) for a in flat if a["member_id"] is not None],
+    )
+    chemical_rows = rows_by_id(
+        store,
+        "chemical_register",
+        [int(a["chemical_id"]) for a in flat if a["chemical_id"] is not None],
+    )
+    glaze_rows = rows_by_id(
+        store,
+        "glazes",
+        [int(a["glaze_id"]) for a in flat if a["glaze_id"] is not None],
+    )
+    for addition in flat:
+        addition["member_code"] = (
+            member_rows[int(addition["member_id"])]["code"]
+            if addition["member_id"] is not None
+            else None
+        )
+        addition["chemical_code"] = (
+            chemical_rows[int(addition["chemical_id"])]["code"]
+            if addition["chemical_id"] is not None
+            else None
+        )
+        addition["glaze_code"] = (
+            glaze_rows[int(addition["glaze_id"])]["code"]
+            if addition["glaze_id"] is not None
+            else None
+        )
+    manifest_codes: dict[int, Any] = {}
+    if ids:
+        marks = ", ".join("?" for _ in ids)
+        for link in store.all(
+            "SELECT md.drum_id AS drum_id, m.code AS code"  # noqa: S608
+            " FROM waste_manifest_drums md"
+            " JOIN waste_manifests m ON m.id = md.manifest_id"
+            f" WHERE md.drum_id IN ({marks}) AND m.status != 'cancelled'"
+            " ORDER BY md.id DESC",
+            tuple(ids),
+        ):
+            # Latest link first, as the per-drum LIMIT 1 query picked.
+            manifest_codes.setdefault(int(link["drum_id"]), link["code"])
+    return [
+        _decorate_drum(
+            row,
+            additions[int(row["id"])],
+            manifest_codes.get(int(row["id"])),
+        )
+        for row in rows
+    ]
+
+
+def get_drum(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "waste_drums", ref)
+    if row is None:
+        raise NotFoundError(f"waste drum not found: {ref}")
+    return _decorate_drums(store, [row])[0]
 
 
 def list_drums(
@@ -195,10 +239,10 @@ def list_drums(
         params.append(require_choice(hazard_class, HAZARD_CLASSES, "hazard class"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM waste_drums{where} ORDER BY opened_on, id",  # noqa: S608
+        f"SELECT * FROM waste_drums{where} ORDER BY opened_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_drum(store, int(row["id"])) for row in rows]
+    return _decorate_drums(store, rows)
 
 
 def add_drum(
@@ -439,38 +483,9 @@ def seal_drum(
 # --------------------------------------------------------------- manifests
 
 
-def _manifest_drums(store: Store, manifest_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM waste_manifest_drums WHERE manifest_id = ? ORDER BY id",
-        (manifest_id,),
-    )
-    drums = []
-    for row in rows:
-        drum = get_drum(store, int(row["drum_id"]))
-        drums.append(
-            {
-                **row,
-                **{
-                    k: drum[k]
-                    for k in (
-                        "code",
-                        "hazard_class",
-                        "status",
-                        "fill_tenths",
-                        "fill",
-                        "pickup_deadline_on",
-                    )
-                },
-            }
-        )
-    return drums
-
-
-def get_manifest(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "waste_manifests", ref)
-    if row is None:
-        raise NotFoundError(f"waste manifest not found: {ref}")
-    drums = _manifest_drums(store, int(row["id"]))
+def _decorate_manifest(
+    row: dict[str, Any], drums: list[dict[str, Any]]
+) -> dict[str, Any]:
     return {
         **row,
         "drums": drums,
@@ -478,6 +493,61 @@ def get_manifest(store: Store, ref: str | int) -> dict[str, Any]:
         "total_fill_tenths": sum(int(d["fill_tenths"]) for d in drums),
         "allocated_cents": sum(int(d["allocated_cents"] or 0) for d in drums),
     }
+
+
+def _decorate_manifests(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    links = grouped_rows(
+        store,
+        "waste_manifest_drums",
+        "manifest_id",
+        ids,
+        frozenset({"manifest_id"}),
+    )
+    drum_ids = [
+        int(link["drum_id"])
+        for manifest_links in links.values()
+        for link in manifest_links
+    ]
+    drum_rows = rows_by_id(store, "waste_drums", drum_ids)
+    decorated = {
+        int(drum["id"]): drum
+        for drum in _decorate_drums(store, list(drum_rows.values()))
+    }
+
+    def decorate_link(link: dict[str, Any]) -> dict[str, Any]:
+        drum = decorated[int(link["drum_id"])]
+        return {
+            **link,
+            **{
+                k: drum[k]
+                for k in (
+                    "code",
+                    "hazard_class",
+                    "status",
+                    "fill_tenths",
+                    "fill",
+                    "pickup_deadline_on",
+                )
+            },
+        }
+
+    return [
+        _decorate_manifest(
+            row,
+            [decorate_link(link) for link in links[int(row["id"])]],
+        )
+        for row in rows
+    ]
+
+
+def get_manifest(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "waste_manifests", ref)
+    if row is None:
+        raise NotFoundError(f"waste manifest not found: {ref}")
+    return _decorate_manifests(store, [row])[0]
 
 
 def list_manifests(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -488,11 +558,11 @@ def list_manifests(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, MANIFEST_STATUSES, "manifest status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM waste_manifests{where}"  # noqa: S608
+        f"SELECT * FROM waste_manifests{where}"  # noqa: S608
         " ORDER BY scheduled_on, id",
         tuple(params),
     )
-    return [get_manifest(store, int(row["id"])) for row in rows]
+    return _decorate_manifests(store, rows)
 
 
 def create_manifest(
@@ -666,10 +736,9 @@ def collect_manifest(
         _require_chemical_store_clearance(store, when)
         drums = manifest["drums"]
         for loaded in drums:
-            drum = get_drum(store, int(loaded["drum_id"]))
-            if drum["status"] != "sealed":
+            if loaded["status"] != "sealed":
                 raise TransitionError(
-                    f"drum {drum['code']} is {drum['status']}; the"
+                    f"drum {loaded['code']} is {loaded['status']}; the"
                     " manifest load changed since scheduling"
                 )
         total_fill = sum(int(d["fill_tenths"]) for d in drums)
@@ -811,11 +880,27 @@ def fill_alerts(store: Store) -> list[dict[str, Any]]:
 def cost_allocations(store: Store) -> list[dict[str, Any]]:
     """Disposal cost by contributor, from collected manifests."""
     by_member: dict[str, dict[str, Any]] = {}
-    for manifest in list_manifests(store):
-        if manifest["status"] not in ("collected", "disposed"):
-            continue
+    manifests = [
+        manifest
+        for manifest in list_manifests(store)
+        if manifest["status"] in ("collected", "disposed")
+    ]
+    drum_rows = rows_by_id(
+        store,
+        "waste_drums",
+        [
+            int(loaded["drum_id"])
+            for manifest in manifests
+            for loaded in manifest["drums"]
+        ],
+    )
+    drums = {
+        int(drum["id"]): drum
+        for drum in _decorate_drums(store, list(drum_rows.values()))
+    }
+    for manifest in manifests:
         for loaded in manifest["drums"]:
-            drum = get_drum(store, int(loaded["drum_id"]))
+            drum = drums[int(loaded["drum_id"])]
             allocated = int(loaded["allocated_cents"] or 0)
             fill = int(drum["fill_tenths"])
             for addition in drum["additions"]:

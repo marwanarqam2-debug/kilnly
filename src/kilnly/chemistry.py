@@ -46,7 +46,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     now_iso,
@@ -193,21 +193,46 @@ def add_profile(
     return get_profile(store, profile_id)
 
 
-def get_profile(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "oxide_profiles", ref)
-    if row is None:
-        raise NotFoundError(f"oxide profile not found: {ref}")
-    oxides = store.all(
-        "SELECT oxide, pct_tenths FROM oxide_profile_oxides"
-        " WHERE profile_id = ? ORDER BY pct_tenths DESC, oxide",
-        (row["id"],),
-    )
+def _decorate_profile(
+    row: dict[str, Any], oxides: list[dict[str, Any]]
+) -> dict[str, Any]:
     return {
         **row,
         "oxides": oxides,
         "total_tenths": sum(int(o["pct_tenths"]) for o in oxides)
         + int(row["loi_tenths"]),
     }
+
+
+def _decorate_profiles(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate many profiles with one grouped oxide lookup."""
+    grouped = grouped_rows(
+        store,
+        "oxide_profile_oxides",
+        "profile_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"profile_id"}),
+    )
+    decorated = []
+    for row in rows:
+        oxides = sorted(
+            (
+                {"oxide": o["oxide"], "pct_tenths": o["pct_tenths"]}
+                for o in grouped[int(row["id"])]
+            ),
+            key=lambda o: (-int(o["pct_tenths"]), str(o["oxide"])),
+        )
+        decorated.append(_decorate_profile(row, oxides))
+    return decorated
+
+
+def get_profile(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "oxide_profiles", ref)
+    if row is None:
+        raise NotFoundError(f"oxide profile not found: {ref}")
+    return _decorate_profiles(store, [row])[0]
 
 
 def list_profiles(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -218,10 +243,10 @@ def list_profiles(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, PROFILE_STATUSES, "profile status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM oxide_profiles{where} ORDER BY material_key",  # noqa: S608
+        f"SELECT * FROM oxide_profiles{where} ORDER BY material_key",  # noqa: S608
         tuple(params),
     )
-    return [get_profile(store, int(row["id"])) for row in rows]
+    return _decorate_profiles(store, rows)
 
 
 def retire_profile(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
@@ -486,31 +511,87 @@ def record_analysis(
     return get_analysis(store, analysis_id)
 
 
+def _decorate_analysis(
+    row: dict[str, Any],
+    glaze_code: Any,
+    oxides: list[dict[str, Any]],
+    stale: bool,
+) -> dict[str, Any]:
+    return {
+        **row,
+        "glaze_code": glaze_code,
+        "oxides": [{**o, "group": OXIDES[str(o["oxide"])][1]} for o in oxides],
+        "violations": [v for v in str(row["violations"]).split("\n") if v],
+        "warnings": [w for w in str(row["warnings"]).split("\n") if w],
+        "profile_codes": [c for c in str(row["profile_codes"]).split(",") if c],
+        "stale": stale,
+    }
+
+
+def _decorate_analyses(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate many analyses with batch lookups, not one round-trip each."""
+    glaze_rows = rows_by_id(store, "glazes", [int(row["glaze_id"]) for row in rows])
+    grouped = grouped_rows(
+        store,
+        "glaze_analysis_oxides",
+        "analysis_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"analysis_id"}),
+    )
+    codes = sorted(
+        {c for row in rows for c in str(row["profile_codes"]).split(",") if c}
+    )
+    profiles: dict[str, dict[str, Any]] = {}
+    if codes:
+        marks = ", ".join("?" for _ in codes)
+        profiles = {
+            str(profile["code"]): profile
+            for profile in store.all(
+                "SELECT code, status FROM oxide_profiles"  # noqa: S608
+                f" WHERE code IN ({marks})",
+                tuple(codes),
+            )
+        }
+        # lookup_code_or_id fell back to the id for a numeric code with
+        # no code match; keep that reachability in the batch path.
+        numeric = [c for c in codes if c not in profiles and c.isdigit()]
+        by_id = rows_by_id(store, "oxide_profiles", [int(c) for c in numeric])
+        for c in numeric:
+            if int(c) in by_id:
+                profiles[c] = by_id[int(c)]
+    decorated = []
+    for row in rows:
+        oxides = sorted(
+            (
+                {
+                    "oxide": o["oxide"],
+                    "weight_tenths": o["weight_tenths"],
+                    "umf_milli": o["umf_milli"],
+                }
+                for o in grouped[int(row["id"])]
+            ),
+            key=lambda o: -int(o["umf_milli"]),
+        )
+        stale = any(
+            profiles.get(c) is None or profiles[c]["status"] != "active"
+            for c in str(row["profile_codes"]).split(",")
+            if c
+        )
+        decorated.append(
+            _decorate_analysis(
+                row, glaze_rows[int(row["glaze_id"])]["code"], oxides, stale
+            )
+        )
+    return decorated
+
+
 def get_analysis(store: Store, analysis_id: int) -> dict[str, Any]:
     row = store.one("SELECT * FROM glaze_analyses WHERE id = ?", (analysis_id,))
     if row is None:
         raise NotFoundError(f"glaze analysis not found: {analysis_id}")
-    glaze = glazes.get_glaze(store, int(row["glaze_id"]))
-    oxides = store.all(
-        "SELECT oxide, weight_tenths, umf_milli FROM glaze_analysis_oxides"
-        " WHERE analysis_id = ? ORDER BY umf_milli DESC",
-        (analysis_id,),
-    )
-    codes = [c for c in str(row["profile_codes"]).split(",") if c]
-    stale = False
-    for code in codes:
-        profile = lookup_code_or_id(store, "oxide_profiles", code)
-        if profile is None or profile["status"] != "active":
-            stale = True
-    return {
-        **row,
-        "glaze_code": glaze["code"],
-        "oxides": [{**o, "group": OXIDES[str(o["oxide"])][1]} for o in oxides],
-        "violations": [v for v in str(row["violations"]).split("\n") if v],
-        "warnings": [w for w in str(row["warnings"]).split("\n") if w],
-        "profile_codes": codes,
-        "stale": stale,
-    }
+    return _decorate_analyses(store, [row])[0]
 
 
 def list_analyses(
@@ -526,10 +607,10 @@ def list_analyses(
         params.append(require_choice(verdict, VERDICTS, "analysis verdict"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM glaze_analyses{where} ORDER BY id",  # noqa: S608
+        f"SELECT * FROM glaze_analyses{where} ORDER BY id",  # noqa: S608
         tuple(params),
     )
-    return [get_analysis(store, int(row["id"])) for row in rows]
+    return _decorate_analyses(store, rows)
 
 
 def compare_analyses(store: Store, first_id: int, second_id: int) -> dict[str, Any]:

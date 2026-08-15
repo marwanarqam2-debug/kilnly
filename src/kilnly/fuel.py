@@ -30,7 +30,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id, update_row
 from .values import now_iso, parse_date, require_choice, require_code, require_range
 
 STATUSES = ("in_service", "empty", "retired")
@@ -45,11 +45,11 @@ def _events(store: Store, tank_id: int) -> list[dict[str, Any]]:
     )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    kiln = kilns.get_kiln(store, int(row["kiln_id"]))
+def _decorate(
+    row: dict[str, Any], kiln_code: Any, events: list[dict[str, Any]]
+) -> dict[str, Any]:
     capacity = int(row["capacity_tenths_kg"])
     level = int(row["level_tenths_kg"])
-    events = _events(store, int(row["id"]))
     readings = [e for e in events if e["kind"] == "reading"]
     hydro_due = None
     if row["last_hydro_on"]:
@@ -59,7 +59,7 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
         ).isoformat()
     return {
         **row,
-        "kiln_code": kiln["code"],
+        "kiln_code": kiln_code,
         "level_pct": round(100 * level / capacity) if capacity else 0,
         "hydro_due_on": hydro_due,
         "last_event_on": events[-1]["event_on"] if events else None,
@@ -68,11 +68,34 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    kiln_rows = rows_by_id(store, "kilns", [int(row["kiln_id"]) for row in rows])
+    events = grouped_rows(
+        store,
+        "fuel_events",
+        "tank_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"tank_id"}),
+    )
+    for group in events.values():
+        group.sort(key=lambda e: (str(e["event_on"]), int(e["id"])))
+    return [
+        _decorate(
+            row,
+            kiln_rows[int(row["kiln_id"])]["code"],
+            events[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_tank(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "fuel_tanks", ref)
     if row is None:
         raise NotFoundError(f"fuel tank not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def list_tanks(
@@ -88,10 +111,10 @@ def list_tanks(
         params.append(kilns.get_kiln(store, kiln_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM fuel_tanks{where} ORDER BY kiln_id, code",  # noqa: S608
+        f"SELECT * FROM fuel_tanks{where} ORDER BY kiln_id, code",  # noqa: S608
         tuple(params),
     )
-    return [get_tank(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def add_tank(
@@ -361,8 +384,18 @@ def fuel_attention(store: Store, *, on: str | date) -> list[dict[str, Any]]:
 
 def burn_report(store: Store) -> dict[str, Any]:
     tanks = []
-    for tank in list_tanks(store):
-        events = _events(store, int(tank["id"]))
+    listed = list_tanks(store)
+    grouped = grouped_rows(
+        store,
+        "fuel_events",
+        "tank_id",
+        [int(tank["id"]) for tank in listed],
+        frozenset({"tank_id"}),
+    )
+    for group in grouped.values():
+        group.sort(key=lambda e: (str(e["event_on"]), int(e["id"])))
+    for tank in listed:
+        events = grouped[int(tank["id"])]
         readings = [e for e in events if e["kind"] == "reading"]
         deliveries = [e for e in events if e["kind"] == "delivery"]
         consumed = sum(max(0, int(e["amount_tenths_kg"])) for e in readings)

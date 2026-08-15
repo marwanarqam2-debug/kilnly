@@ -33,7 +33,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, aggregates_by_parent, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code
 
 SHELF_SIZES = ("small", "standard", "large")
@@ -97,16 +97,31 @@ def add_shelf(
     return get_shelf(store, shelf_id)
 
 
+def _decorate_shelf(row: dict[str, Any], live: dict[str, Any] | None) -> dict[str, Any]:
+    return {**row, "live_rentals": int(live["n"]) if live else 0}
+
+
+def _decorate_shelf_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    live = aggregates_by_parent(
+        store,
+        "shelf_rentals",
+        "shelf_id",
+        {"n": "COUNT(*)"},
+        [int(row["id"]) for row in rows],
+        allowed_columns=frozenset({"shelf_id"}),
+        where="status = ?",
+        params=("active",),
+    )
+    return [_decorate_shelf(row, live.get(int(row["id"]))) for row in rows]
+
+
 def get_shelf(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "shelves", ref)
     if row is None:
         raise NotFoundError(f"shelf not found: {ref}")
-    live = store.one(
-        "SELECT COUNT(*) AS n FROM shelf_rentals"
-        " WHERE shelf_id = ? AND status = 'active'",
-        (row["id"],),
-    )
-    return {**row, "live_rentals": int(live["n"]) if live else 0}
+    return _decorate_shelf_rows(store, [row])[0]
 
 
 def list_shelves(
@@ -122,10 +137,10 @@ def list_shelves(
         params.append(require_choice(size, SHELF_SIZES, "shelf size"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM shelves{where} ORDER BY location, code",  # noqa: S608
+        f"SELECT * FROM shelves{where} ORDER BY location, code",  # noqa: S608
         tuple(params),
     )
-    return [get_shelf(store, int(row["id"])) for row in rows]
+    return _decorate_shelf_rows(store, rows)
 
 
 def change_shelf_status(
@@ -150,24 +165,18 @@ def change_shelf_status(
 
 
 # ------------------------------------------------------------------- rentals
-def _rental_row(store: Store, rental_id: int) -> dict[str, Any]:
-    row = store.one("SELECT * FROM shelf_rentals WHERE id = ?", (rental_id,))
-    if row is None:
-        raise NotFoundError(f"shelf rental not found: {rental_id}")
-    shelf = get_shelf(store, int(row["shelf_id"]))
-    member = members.get_member(store, int(row["member_id"]))
-    stored = store.all(
-        "SELECT sp.piece_id, p.code AS piece_code, sp.assigned_on"
-        " FROM shelf_pieces sp JOIN pieces p ON p.id = sp.piece_id"
-        " WHERE sp.rental_id = ? AND sp.removed_on IS NULL ORDER BY p.code",
-        (rental_id,),
-    )
+def _decorate_rental(
+    row: dict[str, Any],
+    shelf: dict[str, Any],
+    member_code: Any,
+    stored: list[dict[str, Any]],
+) -> dict[str, Any]:
     starts = parse_date(str(row["starts_on"]))
     ends = parse_date(str(row["ends_on"]))
     return {
         **row,
         "shelf_code": shelf["code"],
-        "member_code": member["code"],
+        "member_code": member_code,
         "days": (ends - starts).days,
         "stored_pieces": stored,
         "stored_count": len(stored),
@@ -175,8 +184,43 @@ def _rental_row(store: Store, rental_id: int) -> dict[str, Any]:
     }
 
 
+def _decorate_rental_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    shelf_rows = rows_by_id(store, "shelves", [int(row["shelf_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    stored: dict[int, list[dict[str, Any]]] = {int(row["id"]): [] for row in rows}
+    if rows:
+        ids = [int(row["id"]) for row in rows]
+        marks = ", ".join("?" for _ in ids)
+        # Stored pieces read in piece-code order, as the per-rental
+        # query did; grouping keeps that order within each rental.
+        for entry in store.all(
+            "SELECT sp.rental_id, sp.piece_id, p.code AS piece_code,"  # noqa: S608
+            " sp.assigned_on FROM shelf_pieces sp"
+            " JOIN pieces p ON p.id = sp.piece_id"
+            f" WHERE sp.rental_id IN ({marks}) AND sp.removed_on IS NULL"
+            " ORDER BY p.code",
+            tuple(ids),
+        ):
+            rental_id = int(entry.pop("rental_id"))
+            stored[rental_id].append(entry)
+    return [
+        _decorate_rental(
+            row,
+            shelf_rows[int(row["shelf_id"])],
+            member_rows[int(row["member_id"])]["code"],
+            stored[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_rental(store: Store, rental_id: int) -> dict[str, Any]:
-    return _rental_row(store, rental_id)
+    row = store.one("SELECT * FROM shelf_rentals WHERE id = ?", (rental_id,))
+    if row is None:
+        raise NotFoundError(f"shelf rental not found: {rental_id}")
+    return _decorate_rental_rows(store, [row])[0]
 
 
 def add_rental(
@@ -266,11 +310,11 @@ def list_rentals(
         params.append(get_shelf(store, shelf_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM shelf_rentals{where}"  # noqa: S608
+        f"SELECT * FROM shelf_rentals{where}"  # noqa: S608
         " ORDER BY starts_on, id",
         tuple(params),
     )
-    return [get_rental(store, int(row["id"])) for row in rows]
+    return _decorate_rental_rows(store, rows)
 
 
 def renew_rental(

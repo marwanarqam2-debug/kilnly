@@ -31,7 +31,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id, update_row
 from .values import now_iso, parse_date, require_choice, require_code, require_range
 
 MATERIALS = ("plaster", "wood", "plastic", "fibreboard", "canvas_board")
@@ -64,12 +64,12 @@ def _latest_inspection(store: Store, bat_id: int) -> dict[str, Any] | None:
     )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    live = _live_assignment(store, int(row["id"]))
-    latest = _latest_inspection(store, int(row["id"]))
-    piece_code = None
-    if live is not None:
-        piece_code = pieces.get_piece(store, int(live["piece_id"]))["code"]
+def _decorate(
+    row: dict[str, Any],
+    live: dict[str, Any] | None,
+    latest: dict[str, Any] | None,
+    piece_code: Any,
+) -> dict[str, Any]:
     return {
         **row,
         "current_piece_code": piece_code,
@@ -80,11 +80,54 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    ids = [int(row["id"]) for row in rows]
+    assignments = grouped_rows(
+        store, "bat_assignments", "bat_id", ids, frozenset({"bat_id"})
+    )
+    inspections = grouped_rows(
+        store, "bat_inspections", "bat_id", ids, frozenset({"bat_id"})
+    )
+    live_by_bat: dict[int, dict[str, Any] | None] = {}
+    latest_by_bat: dict[int, dict[str, Any] | None] = {}
+    for bat_id in ids:
+        live = [a for a in assignments[bat_id] if a["released_on"] is None]
+        # grouped_rows orders by id, so the last live row is the
+        # ORDER BY id DESC LIMIT 1 row _live_assignment returns.
+        live_by_bat[bat_id] = live[-1] if live else None
+        seen = inspections[bat_id]
+        latest_by_bat[bat_id] = (
+            max(seen, key=lambda i: (str(i["inspected_on"]), int(i["id"])))
+            if seen
+            else None
+        )
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(live["piece_id"]) for live in live_by_bat.values() if live],
+    )
+    return [
+        _decorate(
+            row,
+            live_by_bat[int(row["id"])],
+            latest_by_bat[int(row["id"])],
+            (
+                piece_rows[int(live_by_bat[int(row["id"])]["piece_id"])]["code"]  # type: ignore[index]
+                if live_by_bat[int(row["id"])]
+                else None
+            ),
+        )
+        for row in rows
+    ]
+
+
 def get_bat(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "ware_bats", ref)
     if row is None:
         raise NotFoundError(f"bat not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def list_bats(
@@ -100,10 +143,10 @@ def list_bats(
         params.append(require_choice(material, MATERIALS, "bat material"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM ware_bats{where} ORDER BY material, diameter_mm, code",  # noqa: S608
+        f"SELECT * FROM ware_bats{where} ORDER BY material, diameter_mm, code",  # noqa: S608
         tuple(params),
     )
-    return [get_bat(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def add_bat(

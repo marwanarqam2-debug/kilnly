@@ -46,7 +46,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -92,35 +92,20 @@ def live_plan_for_piece(store: Store, piece_id: int) -> dict[str, Any] | None:
     )
 
 
-def _installments(store: Store, plan_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM layaway_installments WHERE plan_id = ?" " ORDER BY seq",
-        (plan_id,),
-    )
-    for row in rows:
-        row["remaining_cents"] = int(row["amount_cents"]) - int(row["paid_cents"])
-        row["late_fee_remaining_cents"] = int(row["late_fee_cents"]) - int(
-            row["late_fee_paid_cents"]
-        )
-    return rows
-
-
-def get_plan(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "layaway_plans", ref)
-    if row is None:
-        raise NotFoundError(f"layaway plan not found: {ref}")
-    installments = _installments(store, int(row["id"]))
-    payments = store.all(
-        "SELECT * FROM layaway_payments WHERE plan_id = ? ORDER BY id",
-        (row["id"],),
-    )
-    invoice = billing.charge_invoice(store, "layaway_deposit", int(row["id"]))
+def _decorate_plan(
+    row: dict[str, Any],
+    piece_code: Any,
+    member_code: Any,
+    installments: list[dict[str, Any]],
+    payments: list[dict[str, Any]],
+    invoice: dict[str, Any] | None,
+) -> dict[str, Any]:
     paid_installments = sum(int(i["paid_cents"]) for i in installments)
     fees_paid = sum(int(i["late_fee_paid_cents"]) for i in installments)
     return {
         **row,
-        "piece_code": pieces.get_piece(store, int(row["piece_id"]))["code"],
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
+        "piece_code": piece_code,
+        "member_code": member_code,
         "installments": installments,
         "payments": payments,
         "invoice_id": int(invoice["id"]) if invoice else None,
@@ -138,6 +123,57 @@ def get_plan(store: Store, ref: str | int) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    installments = grouped_rows(
+        store,
+        "layaway_installments",
+        "plan_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"plan_id"}),
+    )
+    for group in installments.values():
+        group.sort(key=lambda i: int(i["seq"]))
+        for installment in group:
+            installment["remaining_cents"] = int(installment["amount_cents"]) - int(
+                installment["paid_cents"]
+            )
+            installment["late_fee_remaining_cents"] = int(
+                installment["late_fee_cents"]
+            ) - int(installment["late_fee_paid_cents"])
+    payments = grouped_rows(
+        store,
+        "layaway_payments",
+        "plan_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"plan_id"}),
+    )
+    invoices = billing.charge_invoices(
+        store, "layaway_deposit", [int(row["id"]) for row in rows]
+    )
+    return [
+        _decorate_plan(
+            row,
+            piece_rows[int(row["piece_id"])]["code"],
+            member_rows[int(row["member_id"])]["code"],
+            installments[int(row["id"])],
+            payments[int(row["id"])],
+            invoices[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
+def get_plan(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "layaway_plans", ref)
+    if row is None:
+        raise NotFoundError(f"layaway plan not found: {ref}")
+    return _decorate_rows(store, [row])[0]
+
+
 def list_plans(
     store: Store, *, status: str = "", member_ref: str = ""
 ) -> list[dict[str, Any]]:
@@ -151,10 +187,10 @@ def list_plans(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM layaway_plans{where} ORDER BY started_on, id",  # noqa: S608
+        f"SELECT * FROM layaway_plans{where} ORDER BY started_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_plan(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _check_piece_available(store: Store, piece: dict[str, Any]) -> None:

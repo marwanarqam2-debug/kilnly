@@ -36,7 +36,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, lookup_code_or_id, rows_by_id, update_row
 from .values import now_iso, parse_date, require_choice, require_code, require_range
 
 STATUSES = ("planned", "throwing", "trimming", "complete", "abandoned")
@@ -46,15 +46,15 @@ LOW_YIELD_PCT = 70
 _RUN_COLUMNS = frozenset({"status", "completed_on", "note"})
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    member = members.get_member(store, int(row["member_id"]))
-    clay = clays.get_clay(store, int(row["clay_id"]))
+def _decorate(
+    row: dict[str, Any], member_code: Any, clay: dict[str, Any]
+) -> dict[str, Any]:
     shrinkage = int(clay["shrinkage_tenths"])  # tenths of a percent
     # Wet size = fired size / (1 - shrinkage), rounded to whole mm/g.
     divisor = 1000 - shrinkage
     return {
         **row,
-        "member_code": member["code"],
+        "member_code": member_code,
         "clay_code": clay["code"],
         "shrinkage_tenths": shrinkage,
         "wet_height_mm": round(int(row["target_height_mm"]) * 1000 / divisor),
@@ -63,11 +63,24 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    return [
+        _decorate(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            clay_rows[int(row["clay_id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_run(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "production_runs", ref)
     if row is None:
         raise NotFoundError(f"production run not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def list_runs(
@@ -83,10 +96,10 @@ def list_runs(
         params.append(members.get_member(store, member_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM production_runs{where} ORDER BY started_on, code",  # noqa: S608
+        f"SELECT * FROM production_runs{where} ORDER BY started_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_run(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def add_run(

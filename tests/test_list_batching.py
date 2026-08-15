@@ -10,36 +10,55 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from helpers import ACTOR, make_store, seed_clay, seed_glaze, seed_member
+import pytest
+from helpers import (
+    ACTOR,
+    make_store,
+    seed_bisque_schedule,
+    seed_clay,
+    seed_drying_piece,
+    seed_glaze,
+    seed_kiln,
+    seed_member,
+)
 
 from kilnly import (
     ashwash,
     ballmill,
+    bats,
     billing,
     blunger,
     bookings,
     chucks,
     claytrap,
     commissions,
+    credits,
     dampboxes,
+    decals,
     filterpress,
+    firings,
     forms,
+    fuel,
     furniture,
     glazes,
     grog,
     kilns,
     kilnwash,
+    loads,
     periods,
     pieces,
     pitfire,
     pugmill,
+    safety,
     saggar,
     schedules,
     slabroller,
     spraybooth,
     wedging,
+    wildclay,
 )
-from kilnly.store import Store
+from kilnly.errors import KilnlyError
+from kilnly.store import Store, aggregates_by_parent
 
 
 def count_selects(store: Store, call: Callable[[], Any]) -> tuple[Any, int]:
@@ -417,3 +436,250 @@ def test_equipment_and_batch_lists_batch_their_aggregates() -> None:
     assert roller["runs"] == 0
     assert roller["services"] == 0
     assert roller["last_service"] is None
+
+
+def test_aggregates_by_parent_groups_and_omits_childless_parents() -> None:
+    store = make_store()
+    seed_member(store)
+    first = billing.create_invoice(store, ACTOR, member_ref="M1")
+    second = billing.create_invoice(store, ACTOR, member_ref="M1")
+    third = billing.create_invoice(store, ACTOR, member_ref="M1")
+    for amount in (1000, 2500):
+        billing.add_line(
+            store,
+            ACTOR,
+            invoice_id=int(first["id"]),
+            description="fees",
+            amount_cents=amount,
+        )
+    billing.add_line(
+        store,
+        ACTOR,
+        invoice_id=int(second["id"]),
+        description="fees",
+        amount_cents=700,
+    )
+    ids = [int(first["id"]), int(second["id"]), int(third["id"])]
+    grouped = aggregates_by_parent(
+        store,
+        "invoice_lines",
+        "invoice_id",
+        {"lines": "COUNT(*)", "total": "COALESCE(SUM(amount_cents), 0)"},
+        ids,
+        allowed_columns=frozenset({"invoice_id"}),
+    )
+    assert grouped[int(first["id"])]["lines"] == 2
+    assert grouped[int(first["id"])]["total"] == 3500
+    assert grouped[int(second["id"])]["total"] == 700
+    # A parent with no child rows has no group; callers use .get().
+    assert int(third["id"]) not in grouped
+    # The where/params filter binds values, never interpolates them.
+    filtered = aggregates_by_parent(
+        store,
+        "invoice_lines",
+        "invoice_id",
+        {"total": "COALESCE(SUM(amount_cents), 0)"},
+        ids,
+        allowed_columns=frozenset({"invoice_id"}),
+        where="amount_cents > ?",
+        params=(900,),
+    )
+    assert filtered[int(first["id"])]["total"] == 3500
+    assert int(second["id"]) not in filtered
+    # Empty input never queries.
+    assert (
+        aggregates_by_parent(
+            store,
+            "invoice_lines",
+            "invoice_id",
+            {"lines": "COUNT(*)"},
+            [],
+            allowed_columns=frozenset({"invoice_id"}),
+        )
+        == {}
+    )
+
+
+def test_aggregates_by_parent_rejects_non_allowlisted_sql() -> None:
+    store = make_store()
+    cases: list[dict[str, Any]] = [
+        {"table": "invoice_lines; DROP TABLE invoices"},
+        {"table": "not_a_table"},
+        {"parent_column": "amount_cents"},
+        {"select_expressions": {}},
+        {"select_expressions": {"Bad Alias": "COUNT(*)"}},
+        {"select_expressions": {"invoice_id": "COUNT(*)"}},
+        {"select_expressions": {"n": "COUNT(*); DROP TABLE invoices"}},
+        {"select_expressions": {"n": "(SELECT COUNT(*) FROM invoices)"}},
+        {"select_expressions": {"n": "SUM(amount_cents) -- comment"}},
+        {"select_expressions": {"n": "SUM(?)"}},
+        {"where": "amount_cents > ?"},  # placeholder without a param
+        {"where": "amount_cents > 1; DROP TABLE invoices"},
+    ]
+    for overrides in cases:
+        call: dict[str, Any] = {
+            "table": "invoice_lines",
+            "parent_column": "invoice_id",
+            "select_expressions": {"n": "COUNT(*)"},
+            "ids": [1],
+            "allowed_columns": frozenset({"invoice_id"}),
+        }
+        call.update(overrides)
+        with pytest.raises(KilnlyError):
+            aggregates_by_parent(store, **call)
+
+
+def test_charge_invoices_batches_and_matches_charge_invoice() -> None:
+    store = make_store()
+    seed_member(store)
+    packs = [
+        credits.buy_pack(
+            store,
+            ACTOR,
+            code=f"PACK{index}",
+            member_ref="M1",
+            face_cents=10000,
+            price_cents=9000,
+            on="2026-04-01",
+        )
+        for index in range(4)
+    ]
+    ids = [int(pack["id"]) for pack in packs] + [999999]
+    batched, selects = count_selects(
+        store, lambda: billing.charge_invoices(store, "credit_pack", ids)
+    )
+    assert selects <= 5
+    for pack in packs:
+        single = billing.charge_invoice(store, "credit_pack", int(pack["id"]))
+        assert batched[int(pack["id"])] == single
+    assert batched[999999] is None
+    assert billing.charge_invoices(store, "credit_pack", []) == {}
+
+
+def test_list_firings_and_loads_batch_their_decoration() -> None:
+    store = make_store()
+    seed_member(store)
+    seed_clay(store)
+    seed_bisque_schedule(store)
+    for index in range(8):
+        # One kiln per firing: a kiln cannot run two firings at once.
+        seed_kiln(store, code=f"K{index}")
+        seed_drying_piece(store, code=f"P{index}")
+        loads.add_load(
+            store,
+            ACTOR,
+            code=f"L{index}",
+            kiln_ref=f"K{index}",
+            schedule_ref="BISQUE04",
+        )
+        loads.add_piece(
+            store, ACTOR, f"L{index}", piece_ref=f"P{index}", on="2026-03-06"
+        )
+        loads.mark_ready(store, ACTOR, f"L{index}")
+        firings.start_firing(
+            store,
+            ACTOR,
+            code=f"F{index}",
+            load_ref=f"L{index}",
+            started_on="2026-03-07",
+        )
+    rows, selects = count_selects(store, lambda: loads.list_loads(store))
+    assert len(rows) == 8
+    assert all(row["piece_count"] == 1 for row in rows)
+    assert all(len(row["items"]) == 1 for row in rows)
+    assert selects <= 8, selects
+    rows, selects = count_selects(store, lambda: firings.list_firings(store))
+    assert len(rows) == 8
+    assert [row["kiln_code"] for row in rows] == [f"K{i}" for i in range(8)]
+    assert all(row["piece_count"] == 1 for row in rows)
+    assert all(row["faults"] == [] for row in rows)
+    assert selects <= 8, selects
+
+
+def test_list_packs_and_chemicals_batch_their_decoration() -> None:
+    store = make_store()
+    seed_member(store)
+    for index in range(8):
+        credits.buy_pack(
+            store,
+            ACTOR,
+            code=f"PACK{index}",
+            member_ref="M1",
+            face_cents=10000,
+            price_cents=9000,
+            on="2026-04-01",
+        )
+        safety.add_chemical(
+            store,
+            ACTOR,
+            code=f"CHEM{index}",
+            name=f"Chemical {index}",
+            hazard="toxic",
+            ppe="respirator and gloves",
+            sds_filed_on="2026-01-01",
+            sds_expires_on="2027-01-01",
+            max_quantity_grams=500,
+        )
+    rows, selects = count_selects(store, lambda: credits.list_packs(store))
+    assert len(rows) == 8
+    assert all(row["member_code"] == "M1" for row in rows)
+    assert all(row["balance_cents"] == 10000 for row in rows)
+    assert selects <= 8, selects
+    rows, selects = count_selects(
+        store, lambda: safety.list_chemicals(store, on="2026-06-01")
+    )
+    assert len(rows) == 8
+    assert selects <= 8, selects
+
+
+def test_equipment_and_stock_lists_batch_their_decoration() -> None:
+    store = make_store()
+    seed_member(store)
+    seed_kiln(store, "G1", name="Gas kiln", fuel="gas", power_watts=0)
+    for index in range(8):
+        bats.add_bat(
+            store,
+            ACTOR,
+            code=f"B{index}",
+            material="plaster",
+            diameter_mm=300,
+            acquired_on="2026-01-10",
+        )
+        decals.add_decal(
+            store,
+            ACTOR,
+            code=f"D{index}",
+            name="Blue floral",
+            motifs_per_sheet=12,
+            sheets_on_hand=2,
+            food_safe=True,
+        )
+        fuel.add_tank(
+            store,
+            ACTOR,
+            code=f"T{index}",
+            kiln_ref="G1",
+            capacity_tenths_kg=1000,
+            level_tenths_kg=800,
+            installed_on="2026-01-10",
+            last_hydro_on="2025-06-01",
+        )
+        wildclay.add_batch(
+            store,
+            ACTOR,
+            code=f"W{index}",
+            source_name="Riverbank cut",
+            collector_ref="M1",
+            collected_on="2026-03-01",
+            permission_expires_on="2026-06-01",
+            raw_tenths_kg=1000,
+        )
+    for call in (
+        lambda: bats.list_bats(store),
+        lambda: decals.list_decals(store),
+        lambda: fuel.list_tanks(store),
+        lambda: wildclay.list_batches(store),
+    ):
+        rows, selects = count_selects(store, call)
+        assert len(rows) == 8
+        assert selects <= 8, (call, selects)

@@ -55,7 +55,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     format_tenths,
@@ -138,27 +138,20 @@ def _decorate_point(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _points(store: Store, experiment_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM blend_points WHERE experiment_id = ? ORDER BY id",
-        (experiment_id,),
-    )
-    return [_decorate_point(row) for row in rows]
-
-
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    points = _points(store, int(row["id"]))
+def _decorate(
+    row: dict[str, Any],
+    points: list[dict[str, Any]],
+    base_code: Any,
+    clay_code: Any,
+) -> dict[str, Any]:
     assessed = [p for p in points if p["rating"] is not None]
     best = None
     if assessed:
         best = max(assessed, key=lambda p: (int(p["rating"]), -int(p["id"])))
-    base_code = None
-    if row["base_glaze_id"] is not None:
-        base_code = glazes.get_glaze(store, int(row["base_glaze_id"]))["code"]
     return {
         **row,
         "base_glaze_code": base_code,
-        "clay_code": clays.get_clay(store, int(row["clay_id"]))["code"],
+        "clay_code": clay_code,
         "points": points,
         "point_count": len(points),
         "assessed_count": len(assessed),
@@ -167,11 +160,39 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    ids = [int(row["id"]) for row in rows]
+    point_rows = grouped_rows(
+        store, "blend_points", "experiment_id", ids, frozenset({"experiment_id"})
+    )
+    glaze_rows = rows_by_id(
+        store,
+        "glazes",
+        [int(row["base_glaze_id"]) for row in rows if row["base_glaze_id"] is not None],
+    )
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    return [
+        _decorate(
+            row,
+            [_decorate_point(p) for p in point_rows[int(row["id"])]],
+            (
+                glaze_rows[int(row["base_glaze_id"])]["code"]
+                if row["base_glaze_id"] is not None
+                else None
+            ),
+            clay_rows[int(row["clay_id"])]["code"],
+        )
+        for row in rows
+    ]
+
+
 def get_experiment(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "blend_experiments", ref)
     if row is None:
         raise NotFoundError(f"blend experiment not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def add_experiment(
@@ -324,10 +345,10 @@ def list_experiments(
         params.append(require_choice(kind, KINDS, "blend kind"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM blend_experiments{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM blend_experiments{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_experiment(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _transition(

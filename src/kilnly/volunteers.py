@@ -40,7 +40,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     format_time,
     now_iso,
@@ -72,50 +78,77 @@ CREDIT_VALID_DAYS = 180
 DEFAULT_RATE_CENTS = 1000  # $10 of studio credit per hour
 
 
-def _ledger(store: Store, volunteer_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM volunteer_credit_ledger WHERE volunteer_id = ?" " ORDER BY id",
-        (volunteer_id,),
+def _decorate_volunteer(
+    row: dict[str, Any],
+    member_code: Any,
+    signups: list[dict[str, Any]],
+    ledger: list[dict[str, Any]],
+    balance: dict[str, Any] | None,
+) -> dict[str, Any]:
+    completed = [s for s in signups if s["status"] == "completed"]
+    return {
+        **row,
+        "member_code": member_code,
+        "skills": [s for s in str(row["skills"]).split(",") if s],
+        "signups": signups,
+        "ledger": ledger,
+        "credit_balance_cents": int((balance or {}).get("total") or 0),
+        "hours_minutes": sum(int(s["actual_minutes"]) for s in completed),
+        "shifts_completed": len(completed),
+        "no_shows": sum(1 for s in signups if s["status"] == "no_show"),
+    }
+
+
+def _decorate_volunteers(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(r["member_id"]) for r in rows])
+    signups: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if ids:
+        marks = ", ".join("?" for _ in ids)
+        for signup in store.all(
+            "SELECT s.*, sh.code AS shift_code, sh.role, sh.shift_on,"  # noqa: S608
+            " sh.start_minutes, sh.duration_minutes"
+            " FROM volunteer_signups s"
+            " JOIN volunteer_shifts sh ON sh.id = s.shift_id"
+            f" WHERE s.volunteer_id IN ({marks})"
+            " ORDER BY sh.shift_on, sh.start_minutes",
+            tuple(ids),
+        ):
+            signups[int(signup["volunteer_id"])].append(signup)
+    ledger = grouped_rows(
+        store,
+        "volunteer_credit_ledger",
+        "volunteer_id",
+        ids,
+        frozenset({"volunteer_id"}),
     )
-
-
-def _balance(store: Store, volunteer_id: int) -> int:
-    row = store.one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS total"
-        " FROM volunteer_credit_ledger WHERE volunteer_id = ?",
-        (volunteer_id,),
+    balances = aggregates_by_parent(
+        store,
+        "volunteer_credit_ledger",
+        "volunteer_id",
+        {"total": "COALESCE(SUM(amount_cents), 0)"},
+        ids,
+        allowed_columns=frozenset({"volunteer_id"}),
     )
-    return int(row["total"]) if row else 0
-
-
-def _signups(store: Store, volunteer_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT s.*, sh.code AS shift_code, sh.role, sh.shift_on,"
-        " sh.start_minutes, sh.duration_minutes"
-        " FROM volunteer_signups s"
-        " JOIN volunteer_shifts sh ON sh.id = s.shift_id"
-        " WHERE s.volunteer_id = ? ORDER BY sh.shift_on, sh.start_minutes",
-        (volunteer_id,),
-    )
+    return [
+        _decorate_volunteer(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            signups[int(row["id"])],
+            ledger[int(row["id"])],
+            balances.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def get_volunteer(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "volunteers", ref)
     if row is None:
         raise NotFoundError(f"volunteer not found: {ref}")
-    signups = _signups(store, int(row["id"]))
-    completed = [s for s in signups if s["status"] == "completed"]
-    return {
-        **row,
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
-        "skills": [s for s in str(row["skills"]).split(",") if s],
-        "signups": signups,
-        "ledger": _ledger(store, int(row["id"])),
-        "credit_balance_cents": _balance(store, int(row["id"])),
-        "hours_minutes": sum(int(s["actual_minutes"]) for s in completed),
-        "shifts_completed": len(completed),
-        "no_shows": sum(1 for s in signups if s["status"] == "no_show"),
-    }
+    return _decorate_volunteers(store, [row])[0]
 
 
 def list_volunteers(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -126,10 +159,10 @@ def list_volunteers(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, VOLUNTEER_STATUSES, "volunteer status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM volunteers{where} ORDER BY id",  # noqa: S608
+        f"SELECT * FROM volunteers{where} ORDER BY id",  # noqa: S608
         tuple(params),
     )
-    return [get_volunteer(store, int(row["id"])) for row in rows]
+    return _decorate_volunteers(store, rows)
 
 
 def _has_live_cert(store: Store, member_id: int, on: date) -> bool:
@@ -228,20 +261,9 @@ def change_status(
     return get_volunteer(store, ref)
 
 
-def _shift_signups(store: Store, shift_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT s.*, v.code AS volunteer_code FROM volunteer_signups s"
-        " JOIN volunteers v ON v.id = s.volunteer_id"
-        " WHERE s.shift_id = ? ORDER BY s.id",
-        (shift_id,),
-    )
-
-
-def get_shift(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "volunteer_shifts", ref)
-    if row is None:
-        raise NotFoundError(f"shift not found: {ref}")
-    signups = _shift_signups(store, int(row["id"]))
+def _decorate_shift(
+    row: dict[str, Any], signups: list[dict[str, Any]]
+) -> dict[str, Any]:
     live = [s for s in signups if s["status"] in ("signed_up", "completed")]
     return {
         **row,
@@ -254,6 +276,29 @@ def get_shift(store: Store, ref: str | int) -> dict[str, Any]:
         "open_slots": max(0, int(row["slots"]) - len(live)),
         "credit_earned_cents": sum(int(s["credit_cents"]) for s in signups),
     }
+
+
+def _decorate_shifts(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    signups: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if ids:
+        marks = ", ".join("?" for _ in ids)
+        for signup in store.all(
+            "SELECT s.*, v.code AS volunteer_code"  # noqa: S608
+            " FROM volunteer_signups s"
+            " JOIN volunteers v ON v.id = s.volunteer_id"
+            f" WHERE s.shift_id IN ({marks}) ORDER BY s.id",
+            tuple(ids),
+        ):
+            signups[int(signup["shift_id"])].append(signup)
+    return [_decorate_shift(row, signups[int(row["id"])]) for row in rows]
+
+
+def get_shift(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "volunteer_shifts", ref)
+    if row is None:
+        raise NotFoundError(f"shift not found: {ref}")
+    return _decorate_shifts(store, [row])[0]
 
 
 def list_shifts(
@@ -269,11 +314,11 @@ def list_shifts(
         params.append(require_choice(role, ROLES, "shift role"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM volunteer_shifts{where}"  # noqa: S608
+        f"SELECT * FROM volunteer_shifts{where}"  # noqa: S608
         " ORDER BY shift_on, start_minutes",
         tuple(params),
     )
-    return [get_shift(store, int(row["id"])) for row in rows]
+    return _decorate_shifts(store, rows)
 
 
 def post_shift(

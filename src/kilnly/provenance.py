@@ -48,7 +48,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -68,19 +68,54 @@ REISSUE_FEE_CENTS = 2500
 MIN_PHOTOS = 2
 
 
-def _events(store: Store, record_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM provenance_events WHERE record_id = ?" " ORDER BY on_date, id",
-        (record_id,),
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate record rows, batch-fetching pieces, makers, children."""
+    ids = [int(row["id"]) for row in rows]
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    maker_rows = rows_by_id(store, "members", [int(row["maker_id"]) for row in rows])
+    events_by_record = grouped_rows(
+        store, "provenance_events", "record_id", ids, frozenset({"record_id"})
     )
-
-
-def _appraisals(store: Store, record_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM provenance_appraisals WHERE record_id = ?"
-        " ORDER BY appraised_on, id",
-        (record_id,),
+    appraisals_by_record = grouped_rows(
+        store,
+        "provenance_appraisals",
+        "record_id",
+        ids,
+        frozenset({"record_id"}),
     )
+    decorated = []
+    for row in rows:
+        # grouped_rows orders by id; children were ordered date, then id.
+        events = sorted(
+            events_by_record[int(row["id"])],
+            key=lambda event: (str(event["on_date"]), int(event["id"])),
+        )
+        appraisals = sorted(
+            appraisals_by_record[int(row["id"])],
+            key=lambda appraisal: (
+                str(appraisal["appraised_on"]),
+                int(appraisal["id"]),
+            ),
+        )
+        piece = piece_rows[int(row["piece_id"])]
+        latest = appraisals[-1] if appraisals else None
+        decorated.append(
+            {
+                **row,
+                "piece_code": piece["code"],
+                "piece_status": piece["status"],
+                "maker_code": maker_rows[int(row["maker_id"])]["code"],
+                "events": events,
+                "appraisals": appraisals,
+                "transfers": [e for e in events if e["kind"] in TRANSFER_KINDS],
+                "on_loan": bool(row["loan_to"]),
+                "latest_appraisal_cents": (
+                    int(latest["value_cents"]) if latest else None
+                ),
+                "insured_value_cents": int(latest["value_cents"]) if latest else 0,
+            }
+        )
+    return decorated
 
 
 def get_record(store: Store, ref: str | int) -> dict[str, Any]:
@@ -93,22 +128,7 @@ def get_record(store: Store, ref: str | int) -> dict[str, Any]:
         )
     if row is None:
         raise NotFoundError(f"provenance record not found: {ref}")
-    events = _events(store, int(row["id"]))
-    appraisals = _appraisals(store, int(row["id"]))
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    latest = appraisals[-1] if appraisals else None
-    return {
-        **row,
-        "piece_code": piece["code"],
-        "piece_status": piece["status"],
-        "maker_code": members.get_member(store, int(row["maker_id"]))["code"],
-        "events": events,
-        "appraisals": appraisals,
-        "transfers": [e for e in events if e["kind"] in TRANSFER_KINDS],
-        "on_loan": bool(row["loan_to"]),
-        "latest_appraisal_cents": (int(latest["value_cents"]) if latest else None),
-        "insured_value_cents": int(latest["value_cents"]) if latest else 0,
-    }
+    return _decorate_rows(store, [row])[0]
 
 
 def list_records(
@@ -131,10 +151,10 @@ def list_records(
         params.append(require_text(owner, "owner name"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM provenance_records{where} ORDER BY id",  # noqa: S608
+        f"SELECT * FROM provenance_records{where} ORDER BY id",  # noqa: S608
         tuple(params),
     )
-    return [get_record(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _event(

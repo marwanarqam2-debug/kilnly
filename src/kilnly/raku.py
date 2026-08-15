@@ -31,7 +31,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import (
+    Store,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+    update_row,
+)
 from .values import now_iso, parse_date, require_choice, require_code, require_range
 
 STATUSES = ("planned", "firing", "reducing", "cooling", "completed", "cancelled")
@@ -60,30 +66,47 @@ def _entries(store: Store, session_id: int) -> list[dict[str, Any]]:
     return rows
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    entries = _entries(store, int(row["id"]))
-    kiln = kilns.get_kiln(store, int(row["kiln_id"]))
-    lead = members.get_member(store, int(row["lead_member_id"]))
-    safety = members.get_member(store, int(row["safety_member_id"]))
-    successes = sum(1 for e in entries if e["outcome"] == "success")
-    return {
-        **row,
-        "kiln_code": kiln["code"],
-        "lead_code": lead["code"],
-        "safety_code": safety["code"],
-        "pieces": len(entries),
-        "pulled": sum(1 for e in entries if e["pull_temp_c"] is not None),
-        "successes": successes,
-        "bins_needed": -(-len(entries) // PIECES_PER_BIN) if entries else 0,
-        "fees_cents": len(entries) * int(row["fee_cents_per_piece"]),
-    }
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate session rows, batch-fetching kilns, members, entries."""
+    kiln_rows = rows_by_id(store, "kilns", [int(row["kiln_id"]) for row in rows])
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["lead_member_id"]) for row in rows]
+        + [int(row["safety_member_id"]) for row in rows],
+    )
+    entries_by_session = grouped_rows(
+        store,
+        "raku_pieces",
+        "session_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"session_id"}),
+    )
+    decorated = []
+    for row in rows:
+        entries = entries_by_session[int(row["id"])]
+        successes = sum(1 for e in entries if e["outcome"] == "success")
+        decorated.append(
+            {
+                **row,
+                "kiln_code": kiln_rows[int(row["kiln_id"])]["code"],
+                "lead_code": member_rows[int(row["lead_member_id"])]["code"],
+                "safety_code": member_rows[int(row["safety_member_id"])]["code"],
+                "pieces": len(entries),
+                "pulled": sum(1 for e in entries if e["pull_temp_c"] is not None),
+                "successes": successes,
+                "bins_needed": -(-len(entries) // PIECES_PER_BIN) if entries else 0,
+                "fees_cents": len(entries) * int(row["fee_cents_per_piece"]),
+            }
+        )
+    return decorated
 
 
 def get_session(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "raku_sessions", ref)
     if row is None:
         raise NotFoundError(f"raku session not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def list_sessions(
@@ -99,10 +122,10 @@ def list_sessions(
         params.append(kilns.get_kiln(store, kiln_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM raku_sessions{where} ORDER BY scheduled_on, code",  # noqa: S608
+        f"SELECT * FROM raku_sessions{where} ORDER BY scheduled_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_session(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def add_session(

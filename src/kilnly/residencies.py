@@ -44,7 +44,7 @@ from .errors import (
     conflict_or_validation,
 )
 from .layaway import add_months
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_code, require_range, require_text
 
 STATUSES = ("active", "paused", "completed", "ended")
@@ -88,27 +88,17 @@ def overage_cents(residency: dict[str, Any], period: dict[str, Any]) -> dict[str
     }
 
 
-def _periods(store: Store, residency_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM residency_periods WHERE residency_id = ? ORDER BY seq",
-        (residency_id,),
-    )
-
-
-def get_residency(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "residencies", ref)
-    if row is None:
-        raise NotFoundError(f"residency not found: {ref}")
-    periods = _periods(store, int(row["id"]))
-    damage = store.all(
-        "SELECT * FROM residency_damage WHERE residency_id = ? ORDER BY id",
-        (row["id"],),
-    )
+def _decorate_residency(
+    row: dict[str, Any],
+    member_code: Any,
+    periods: list[dict[str, Any]],
+    damage: list[dict[str, Any]],
+) -> dict[str, Any]:
     current = next((p for p in periods if p["status"] == "open"), None)
     damage_cents = sum(int(d["amount_cents"]) for d in damage)
     return {
         **row,
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
+        "member_code": member_code,
         "periods": periods,
         "damage": damage,
         "damage_cents": damage_cents,
@@ -117,6 +107,34 @@ def get_residency(store: Store, ref: str | int) -> dict[str, Any]:
         "overage_cents": sum(int(p["overage_cents"]) for p in periods),
         "fees_cents": sum(int(p["fee_cents"]) for p in periods),
     }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    periods = grouped_rows(
+        store, "residency_periods", "residency_id", ids, frozenset({"residency_id"})
+    )
+    damage = grouped_rows(
+        store, "residency_damage", "residency_id", ids, frozenset({"residency_id"})
+    )
+    return [
+        _decorate_residency(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            # Periods read in seq order, as the per-residency query did.
+            sorted(periods[int(row["id"])], key=lambda p: int(p["seq"])),
+            damage[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
+def get_residency(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "residencies", ref)
+    if row is None:
+        raise NotFoundError(f"residency not found: {ref}")
+    return _decorate_rows(store, [row])[0]
 
 
 def list_residencies(
@@ -136,10 +154,10 @@ def list_residencies(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM residencies{where} ORDER BY started_on, id",  # noqa: S608
+        f"SELECT * FROM residencies{where} ORDER BY started_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_residency(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def live_count(store: Store, *, exclude_id: int = 0) -> int:

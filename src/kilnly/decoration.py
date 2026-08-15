@@ -47,7 +47,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     now_iso,
@@ -113,20 +113,19 @@ def _check_stage(technique: str, piece: dict[str, Any]) -> None:
         )
 
 
-def _decorate_session(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    decorator = members.get_member(store, int(row["decorator_id"]))
-    steps = store.all(
-        "SELECT * FROM decoration_steps WHERE session_id = ? ORDER BY seq",
-        (row["id"],),
-    )
+def _decorate_session(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    decorator_code: Any,
+    steps: list[dict[str, Any]],
+) -> dict[str, Any]:
     minutes = sum(int(s["minutes"]) for s in steps)
     labour = minutes * int(row["rate_cents_per_hour"]) // 60
     return {
         **row,
         "piece_code": piece["code"],
         "piece_status": piece["status"],
-        "decorator_code": decorator["code"],
+        "decorator_code": decorator_code,
         "steps": steps,
         "step_count": len(steps),
         "total_coats": sum(int(s["coats"]) for s in steps),
@@ -136,11 +135,37 @@ def _decorate_session(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_sessions(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate many sessions with batch lookups, not one round-trip each."""
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    decorator_rows = rows_by_id(
+        store, "members", [int(row["decorator_id"]) for row in rows]
+    )
+    grouped = grouped_rows(
+        store,
+        "decoration_steps",
+        "session_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"session_id"}),
+    )
+    return [
+        _decorate_session(
+            row,
+            piece_rows[int(row["piece_id"])],
+            decorator_rows[int(row["decorator_id"])]["code"],
+            sorted(grouped[int(row["id"])], key=lambda s: int(s["seq"])),
+        )
+        for row in rows
+    ]
+
+
 def get_session(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "decoration_sessions", ref)
     if row is None:
         raise NotFoundError(f"decoration session not found: {ref}")
-    return _decorate_session(store, row)
+    return _decorate_sessions(store, [row])[0]
 
 
 def add_session(
@@ -256,11 +281,11 @@ def list_sessions(
         params.append(require_choice(status, SESSION_STATUSES, "session status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM decoration_sessions{where}"  # noqa: S608
+        f"SELECT * FROM decoration_sessions{where}"  # noqa: S608
         " ORDER BY planned_on, code",
         tuple(params),
     )
-    return [get_session(store, int(row["id"])) for row in rows]
+    return _decorate_sessions(store, rows)
 
 
 def _require_status(

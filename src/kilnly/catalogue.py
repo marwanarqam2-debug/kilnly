@@ -45,7 +45,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -158,24 +158,42 @@ def cancel_shoot(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
 # -- photos ---------------------------------------------------------
 
 
-def _decorate_photo(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    shoot_code = None
-    if row["shoot_id"] is not None:
-        shoot_code = get_shoot(store, int(row["shoot_id"]))["code"]
+def _decorate_photo(
+    row: dict[str, Any], piece_code: Any, shoot_code: Any
+) -> dict[str, Any]:
     return {
         **row,
-        "piece_code": piece["code"],
+        "piece_code": piece_code,
         "shoot_code": shoot_code,
         "resolution": resolution_verdict(int(row["width_px"]), int(row["height_px"])),
     }
+
+
+def _decorate_photos(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many photos with two batch lookups, not one per photo."""
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    shoot_rows = rows_by_id(
+        store,
+        "catalogue_shoots",
+        [int(row["shoot_id"]) for row in rows if row["shoot_id"] is not None],
+    )
+    return [
+        _decorate_photo(
+            row,
+            piece_rows[int(row["piece_id"])]["code"],
+            shoot_rows[int(row["shoot_id"])]["code"]
+            if row["shoot_id"] is not None
+            else None,
+        )
+        for row in rows
+    ]
 
 
 def get_photo(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "catalogue_photos", ref)
     if row is None:
         raise NotFoundError(f"photo not found: {ref}")
-    return _decorate_photo(store, row)
+    return _decorate_photos(store, [row])[0]
 
 
 def add_photo(
@@ -264,10 +282,10 @@ def list_photos(
         params.append(require_choice(shot_type, SHOT_TYPES, "shot type"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM catalogue_photos{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM catalogue_photos{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_photo(store, int(row["id"])) for row in rows]
+    return _decorate_photos(store, rows)
 
 
 def photo_checklist(store: Store, piece_ref: str | int) -> dict[str, Any]:
@@ -303,12 +321,11 @@ def photo_checklist(store: Store, piece_ref: str | int) -> dict[str, Any]:
 # -- listings -------------------------------------------------------
 
 
-def _decorate_listing(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    events = store.all(
-        "SELECT * FROM catalogue_listing_events WHERE listing_id = ?" " ORDER BY id",
-        (row["id"],),
-    )
+def _decorate_listing(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    events: list[dict[str, Any]],
+) -> dict[str, Any]:
     return {
         **row,
         "piece_code": piece["code"],
@@ -319,11 +336,29 @@ def _decorate_listing(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_listings(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate many listings with two batch lookups, not one per listing."""
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    events = grouped_rows(
+        store,
+        "catalogue_listing_events",
+        "listing_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"listing_id"}),
+    )
+    return [
+        _decorate_listing(row, piece_rows[int(row["piece_id"])], events[int(row["id"])])
+        for row in rows
+    ]
+
+
 def get_listing(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "catalogue_listings", ref)
     if row is None:
         raise NotFoundError(f"listing not found: {ref}")
-    return _decorate_listing(store, row)
+    return _decorate_listings(store, [row])[0]
 
 
 def _listing_event(store: Store, listing_id: int, event: str, detail: str) -> None:
@@ -395,10 +430,10 @@ def list_listings(
         params.append(require_choice(channel, CHANNELS, "channel"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM catalogue_listings{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM catalogue_listings{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_listing(store, int(row["id"])) for row in rows]
+    return _decorate_listings(store, rows)
 
 
 def publish_listing(store: Store, actor: str, ref: str | int) -> dict[str, Any]:

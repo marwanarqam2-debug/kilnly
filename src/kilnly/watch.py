@@ -43,7 +43,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, require_choice, require_code
 
 ROLES = ("lead", "relief")
@@ -66,31 +66,53 @@ def parse_moment(value: str | datetime, field: str = "time") -> datetime:
     return moment.replace(tzinfo=None, second=0, microsecond=0)
 
 
-def _decorate_shift(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    member = members.get_member(store, int(row["member_id"]))
-    firing = firings.get_firing(store, int(row["firing_id"]))
-    checkins = store.all(
-        "SELECT * FROM watch_checkins WHERE shift_id = ? ORDER BY id",
-        (row["id"],),
-    )
+def _decorate_shift(
+    row: dict[str, Any],
+    member_code: Any,
+    firing_code: Any,
+    firing_status: Any,
+    checkins: list[dict[str, Any]],
+) -> dict[str, Any]:
     start = parse_moment(str(row["starts_at"]))
     end = parse_moment(str(row["ends_at"]))
     return {
         **row,
-        "member_code": member["code"],
-        "firing_code": firing["code"],
-        "firing_status": firing["status"],
+        "member_code": member_code,
+        "firing_code": firing_code,
+        "firing_status": firing_status,
         "minutes": int((end - start).total_seconds() // 60),
         "checkins": checkins,
         "alarm_count": sum(1 for c in checkins if c["observation"] == "alarm"),
     }
 
 
+def _decorate_shifts(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    member_rows = rows_by_id(store, "members", [int(r["member_id"]) for r in rows])
+    firing_rows = rows_by_id(store, "firings", [int(r["firing_id"]) for r in rows])
+    checkins = grouped_rows(
+        store,
+        "watch_checkins",
+        "shift_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"shift_id"}),
+    )
+    return [
+        _decorate_shift(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            firing_rows[int(row["firing_id"])]["code"],
+            firing_rows[int(row["firing_id"])]["status"],
+            checkins[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_shift(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "watch_shifts", ref)
     if row is None:
         raise NotFoundError(f"watch shift not found: {ref}")
-    return _decorate_shift(store, row)
+    return _decorate_shifts(store, [row])[0]
 
 
 def add_shift(
@@ -165,10 +187,10 @@ def list_shifts(
         params.append(require_choice(status, SHIFT_STATUSES, "shift status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM watch_shifts{where} ORDER BY starts_at, code",  # noqa: S608
+        f"SELECT * FROM watch_shifts{where} ORDER BY starts_at, code",  # noqa: S608
         tuple(params),
     )
-    return [get_shift(store, int(row["id"])) for row in rows]
+    return _decorate_shifts(store, rows)
 
 
 def _transition(

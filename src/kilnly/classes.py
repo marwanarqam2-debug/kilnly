@@ -50,7 +50,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     format_time,
     now_iso,
@@ -88,66 +94,79 @@ def refund_percent(days_before_first: int) -> int:
     return 0  # pragma: no cover - tiers end at 0
 
 
-def _sessions(store: Store, course_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM course_sessions WHERE course_id = ?"
-        " ORDER BY session_date, start_min, id",
-        (course_id,),
+def _decorate_sessions(
+    rows: list[dict[str, Any]], attendance: dict[int, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    ordered = sorted(
+        rows,
+        key=lambda r: (str(r["session_date"]), int(r["start_min"]), int(r["id"])),
     )
-    for row in rows:
-        row["starts"] = format_time(int(row["start_min"]))
-        row["ends"] = format_time(int(row["end_min"]))
-        row["attendance_marked"] = int(
-            store.one(
-                "SELECT COUNT(*) AS n FROM course_attendance" " WHERE session_id = ?",
-                (row["id"],),
-            )["n"]  # type: ignore[index]
-        )
-    return rows
+    return [
+        {
+            **row,
+            "starts": format_time(int(row["start_min"])),
+            "ends": format_time(int(row["end_min"])),
+            "attendance_marked": int(
+                (attendance.get(int(row["id"])) or {}).get("n") or 0
+            ),
+        }
+        for row in ordered
+    ]
 
 
-def _enrollments(store: Store, course_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM course_enrollments WHERE course_id = ? ORDER BY id",
-        (course_id,),
-    )
+def _decorate_enrollments(
+    rows: list[dict[str, Any]],
+    member_rows: dict[int, dict[str, Any]],
+    invoices: dict[int, dict[str, Any] | None],
+    marks: dict[int, list[dict[str, Any]]],
+    session_rows: dict[int, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    decorated = []
     waitlist = 0
     for row in rows:
-        row["member_code"] = members.get_member(store, int(row["member_id"]))["code"]
-        invoice = billing.charge_invoice(store, "course_enrollment", int(row["id"]))
-        row["invoice_id"] = int(invoice["id"]) if invoice else None
-        row["charge_state"] = billing.charge_state(invoice)
-        row["paid_cents"] = billing.charge_paid_cents(invoice)
-        marks = store.all(
-            "SELECT a.mark AS mark FROM course_attendance a"
-            " JOIN course_sessions s ON s.id = a.session_id"
-            " WHERE a.enrollment_id = ? AND s.status != 'cancelled'",
-            (row["id"],),
-        )
-        row["present"] = sum(1 for m in marks if m["mark"] == "present")
-        row["late"] = sum(1 for m in marks if m["mark"] == "late")
-        row["absent"] = sum(1 for m in marks if m["mark"] == "absent")
-        # Attendance in half-sessions so late counts exactly half.
-        row["attendance_half_sessions"] = row["present"] * 2 + row["late"]
+        invoice = invoices[int(row["id"])]
+        live_marks = [
+            mark
+            for mark in marks[int(row["id"])]
+            if session_rows[int(mark["session_id"])]["status"] != "cancelled"
+        ]
+        present = sum(1 for m in live_marks if m["mark"] == "present")
+        late = sum(1 for m in live_marks if m["mark"] == "late")
+        absent = sum(1 for m in live_marks if m["mark"] == "absent")
         if row["status"] == "waitlisted":
             waitlist += 1
-            row["waitlist_position"] = waitlist
+            waitlist_position: int | None = waitlist
         else:
-            row["waitlist_position"] = None
-    return rows
+            waitlist_position = None
+        decorated.append(
+            {
+                **row,
+                "member_code": member_rows[int(row["member_id"])]["code"],
+                "invoice_id": int(invoice["id"]) if invoice else None,
+                "charge_state": billing.charge_state(invoice),
+                "paid_cents": billing.charge_paid_cents(invoice),
+                "present": present,
+                "late": late,
+                "absent": absent,
+                # Attendance in half-sessions so late counts exactly half.
+                "attendance_half_sessions": present * 2 + late,
+                "waitlist_position": waitlist_position,
+            }
+        )
+    return decorated
 
 
-def get_course(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "courses", ref)
-    if row is None:
-        raise NotFoundError(f"course not found: {ref}")
-    sessions = _sessions(store, int(row["id"]))
-    enrollments = _enrollments(store, int(row["id"]))
+def _decorate_course(
+    row: dict[str, Any],
+    instructor_code: Any,
+    sessions: list[dict[str, Any]],
+    enrollments: list[dict[str, Any]],
+) -> dict[str, Any]:
     live = [s for s in sessions if s["status"] != "cancelled"]
     seated = [e for e in enrollments if e["status"] in ("enrolled", "completed")]
     return {
         **row,
-        "instructor_code": members.get_member(store, int(row["instructor_id"]))["code"],
+        "instructor_code": instructor_code,
         "sessions": sessions,
         "enrollments": enrollments,
         "sessions_scheduled": len(live),
@@ -165,6 +184,70 @@ def get_course(store: Store, ref: str | int) -> dict[str, Any]:
     }
 
 
+def _decorate_courses(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many courses with batch lookups, not one round-trip each."""
+    ids = [int(row["id"]) for row in rows]
+    sessions = grouped_rows(
+        store, "course_sessions", "course_id", ids, frozenset({"course_id"})
+    )
+    enrollments = grouped_rows(
+        store, "course_enrollments", "course_id", ids, frozenset({"course_id"})
+    )
+    all_sessions = [s for group in sessions.values() for s in group]
+    all_enrollments = [e for group in enrollments.values() for e in group]
+    attendance_counts = aggregates_by_parent(
+        store,
+        "course_attendance",
+        "session_id",
+        {"n": "COUNT(*)"},
+        [int(s["id"]) for s in all_sessions],
+        allowed_columns=frozenset({"session_id"}),
+    )
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["instructor_id"]) for row in rows]
+        + [int(e["member_id"]) for e in all_enrollments],
+    )
+    invoices = billing.charge_invoices(
+        store, "course_enrollment", [int(e["id"]) for e in all_enrollments]
+    )
+    marks = grouped_rows(
+        store,
+        "course_attendance",
+        "enrollment_id",
+        [int(e["id"]) for e in all_enrollments],
+        frozenset({"enrollment_id"}),
+    )
+    session_rows = rows_by_id(
+        store,
+        "course_sessions",
+        [int(mark["session_id"]) for group in marks.values() for mark in group],
+    )
+    return [
+        _decorate_course(
+            row,
+            member_rows[int(row["instructor_id"])]["code"],
+            _decorate_sessions(sessions[int(row["id"])], attendance_counts),
+            _decorate_enrollments(
+                enrollments[int(row["id"])],
+                member_rows,
+                invoices,
+                marks,
+                session_rows,
+            ),
+        )
+        for row in rows
+    ]
+
+
+def get_course(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "courses", ref)
+    if row is None:
+        raise NotFoundError(f"course not found: {ref}")
+    return _decorate_courses(store, [row])[0]
+
+
 def list_courses(
     store: Store, *, status: str = "", level: str = ""
 ) -> list[dict[str, Any]]:
@@ -178,10 +261,10 @@ def list_courses(
         params.append(require_choice(level, LEVELS, "course level"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM courses{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM courses{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_course(store, int(row["id"])) for row in rows]
+    return _decorate_courses(store, rows)
 
 
 def add_course(

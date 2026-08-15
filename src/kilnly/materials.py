@@ -34,7 +34,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, aggregates_by_parent, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 KINDS = ("clay", "glaze_ingredient", "chemical", "other")
@@ -102,64 +102,92 @@ def add_material(
     return get_material(store, material_id)
 
 
-def _stock_grams(store: Store, material_id: int) -> int:
-    row = store.one(
-        "SELECT COALESCE(SUM(signed_grams), 0) AS grams"
-        " FROM material_movements WHERE material_id = ?",
-        (material_id,),
-    )
-    return int(row["grams"]) if row else 0
-
-
-def _average_cost_cents_per_kg(store: Store, material_id: int) -> int:
-    """Weighted-average purchase cost; 0 when nothing was ever bought."""
-    row = store.one(
-        "SELECT COALESCE(SUM(signed_grams), 0) AS grams,"
-        " COALESCE(SUM(signed_grams * unit_cost_cents_per_kg), 0) AS weighted"
+def _last_purchase_costs(store: Store, material_ids: list[int]) -> dict[int, int]:
+    """Latest purchase cost per material in one query (date, then id)."""
+    unique = sorted(set(material_ids))
+    if not unique:
+        return {}
+    marks = ", ".join("?" for _ in unique)
+    rows = store.all(
+        "SELECT material_id, unit_cost_cents_per_kg"  # noqa: S608
         " FROM material_movements"
-        " WHERE material_id = ? AND kind = 'purchase'",
-        (material_id,),
+        f" WHERE material_id IN ({marks}) AND kind = 'purchase'"
+        " ORDER BY material_id, on_date DESC, id DESC",
+        tuple(unique),
     )
-    if row is None or int(row["grams"]) <= 0:
-        return 0
-    return int(row["weighted"]) // int(row["grams"])
+    costs: dict[int, int] = {}
+    for row in rows:
+        costs.setdefault(int(row["material_id"]), int(row["unit_cost_cents_per_kg"]))
+    return costs
 
 
-def _last_purchase_cost(store: Store, material_id: int) -> int:
-    row = store.one(
-        "SELECT unit_cost_cents_per_kg FROM material_movements"
-        " WHERE material_id = ? AND kind = 'purchase'"
-        " ORDER BY on_date DESC, id DESC LIMIT 1",
-        (material_id,),
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate material rows, batch-fetching clays and ledger sums."""
+    ids = [int(row["id"]) for row in rows]
+    clay_rows = rows_by_id(
+        store,
+        "clays",
+        [int(row["clay_id"]) for row in rows if row["clay_id"] is not None],
     )
-    return int(row["unit_cost_cents_per_kg"]) if row else 0
+    movements = aggregates_by_parent(
+        store,
+        "material_movements",
+        "material_id",
+        {
+            "stock_grams": "COALESCE(SUM(signed_grams), 0)",
+            "purchase_grams": (
+                "COALESCE(SUM(CASE WHEN kind = 'purchase'"
+                " THEN signed_grams ELSE 0 END), 0)"
+            ),
+            "weighted_cost": (
+                "COALESCE(SUM(CASE WHEN kind = 'purchase'"
+                " THEN signed_grams * unit_cost_cents_per_kg ELSE 0 END), 0)"
+            ),
+        },
+        ids,
+        allowed_columns=frozenset({"material_id"}),
+    )
+    last_costs = _last_purchase_costs(store, ids)
+    decorated = []
+    for row in rows:
+        totals = movements.get(int(row["id"])) or {}
+        stock = int(totals.get("stock_grams") or 0)
+        purchase_grams = int(totals.get("purchase_grams") or 0)
+        # Weighted-average purchase cost; 0 when nothing was ever bought.
+        average = (
+            int(totals.get("weighted_cost") or 0) // purchase_grams
+            if purchase_grams > 0
+            else 0
+        )
+        clay_code = None
+        if row["clay_id"] is not None:
+            clay_code = clay_rows[int(row["clay_id"])]["code"]
+        decorated.append(
+            {
+                **row,
+                "clay_code": clay_code,
+                "stock_grams": stock,
+                "average_cost_cents_per_kg": average,
+                "last_cost_cents_per_kg": last_costs.get(int(row["id"]), 0),
+                "stock_value_cents": stock * average // 1000,
+                "below_reorder": stock <= int(row["reorder_grams"]),
+            }
+        )
+    return decorated
 
 
 def get_material(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "materials", ref)
     if row is None:
         raise NotFoundError(f"material not found: {ref}")
-    stock = _stock_grams(store, int(row["id"]))
-    average = _average_cost_cents_per_kg(store, int(row["id"]))
-    clay_code = None
-    if row["clay_id"] is not None:
-        clay_code = clays.get_clay(store, int(row["clay_id"]))["code"]
-    return {
-        **row,
-        "clay_code": clay_code,
-        "stock_grams": stock,
-        "average_cost_cents_per_kg": average,
-        "last_cost_cents_per_kg": _last_purchase_cost(store, int(row["id"])),
-        "stock_value_cents": stock * average // 1000,
-        "below_reorder": stock <= int(row["reorder_grams"]),
-    }
+    return _decorate_rows(store, [row])[0]
 
 
 def find_material_by_name(store: Store, name: str) -> dict[str, Any] | None:
     row = store.one(
-        "SELECT id FROM materials WHERE lower(name) = ?", (_normalise(name),)
+        "SELECT * FROM materials WHERE lower(name) = ?", (_normalise(name),)
     )
-    return get_material(store, int(row["id"])) if row else None
+    return _decorate_rows(store, [row])[0] if row else None
 
 
 def list_materials(
@@ -178,10 +206,10 @@ def list_materials(
         params.append(require_choice(hazard, HAZARDS, "material hazard"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM materials{where} ORDER BY kind, name",  # noqa: S608
+        f"SELECT * FROM materials{where} ORDER BY kind, name",  # noqa: S608
         tuple(params),
     )
-    return [get_material(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def discontinue_material(store: Store, actor: str, ref: str | int) -> dict[str, Any]:

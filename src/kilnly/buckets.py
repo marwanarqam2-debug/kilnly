@@ -44,7 +44,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 STATUSES = ("active", "contaminated", "retired")
@@ -175,21 +175,15 @@ def add_bucket(
     return get_bucket(store, bucket_id)
 
 
-def get_bucket(
-    store: Store, ref: str | int, *, on: str | date | None = None
+def _decorate_bucket(
+    row: dict[str, Any],
+    glaze: dict[str, Any],
+    events: list[dict[str, Any]],
+    when: date,
 ) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "glaze_buckets", ref)
-    if row is None:
-        raise NotFoundError(f"glaze bucket not found: {ref}")
-    glaze = glazes.get_glaze(store, int(row["glaze_id"]))
-    when = parse_date(on, "report date") if on else date.today()
     last_sieved = parse_date(str(row["last_sieved_on"]))
     sieve_due = last_sieved + timedelta(days=int(row["sieve_interval_days"]))
     drift = int(row["sg_milli"]) - int(row["target_sg_milli"])
-    events = store.all(
-        "SELECT * FROM bucket_events WHERE bucket_id = ? ORDER BY id",
-        (row["id"],),
-    )
     dips = sum(1 for event in events if event["kind"] == "dip")
     return {
         **row,
@@ -207,6 +201,43 @@ def get_bucket(
         "dip_count": dips,
         "events": events,
     }
+
+
+def _decorate_bucket_rows(
+    store: Store,
+    rows: list[dict[str, Any]],
+    *,
+    on: str | date | None = None,
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    glaze_rows = rows_by_id(store, "glazes", [int(row["glaze_id"]) for row in rows])
+    when = parse_date(on, "report date") if on else date.today()
+    events = grouped_rows(
+        store,
+        "bucket_events",
+        "bucket_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"bucket_id"}),
+    )
+    return [
+        _decorate_bucket(
+            row,
+            glaze_rows[int(row["glaze_id"])],
+            events[int(row["id"])],
+            when,
+        )
+        for row in rows
+    ]
+
+
+def get_bucket(
+    store: Store, ref: str | int, *, on: str | date | None = None
+) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "glaze_buckets", ref)
+    if row is None:
+        raise NotFoundError(f"glaze bucket not found: {ref}")
+    return _decorate_bucket_rows(store, [row], on=on)[0]
 
 
 def _sg_verdict(drift_milli: int) -> str:
@@ -232,10 +263,10 @@ def list_buckets(
         params.append(glazes.get_glaze(store, glaze_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM glaze_buckets{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM glaze_buckets{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_bucket(store, int(row["id"]), on=on) for row in rows]
+    return _decorate_bucket_rows(store, rows, on=on)
 
 
 def _require_active(bucket: dict[str, Any], action: str) -> None:

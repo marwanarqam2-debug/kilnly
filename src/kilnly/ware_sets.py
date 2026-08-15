@@ -40,7 +40,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -73,41 +73,12 @@ def parse_target(spec: str) -> tuple[str, int]:
     return form, quantity
 
 
-def _targets(store: Store, set_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM ware_set_targets WHERE set_id = ? ORDER BY id", (set_id,)
-    )
-
-
-def _items(store: Store, set_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM ware_set_items WHERE set_id = ? AND status != 'removed'"
-        " ORDER BY id",
-        (set_id,),
-    )
-    items = []
-    for row in rows:
-        piece = pieces.get_piece(store, int(row["piece_id"]))
-        items.append(
-            {
-                **row,
-                "piece_code": piece["code"],
-                "form": piece["form"],
-                "piece_status": piece["status"],
-                "clay_code": piece["clay_code"],
-                "glaze_code": piece["glaze_code"],
-                "price_cents": piece["price_cents"],
-            }
-        )
-    return items
-
-
-def get_set(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "ware_sets", ref)
-    if row is None:
-        raise NotFoundError(f"ware set not found: {ref}")
-    targets = _targets(store, int(row["id"]))
-    items = _items(store, int(row["id"]))
+def _decorate_set(
+    row: dict[str, Any],
+    member_code: Any,
+    targets: list[dict[str, Any]],
+    items: list[dict[str, Any]],
+) -> dict[str, Any]:
     have: dict[str, int] = {}
     for item in items:
         if item["status"] == "in_set":
@@ -129,7 +100,7 @@ def get_set(store: Store, ref: str | int) -> dict[str, Any]:
     discount = pieces_value * int(row["bundle_discount_tenths"]) // 1000
     return {
         **row,
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
+        "member_code": member_code,
         "targets": targets,
         "items": items,
         "composition": composition,
@@ -141,6 +112,71 @@ def get_set(store: Store, ref: str | int) -> dict[str, Any]:
         "bundle_discount_cents": discount,
         "set_price_cents": pieces_value - discount,
     }
+
+
+def _decorate_sets(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(r["member_id"]) for r in rows])
+    targets = grouped_rows(
+        store, "ware_set_targets", "set_id", ids, frozenset({"set_id"})
+    )
+    raw_items = grouped_rows(
+        store, "ware_set_items", "set_id", ids, frozenset({"set_id"})
+    )
+    live_items = {
+        set_id: [item for item in items if item["status"] != "removed"]
+        for set_id, items in raw_items.items()
+    }
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(item["piece_id"]) for items in live_items.values() for item in items],
+    )
+    clay_rows = rows_by_id(
+        store, "clays", [int(piece["clay_id"]) for piece in piece_rows.values()]
+    )
+    glaze_rows = rows_by_id(
+        store,
+        "glazes",
+        [
+            int(piece["glaze_id"])
+            for piece in piece_rows.values()
+            if piece["glaze_id"] is not None
+        ],
+    )
+
+    def decorate_item(item: dict[str, Any]) -> dict[str, Any]:
+        piece = piece_rows[int(item["piece_id"])]
+        return {
+            **item,
+            "piece_code": piece["code"],
+            "form": piece["form"],
+            "piece_status": piece["status"],
+            "clay_code": clay_rows[int(piece["clay_id"])]["code"],
+            "glaze_code": (
+                glaze_rows[int(piece["glaze_id"])]["code"]
+                if piece["glaze_id"] is not None
+                else None
+            ),
+            "price_cents": piece["price_cents"],
+        }
+
+    return [
+        _decorate_set(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            targets[int(row["id"])],
+            [decorate_item(item) for item in live_items[int(row["id"])]],
+        )
+        for row in rows
+    ]
+
+
+def get_set(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "ware_sets", ref)
+    if row is None:
+        raise NotFoundError(f"ware set not found: {ref}")
+    return _decorate_sets(store, [row])[0]
 
 
 def list_sets(
@@ -156,10 +192,10 @@ def list_sets(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM ware_sets{where} ORDER BY id",  # noqa: S608
+        f"SELECT * FROM ware_sets{where} ORDER BY id",  # noqa: S608
         tuple(params),
     )
-    return [get_set(store, int(row["id"])) for row in rows]
+    return _decorate_sets(store, rows)
 
 
 def create_set(

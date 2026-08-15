@@ -38,7 +38,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -309,34 +309,21 @@ def create_shipment(
     return get_shipment(store, shipment_id)
 
 
-def get_shipment(
-    store: Store, ref: str | int, *, on: str | date | None = None
+def _decorate_shipment(
+    row: dict[str, Any],
+    member_code: Any,
+    commission_code: Any,
+    linked: list[dict[str, Any]],
+    packing: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    invoice: dict[str, Any] | None,
+    when: date,
 ) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "shipments", ref)
-    if row is None:
-        raise NotFoundError(f"shipment not found: {ref}")
-    when = parse_date(on, "report date") if on else date.today()
-    linked = _linked(store, int(row["id"]))
-    packing = store.all(
-        "SELECT * FROM shipment_packing WHERE shipment_id = ? ORDER BY id",
-        (row["id"],),
-    )
-    events = store.all(
-        "SELECT * FROM shipment_events WHERE shipment_id = ? ORDER BY id",
-        (row["id"],),
-    )
-    member_code = members.get_member(store, int(row["member_id"]))["code"]
-    commission_code = None
-    if row["commission_id"] is not None:
-        commission_code = commissions.get_commission(store, int(row["commission_id"]))[
-            "code"
-        ]
     total = (
         int(row["postage_cents"])
         + int(row["insurance_cents"])
         + int(row["packing_cents"])
     )
-    invoice = billing.charge_invoice(store, "shipment", int(row["id"]))
     settled = int(row["counter_paid_cents"]) + billing.charge_paid_cents(invoice)
     overdue_days = 0
     if row["expected_on"] and row["status"] in ("dispatched", "in_transit"):
@@ -362,6 +349,65 @@ def get_shipment(
     }
 
 
+def _decorate_rows(
+    store: Store, rows: list[dict[str, Any]], when: date
+) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    commission_rows = rows_by_id(
+        store,
+        "commissions",
+        [int(row["commission_id"]) for row in rows if row["commission_id"] is not None],
+    )
+    linked: dict[int, list[dict[str, Any]]] = {key: [] for key in ids}
+    if ids:
+        marks = ", ".join("?" for _ in ids)
+        # Linked pieces read in piece-code order, as _linked does;
+        # grouping keeps that order within each shipment.
+        for entry in store.all(
+            "SELECT sp.*, p.code AS piece_code, p.form,"  # noqa: S608
+            " p.status AS piece_status, p.weight_grams"
+            " FROM shipment_pieces sp JOIN pieces p ON p.id = sp.piece_id"
+            f" WHERE sp.shipment_id IN ({marks}) ORDER BY p.code",
+            tuple(ids),
+        ):
+            linked[int(entry["shipment_id"])].append(entry)
+    packing = grouped_rows(
+        store, "shipment_packing", "shipment_id", ids, frozenset({"shipment_id"})
+    )
+    events = grouped_rows(
+        store, "shipment_events", "shipment_id", ids, frozenset({"shipment_id"})
+    )
+    invoices = billing.charge_invoices(store, "shipment", ids)
+    return [
+        _decorate_shipment(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            (
+                commission_rows[int(row["commission_id"])]["code"]
+                if row["commission_id"] is not None
+                else None
+            ),
+            linked[int(row["id"])],
+            packing[int(row["id"])],
+            events[int(row["id"])],
+            invoices[int(row["id"])],
+            when,
+        )
+        for row in rows
+    ]
+
+
+def get_shipment(
+    store: Store, ref: str | int, *, on: str | date | None = None
+) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "shipments", ref)
+    if row is None:
+        raise NotFoundError(f"shipment not found: {ref}")
+    when = parse_date(on, "report date") if on else date.today()
+    return _decorate_rows(store, [row], when)[0]
+
+
 def list_shipments(
     store: Store, *, status: str = "", carrier: str = ""
 ) -> list[dict[str, Any]]:
@@ -375,10 +421,10 @@ def list_shipments(
         params.append(require_choice(carrier, CARRIERS, "carrier"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM shipments{where} ORDER BY created_on, id",  # noqa: S608
+        f"SELECT * FROM shipments{where} ORDER BY created_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_shipment(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows, date.today())
 
 
 def add_piece(

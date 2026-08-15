@@ -37,7 +37,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 DELIVERY_STATUSES = ("draft", "received", "rejected")
@@ -82,30 +88,60 @@ def add_delivery(
     return get_delivery(store, delivery_id)
 
 
+def _decorate_delivery_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate delivery rows, batch-fetching lines and materials."""
+    lines_by_delivery = grouped_rows(
+        store,
+        "delivery_lines",
+        "delivery_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"delivery_id"}),
+    )
+    material_rows = rows_by_id(
+        store,
+        "materials",
+        [
+            int(line["material_id"])
+            for lines in lines_by_delivery.values()
+            for line in lines
+        ],
+    )
+    decorated = []
+    for row in rows:
+        lines = []
+        for raw in lines_by_delivery[int(row["id"])]:
+            stocked = int(raw["grams"]) - int(raw["damaged_grams"])
+            lines.append(
+                {
+                    **raw,
+                    "material_code": material_rows[int(raw["material_id"])]["code"],
+                    "stocked_grams": stocked,
+                    "line_cost_cents": stocked
+                    * int(raw["unit_cost_cents_per_kg"])
+                    // 1000,
+                }
+            )
+        decorated.append(
+            {
+                **row,
+                "lines": lines,
+                "line_count": len(lines),
+                "total_grams": sum(int(line["grams"]) for line in lines),
+                "damaged_grams": sum(int(line["damaged_grams"]) for line in lines),
+                "stocked_grams": sum(int(line["stocked_grams"]) for line in lines),
+                "total_cost_cents": sum(int(line["line_cost_cents"]) for line in lines),
+            }
+        )
+    return decorated
+
+
 def get_delivery(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "supplier_deliveries", ref)
     if row is None:
         raise NotFoundError(f"delivery not found: {ref}")
-    lines = store.all(
-        "SELECT l.*, m.code AS material_code FROM delivery_lines l"
-        " JOIN materials m ON m.id = l.material_id"
-        " WHERE l.delivery_id = ? ORDER BY l.id",
-        (row["id"],),
-    )
-    for line in lines:
-        line["stocked_grams"] = int(line["grams"]) - int(line["damaged_grams"])
-        line["line_cost_cents"] = (
-            line["stocked_grams"] * int(line["unit_cost_cents_per_kg"]) // 1000
-        )
-    return {
-        **row,
-        "lines": lines,
-        "line_count": len(lines),
-        "total_grams": sum(int(line["grams"]) for line in lines),
-        "damaged_grams": sum(int(line["damaged_grams"]) for line in lines),
-        "stocked_grams": sum(int(line["stocked_grams"]) for line in lines),
-        "total_cost_cents": sum(int(line["line_cost_cents"]) for line in lines),
-    }
+    return _decorate_delivery_rows(store, [row])[0]
 
 
 def list_deliveries(
@@ -121,11 +157,11 @@ def list_deliveries(
         params.append(supplier.strip().lower())
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM supplier_deliveries{where}"  # noqa: S608
+        f"SELECT * FROM supplier_deliveries{where}"  # noqa: S608
         " ORDER BY COALESCE(received_on, expected_on, ''), code",
         tuple(params),
     )
-    return [get_delivery(store, int(row["id"])) for row in rows]
+    return _decorate_delivery_rows(store, rows)
 
 
 def add_delivery_line(
@@ -297,13 +333,10 @@ def reject_delivery(
 
 
 # -------------------------------------------------------------------- lots
-def _lot_remaining(store: Store, material_id: int) -> dict[int, int]:
-    """Replay the ledger FIFO; return remaining grams per lot id."""
-    movements = store.all(
-        "SELECT signed_grams, lot_id FROM material_movements"
-        " WHERE material_id = ? ORDER BY on_date, id",
-        (material_id,),
-    )
+def _remaining_from_movements(
+    movements: list[dict[str, Any]],
+) -> dict[int, int]:
+    """Replay one material's ledger FIFO; remaining grams per lot id."""
     pools: list[list[Any]] = []  # [lot_id or None, remaining]
     for movement in movements:
         signed = int(movement["signed_grams"])
@@ -327,36 +360,81 @@ def _lot_remaining(store: Store, material_id: int) -> dict[int, int]:
     return remaining
 
 
+def _lot_remaining_by_material(
+    store: Store, material_ids: list[int]
+) -> dict[int, dict[int, int]]:
+    """FIFO remaining grams per lot, for many materials in one query."""
+    unique = sorted(set(material_ids))
+    if not unique:
+        return {}
+    marks = ", ".join("?" for _ in unique)
+    movements = store.all(
+        "SELECT material_id, signed_grams, lot_id"  # noqa: S608
+        " FROM material_movements"
+        f" WHERE material_id IN ({marks}) ORDER BY material_id, on_date, id",
+        tuple(unique),
+    )
+    by_material: dict[int, list[dict[str, Any]]] = {key: [] for key in unique}
+    for movement in movements:
+        by_material[int(movement["material_id"])].append(movement)
+    return {
+        material_id: _remaining_from_movements(rows)
+        for material_id, rows in by_material.items()
+    }
+
+
+def _decorate_lot_rows(
+    store: Store, rows: list[dict[str, Any]], when: date
+) -> list[dict[str, Any]]:
+    """Decorate lot rows as of ``when``, batch-fetching materials."""
+    material_rows = rows_by_id(
+        store, "materials", [int(row["material_id"]) for row in rows]
+    )
+    remaining_by_material = _lot_remaining_by_material(
+        store, [int(row["material_id"]) for row in rows]
+    )
+    decorated = []
+    for row in rows:
+        material = material_rows.get(int(row["material_id"]))
+        if material is None:
+            raise NotFoundError(f"material lot not found: {row['id']}")
+        remaining = remaining_by_material[int(row["material_id"])].get(
+            int(row["id"]), 0
+        )
+        state = "open"
+        if row["status"] == "written_off":
+            state = "written_off"
+        elif remaining <= 0:
+            state = "exhausted"
+        elif row["expires_on"] and parse_date(str(row["expires_on"])) < when:
+            state = "expired"
+        elif row["expires_on"] and parse_date(
+            str(row["expires_on"])
+        ) <= when + timedelta(days=EXPIRY_WARNING_DAYS):
+            state = "expiring"
+        decorated.append(
+            {
+                **row,
+                "material_code": material["code"],
+                "material_name": material["name"],
+                "remaining_grams": remaining,
+                "remaining_value_cents": remaining
+                * int(row["unit_cost_cents_per_kg"])
+                // 1000,
+                "state": state,
+            }
+        )
+    return decorated
+
+
 def get_lot(
     store: Store, lot_id: int, *, on: str | date | None = None
 ) -> dict[str, Any]:
-    row = store.one(
-        "SELECT l.*, m.code AS material_code, m.name AS material_name"
-        " FROM material_lots l JOIN materials m ON m.id = l.material_id"
-        " WHERE l.id = ?",
-        (lot_id,),
-    )
+    row = store.one("SELECT * FROM material_lots WHERE id = ?", (lot_id,))
     if row is None:
         raise NotFoundError(f"material lot not found: {lot_id}")
     when = parse_date(on, "report date") if on else date.today()
-    remaining = _lot_remaining(store, int(row["material_id"])).get(lot_id, 0)
-    state = "open"
-    if row["status"] == "written_off":
-        state = "written_off"
-    elif remaining <= 0:
-        state = "exhausted"
-    elif row["expires_on"] and parse_date(str(row["expires_on"])) < when:
-        state = "expired"
-    elif row["expires_on"] and parse_date(str(row["expires_on"])) <= when + timedelta(
-        days=EXPIRY_WARNING_DAYS
-    ):
-        state = "expiring"
-    return {
-        **row,
-        "remaining_grams": remaining,
-        "remaining_value_cents": remaining * int(row["unit_cost_cents_per_kg"]) // 1000,
-        "state": state,
-    }
+    return _decorate_lot_rows(store, [row], when)[0]
 
 
 def list_lots(
@@ -372,11 +450,15 @@ def list_lots(
         clauses = " WHERE material_id = ?"
         params.append(materials.get_material(store, material_ref)["id"])
     rows = store.all(
-        f"SELECT id FROM material_lots{clauses}"  # noqa: S608
+        f"SELECT * FROM material_lots{clauses}"  # noqa: S608
         " ORDER BY COALESCE(expires_on, '9999-12-31'), received_on, id",
         tuple(params),
     )
-    lots = [get_lot(store, int(row["id"]), on=on) for row in rows]
+    # ``on`` was parsed per lot, so an empty list never validated it.
+    lots: list[dict[str, Any]] = []
+    if rows:
+        when = parse_date(on, "report date") if on else date.today()
+        lots = _decorate_lot_rows(store, rows, when)
     if state:
         wanted = require_choice(
             state,
@@ -483,38 +565,97 @@ def start_stocktake(
     return get_stocktake(store, session_id)
 
 
+def _decorate_stocktake_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate stocktake rows, batch-fetching lines and average costs.
+
+    Variance value uses each material's weighted-average purchase
+    cost (as materials.get_material computes it), summed for every
+    counted material in one GROUP BY instead of one lookup per line.
+    """
+    lines_by_session = grouped_rows(
+        store,
+        "stocktake_lines",
+        "session_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"session_id"}),
+    )
+    material_ids = [
+        int(line["material_id"])
+        for lines in lines_by_session.values()
+        for line in lines
+    ]
+    material_rows = rows_by_id(store, "materials", material_ids)
+    purchases = aggregates_by_parent(
+        store,
+        "material_movements",
+        "material_id",
+        {
+            "grams": "COALESCE(SUM(signed_grams), 0)",
+            "weighted": ("COALESCE(SUM(signed_grams * unit_cost_cents_per_kg), 0)"),
+        },
+        material_ids,
+        allowed_columns=frozenset({"material_id"}),
+        where="kind = ?",
+        params=("purchase",),
+    )
+
+    def average_cost(material_id: int) -> int:
+        totals = purchases.get(material_id) or {}
+        grams = int(totals.get("grams") or 0)
+        if grams <= 0:
+            return 0
+        return int(totals.get("weighted") or 0) // grams
+
+    decorated = []
+    for row in rows:
+        # grouped_rows orders by id; lines were ordered by material code.
+        raw_lines = sorted(
+            lines_by_session[int(row["id"])],
+            key=lambda line: str(material_rows[int(line["material_id"])]["code"]),
+        )
+        lines = []
+        for raw in raw_lines:
+            variance = int(raw["counted_grams"]) - int(raw["expected_grams"])
+            lines.append(
+                {
+                    **raw,
+                    "material_code": material_rows[int(raw["material_id"])]["code"],
+                    "variance_grams": variance,
+                    "variance_value_cents": variance
+                    * average_cost(int(raw["material_id"]))
+                    // 1000,
+                }
+            )
+        variances = [line for line in lines if line["variance_grams"] != 0]
+        decorated.append(
+            {
+                **row,
+                "lines": lines,
+                "counted_materials": len(lines),
+                "variance_lines": len(variances),
+                "net_variance_grams": sum(
+                    int(line["variance_grams"]) for line in lines
+                ),
+                "net_variance_value_cents": sum(
+                    int(line["variance_value_cents"]) for line in lines
+                ),
+                "shortage_grams": sum(
+                    -int(line["variance_grams"])
+                    for line in lines
+                    if line["variance_grams"] < 0
+                ),
+            }
+        )
+    return decorated
+
+
 def get_stocktake(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "stocktake_sessions", ref)
     if row is None:
         raise NotFoundError(f"stocktake not found: {ref}")
-    lines = store.all(
-        "SELECT l.*, m.code AS material_code FROM stocktake_lines l"
-        " JOIN materials m ON m.id = l.material_id"
-        " WHERE l.session_id = ? ORDER BY m.code",
-        (row["id"],),
-    )
-    for line in lines:
-        line["variance_grams"] = int(line["counted_grams"]) - int(
-            line["expected_grams"]
-        )
-        material = materials.get_material(store, int(line["material_id"]))
-        line["variance_value_cents"] = (
-            line["variance_grams"] * int(material["average_cost_cents_per_kg"]) // 1000
-        )
-    variances = [line for line in lines if line["variance_grams"] != 0]
-    return {
-        **row,
-        "lines": lines,
-        "counted_materials": len(lines),
-        "variance_lines": len(variances),
-        "net_variance_grams": sum(int(line["variance_grams"]) for line in lines),
-        "net_variance_value_cents": sum(
-            int(line["variance_value_cents"]) for line in lines
-        ),
-        "shortage_grams": sum(
-            -int(line["variance_grams"]) for line in lines if line["variance_grams"] < 0
-        ),
-    }
+    return _decorate_stocktake_rows(store, [row])[0]
 
 
 def list_stocktakes(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -524,10 +665,10 @@ def list_stocktakes(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         clauses = " WHERE status = ?"
         params.append(require_choice(status, SESSION_STATUSES, "stocktake status"))
     rows = store.all(
-        f"SELECT id FROM stocktake_sessions{clauses} ORDER BY started_on, code",  # noqa: S608
+        f"SELECT * FROM stocktake_sessions{clauses} ORDER BY started_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_stocktake(store, int(row["id"])) for row in rows]
+    return _decorate_stocktake_rows(store, rows)
 
 
 def count_stocktake(

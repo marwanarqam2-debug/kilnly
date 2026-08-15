@@ -38,7 +38,7 @@ from .errors import (
     conflict_or_validation,
 )
 from .maintenance import AREAS
-from .store import Store, lookup_code_or_id
+from .store import Store, aggregates_by_parent, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 HAZARDS = ("silica", "toxic", "corrosive", "flammable", "oxidizer", "none")
@@ -141,19 +141,9 @@ def add_chemical(
     return get_chemical(store, chemical_id)
 
 
-def get_chemical(
-    store: Store, ref: str | int, *, on: str | date | None = None
+def _decorate_chemical(
+    row: dict[str, Any], material_code: Any, stock: int | None, when: date
 ) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "chemical_register", ref)
-    if row is None:
-        raise NotFoundError(f"chemical not found: {ref}")
-    when = parse_date(on, "report date") if on else date.today()
-    stock = None
-    material_code = None
-    if row["material_id"] is not None:
-        material = materials.get_material(store, int(row["material_id"]))
-        material_code = material["code"]
-        stock = int(material["stock_grams"])
     sds_state = "none"
     if row["sds_expires_on"]:
         expires = parse_date(str(row["sds_expires_on"]))
@@ -178,6 +168,52 @@ def get_chemical(
     }
 
 
+def _decorate_rows(
+    store: Store, rows: list[dict[str, Any]], when: date
+) -> list[dict[str, Any]]:
+    material_ids = [
+        int(row["material_id"]) for row in rows if row["material_id"] is not None
+    ]
+    material_rows = rows_by_id(store, "materials", material_ids)
+    # Stock is the signed sum of a material's movements, as
+    # materials.get_material computes it.
+    stock = aggregates_by_parent(
+        store,
+        "material_movements",
+        "material_id",
+        {"stock_grams": "COALESCE(SUM(signed_grams), 0)"},
+        material_ids,
+        allowed_columns=frozenset({"material_id"}),
+    )
+    return [
+        _decorate_chemical(
+            row,
+            (
+                material_rows[int(row["material_id"])]["code"]
+                if row["material_id"] is not None
+                else None
+            ),
+            (
+                int((stock.get(int(row["material_id"])) or {}).get("stock_grams") or 0)
+                if row["material_id"] is not None
+                else None
+            ),
+            when,
+        )
+        for row in rows
+    ]
+
+
+def get_chemical(
+    store: Store, ref: str | int, *, on: str | date | None = None
+) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "chemical_register", ref)
+    if row is None:
+        raise NotFoundError(f"chemical not found: {ref}")
+    when = parse_date(on, "report date") if on else date.today()
+    return _decorate_rows(store, [row], when)[0]
+
+
 def list_chemicals(
     store: Store,
     *,
@@ -199,10 +235,13 @@ def list_chemicals(
         params.append(require_choice(storage_area, AREAS, "storage area"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM chemical_register{where} ORDER BY hazard, code",  # noqa: S608
+        f"SELECT * FROM chemical_register{where} ORDER BY hazard, code",  # noqa: S608
         tuple(params),
     )
-    return [get_chemical(store, int(row["id"]), on=on) for row in rows]
+    if not rows:
+        return []
+    when = parse_date(on, "report date") if on else date.today()
+    return _decorate_rows(store, rows, when)
 
 
 def _change_chemical(

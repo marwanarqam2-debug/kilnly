@@ -32,7 +32,14 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+    update_row,
+)
 from .values import (
     cone_rank,
     now_iso,
@@ -86,16 +93,18 @@ def _passing(test: dict[str, Any]) -> bool:
     )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    steps = _steps(store, int(row["id"]))
-    tests = _tests(store, int(row["id"]))
-    draws = _draws(store, int(row["id"]))
+def _decorate(
+    row: dict[str, Any],
+    collector_code: Any,
+    steps: list[dict[str, Any]],
+    tests: list[dict[str, Any]],
+    drawn: dict[str, Any] | None,
+) -> dict[str, Any]:
     processed = int(steps[-1]["output_tenths_kg"]) if steps else 0
-    drawn = sum(int(d["amount_tenths_kg"]) for d in draws)
-    collector = members.get_member(store, int(row["collector_member_id"]))
+    drawn_tenths = int((drawn or {}).get("drawn") or 0)
     return {
         **row,
-        "collector_code": collector["code"],
+        "collector_code": collector_code,
         "steps_done": [str(s["step"]) for s in steps],
         "processed_tenths_kg": processed,
         "yield_pct": (
@@ -103,16 +112,52 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
         ),
         "tests": len(tests),
         "passing_tests": sum(1 for t in tests if _passing(t)),
-        "drawn_tenths_kg": drawn,
-        "available_tenths_kg": max(processed - drawn, 0),
+        "drawn_tenths_kg": drawn_tenths,
+        "available_tenths_kg": max(processed - drawn_tenths, 0),
     }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(
+        store, "members", [int(r["collector_member_id"]) for r in rows]
+    )
+    steps = grouped_rows(
+        store, "wild_clay_steps", "batch_id", ids, frozenset({"batch_id"})
+    )
+    raw_tests = grouped_rows(
+        store, "wild_clay_tests", "batch_id", ids, frozenset({"batch_id"})
+    )
+    # _tests orders by cone_rank, id; grouped_rows orders by id.
+    tests = {
+        batch_id: sorted(batch_tests, key=lambda t: (int(t["cone_rank"]), int(t["id"])))
+        for batch_id, batch_tests in raw_tests.items()
+    }
+    drawn = aggregates_by_parent(
+        store,
+        "wild_clay_draws",
+        "batch_id",
+        {"drawn": "COALESCE(SUM(amount_tenths_kg), 0)"},
+        ids,
+        allowed_columns=frozenset({"batch_id"}),
+    )
+    return [
+        _decorate(
+            row,
+            member_rows[int(row["collector_member_id"])]["code"],
+            steps[int(row["id"])],
+            tests[int(row["id"])],
+            drawn.get(int(row["id"])),
+        )
+        for row in rows
+    ]
 
 
 def get_batch(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "wild_clay_batches", ref)
     if row is None:
         raise NotFoundError(f"wild clay batch not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def list_batches(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -123,10 +168,10 @@ def list_batches(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, STATUSES, "wild clay status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM wild_clay_batches{where} ORDER BY collected_on, code",  # noqa: S608
+        f"SELECT * FROM wild_clay_batches{where} ORDER BY collected_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_batch(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def add_batch(
@@ -488,9 +533,20 @@ def wildclay_attention(store: Store, *, on: str | date) -> list[dict[str, Any]]:
 
 
 def wildclay_report(store: Store) -> dict[str, Any]:
+    batches = list_batches(store)
+    raw_tests = grouped_rows(
+        store,
+        "wild_clay_tests",
+        "batch_id",
+        [int(batch["id"]) for batch in batches],
+        frozenset({"batch_id"}),
+    )
     sources = []
-    for batch in list_batches(store):
-        tests = _tests(store, int(batch["id"]))
+    for batch in batches:
+        tests = sorted(
+            raw_tests[int(batch["id"])],
+            key=lambda t: (int(t["cone_rank"]), int(t["id"])),
+        )
         sources.append(
             {
                 "batch_code": batch["code"],

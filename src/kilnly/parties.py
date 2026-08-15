@@ -50,7 +50,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     format_time,
     now_iso,
@@ -91,30 +91,6 @@ def required_staff(kind: str, guests: int) -> int:
     return max(1, -(-guests // per))
 
 
-def _addons(store: Store, party_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM party_addons WHERE party_id = ? ORDER BY id",
-        (party_id,),
-    )
-
-
-def _staff(store: Store, party_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT s.*, m.code AS member_code FROM party_staff s"
-        " JOIN members m ON m.id = s.member_id"
-        " WHERE s.party_id = ? ORDER BY s.role, s.id",
-        (party_id,),
-    )
-    return rows
-
-
-def _events(store: Store, party_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM party_events WHERE party_id = ? ORDER BY id",
-        (party_id,),
-    )
-
-
 def _total_cents(row: dict[str, Any], addons: list[dict[str, Any]]) -> int:
     guests = int(row["guests_actual"] or row["guests_expected"])
     billable = max(guests, int(row["min_guests"]))
@@ -123,32 +99,76 @@ def _total_cents(row: dict[str, Any], addons: list[dict[str, Any]]) -> int:
     )
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate party rows, batch-fetching hosts, addons, staff, events."""
+    ids = [int(row["id"]) for row in rows]
+    host_rows = rows_by_id(store, "members", [int(row["host_id"]) for row in rows])
+    addons_by_party = grouped_rows(
+        store, "party_addons", "party_id", ids, frozenset({"party_id"})
+    )
+    staff_by_party = grouped_rows(
+        store, "party_staff", "party_id", ids, frozenset({"party_id"})
+    )
+    events_by_party = grouped_rows(
+        store, "party_events", "party_id", ids, frozenset({"party_id"})
+    )
+    staff_member_rows = rows_by_id(
+        store,
+        "members",
+        [
+            int(member["member_id"])
+            for staff in staff_by_party.values()
+            for member in staff
+        ],
+    )
+    decorated = []
+    for row in rows:
+        addons = addons_by_party[int(row["id"])]
+        # grouped_rows orders by id; staff were ordered role, then id.
+        staff = [
+            {
+                **member,
+                "member_code": staff_member_rows[int(member["member_id"])]["code"],
+            }
+            for member in sorted(
+                staff_by_party[int(row["id"])],
+                key=lambda member: (str(member["role"]), int(member["id"])),
+            )
+        ]
+        total = _total_cents(row, addons)
+        deposit = total * int(row["deposit_tenths"]) // 1000
+        decorated.append(
+            {
+                **row,
+                "host_code": host_rows[int(row["host_id"])]["code"],
+                "starts_at": format_time(int(row["start_minutes"])),
+                "ends_at": format_time(
+                    int(row["start_minutes"]) + int(row["duration_minutes"])
+                ),
+                "capacity": FORMAT_CAPACITY[str(row["format"])],
+                "required_staff": required_staff(
+                    str(row["kind"]), int(row["guests_expected"])
+                ),
+                "staff": staff,
+                "staff_assigned": len(staff),
+                "addons": addons,
+                "events": events_by_party[int(row["id"])],
+                "addons_cents": sum(
+                    int(a["qty"]) * int(a["unit_cents"]) for a in addons
+                ),
+                "total_cents": total,
+                "deposit_cents": deposit,
+                "balance_cents": max(0, total - deposit),
+            }
+        )
+    return decorated
+
+
 def get_party(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "private_parties", ref)
     if row is None:
         raise NotFoundError(f"party not found: {ref}")
-    addons = _addons(store, int(row["id"]))
-    staff = _staff(store, int(row["id"]))
-    total = _total_cents(row, addons)
-    deposit = total * int(row["deposit_tenths"]) // 1000
-    return {
-        **row,
-        "host_code": members.get_member(store, int(row["host_id"]))["code"],
-        "starts_at": format_time(int(row["start_minutes"])),
-        "ends_at": format_time(
-            int(row["start_minutes"]) + int(row["duration_minutes"])
-        ),
-        "capacity": FORMAT_CAPACITY[str(row["format"])],
-        "required_staff": required_staff(str(row["kind"]), int(row["guests_expected"])),
-        "staff": staff,
-        "staff_assigned": len(staff),
-        "addons": addons,
-        "events": _events(store, int(row["id"])),
-        "addons_cents": sum(int(a["qty"]) * int(a["unit_cents"]) for a in addons),
-        "total_cents": total,
-        "deposit_cents": deposit,
-        "balance_cents": max(0, total - deposit),
-    }
+    return _decorate_rows(store, [row])[0]
 
 
 def list_parties(
@@ -171,10 +191,10 @@ def list_parties(
         params.append(members.get_member(store, host_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM private_parties{where} ORDER BY event_on, start_minutes",  # noqa: S608
+        f"SELECT * FROM private_parties{where} ORDER BY event_on, start_minutes",  # noqa: S608
         tuple(params),
     )
-    return [get_party(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _check_lead(kind: str, booked: date, event: date) -> None:

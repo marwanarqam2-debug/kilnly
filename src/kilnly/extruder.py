@@ -31,7 +31,14 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+    update_row,
+)
 from .values import now_iso, parse_date, require_choice, require_code, require_range
 
 SHAPES = ("coil", "hollow", "tile", "handle", "square", "hex")
@@ -43,33 +50,44 @@ WORN_WEAR = 80
 _DIE_COLUMNS = frozenset({"status", "wear_rating", "last_sharpened_on"})
 
 
-def _runs(store: Store, die_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT r.*, m.code AS member_code, c.code AS clay_code"
-        " FROM extrusion_runs r JOIN members m ON m.id = r.member_id"
-        " JOIN clays c ON c.id = r.clay_id"
-        " WHERE r.die_id = ? ORDER BY r.run_on, r.id",
-        (die_id,),
-    )
-
-
-def _decorate_die(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    runs = _runs(store, int(row["id"]))
+def _decorate_die(row: dict[str, Any], runs: dict[str, Any] | None) -> dict[str, Any]:
     return {
         **row,
-        "runs": len(runs),
-        "total_input_tenths_kg": sum(int(r["input_tenths_kg"]) for r in runs),
-        "total_cuts": sum(int(r["cuts"]) for r in runs),
-        "defect_runs": sum(1 for r in runs if r["defect"] != "none"),
-        "last_run_on": runs[-1]["run_on"] if runs else None,
+        "runs": int((runs or {}).get("runs") or 0),
+        "total_input_tenths_kg": int((runs or {}).get("total_input") or 0),
+        "total_cuts": int((runs or {}).get("total_cuts") or 0),
+        "defect_runs": int((runs or {}).get("defect_runs") or 0),
+        "last_run_on": (runs or {}).get("last_run_on"),
     }
+
+
+def _decorate_die_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    aggregates = aggregates_by_parent(
+        store,
+        "extrusion_runs",
+        "die_id",
+        {
+            "runs": "COUNT(*)",
+            "total_input": "COALESCE(SUM(input_tenths_kg), 0)",
+            "total_cuts": "COALESCE(SUM(cuts), 0)",
+            "defect_runs": (
+                "COALESCE(SUM(CASE WHEN defect != 'none'" " THEN 1 ELSE 0 END), 0)"
+            ),
+            "last_run_on": "MAX(run_on)",
+        },
+        [int(row["id"]) for row in rows],
+        allowed_columns=frozenset({"die_id"}),
+    )
+    return [_decorate_die(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def get_die(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "extruder_dies", ref)
     if row is None:
         raise NotFoundError(f"extruder die not found: {ref}")
-    return _decorate_die(store, row)
+    return _decorate_die_rows(store, [row])[0]
 
 
 def list_dies(
@@ -85,10 +103,10 @@ def list_dies(
         params.append(require_choice(shape, SHAPES, "die shape"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM extruder_dies{where} ORDER BY shape, code",  # noqa: S608
+        f"SELECT * FROM extruder_dies{where} ORDER BY shape, code",  # noqa: S608
         tuple(params),
     )
-    return [get_die(store, int(row["id"])) for row in rows]
+    return _decorate_die_rows(store, rows)
 
 
 def add_die(
@@ -270,13 +288,12 @@ def record_run(
     return get_run(store, run_id)
 
 
-def get_run(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "extrusion_runs", ref)
-    if row is None:
-        raise NotFoundError(f"extrusion run not found: {ref}")
-    die = get_die(store, int(row["die_id"]))
-    member = members.get_member(store, int(row["member_id"]))
-    clay = clays.get_clay(store, int(row["clay_id"]))
+def _decorate_run(
+    row: dict[str, Any],
+    die: dict[str, Any],
+    member: dict[str, Any],
+    clay: dict[str, Any],
+) -> dict[str, Any]:
     usable_mm = int(row["cuts"]) * int(row["cut_length_mm"])
     return {
         **row,
@@ -287,6 +304,32 @@ def get_run(store: Store, ref: str | int) -> dict[str, Any]:
         "good_cuts": int(row["cuts"]) - int(row["defect_count"]),
         "die_wear_rating": die["wear_rating"],
     }
+
+
+def _decorate_run_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    die_rows = rows_by_id(store, "extruder_dies", [int(row["die_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    return [
+        _decorate_run(
+            row,
+            die_rows[int(row["die_id"])],
+            member_rows[int(row["member_id"])],
+            clay_rows[int(row["clay_id"])],
+        )
+        for row in rows
+    ]
+
+
+def get_run(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "extrusion_runs", ref)
+    if row is None:
+        raise NotFoundError(f"extrusion run not found: {ref}")
+    return _decorate_run_rows(store, [row])[0]
 
 
 def list_runs(
@@ -302,10 +345,10 @@ def list_runs(
         params.append(require_choice(defect, DEFECTS, "extrusion defect"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM extrusion_runs{where} ORDER BY run_on, code",  # noqa: S608
+        f"SELECT * FROM extrusion_runs{where} ORDER BY run_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_run(store, int(row["id"])) for row in rows]
+    return _decorate_run_rows(store, rows)
 
 
 def extruder_attention(store: Store) -> list[dict[str, Any]]:
@@ -325,8 +368,16 @@ def extruder_attention(store: Store) -> list[dict[str, Any]]:
 
 def extruder_report(store: Store) -> dict[str, Any]:
     dies = []
-    for die in list_dies(store):
-        runs = _runs(store, int(die["id"]))
+    listed = list_dies(store)
+    grouped = grouped_rows(
+        store,
+        "extrusion_runs",
+        "die_id",
+        [int(die["id"]) for die in listed],
+        frozenset({"die_id"}),
+    )
+    for die in listed:
+        runs = grouped[int(die["id"])]
         cuts = sum(int(r["cuts"]) for r in runs)
         defects = sum(int(r["defect_count"]) for r in runs)
         dies.append(

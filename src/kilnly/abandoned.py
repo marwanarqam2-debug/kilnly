@@ -54,7 +54,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 STATUSES = ("open", "claim_pending", "claimed", "disposed", "withdrawn")
@@ -108,14 +108,13 @@ def storage_fee_cents(case: dict[str, Any], on: date) -> int:
     return min(days * int(case["daily_fee_cents"]), MAX_STORAGE_FEE_CENTS)
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    member = members.get_member(store, int(row["member_id"]))
-    events = store.all(
-        "SELECT * FROM abandoned_events WHERE case_id = ? ORDER BY id",
-        (row["id"],),
-    )
-    invoice = billing.charge_invoice(store, "abandoned_case", int(row["id"]))
+def _decorate(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    member: dict[str, Any],
+    events: list[dict[str, Any]],
+    invoice: dict[str, Any] | None,
+) -> dict[str, Any]:
     return {
         **row,
         "piece_code": piece["code"],
@@ -130,11 +129,33 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    ids = [int(row["id"]) for row in rows]
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    events = grouped_rows(
+        store, "abandoned_events", "case_id", ids, frozenset({"case_id"})
+    )
+    invoices = billing.charge_invoices(store, "abandoned_case", ids)
+    return [
+        _decorate(
+            row,
+            piece_rows[int(row["piece_id"])],
+            member_rows[int(row["member_id"])],
+            events[int(row["id"])],
+            invoices[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_case(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "abandoned_cases", ref)
     if row is None:
         raise NotFoundError(f"abandoned case not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def _live_case_for_piece(store: Store, piece_id: int) -> dict[str, Any] | None:
@@ -259,10 +280,10 @@ def list_cases(
         params.append(members.get_member(store, member_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM abandoned_cases{where} ORDER BY deadline_on, code",  # noqa: S608
+        f"SELECT * FROM abandoned_cases{where} ORDER BY deadline_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_case(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def candidates(

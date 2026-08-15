@@ -42,7 +42,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     now_iso,
@@ -71,12 +71,6 @@ RENEWAL_GRACE_DAYS = 90
 RENEWAL_PRACTICE_TENTHS = 100  # 10.0 logged hours per validity window
 
 
-def _events(store: Store, cert_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM cert_events WHERE cert_id = ? ORDER BY id", (cert_id,)
-    )
-
-
 def _practice_tenths(store: Store, cert_id: int, since: date, until: date) -> int:
     row = store.one(
         "SELECT COALESCE(SUM(hours_tenths), 0) AS n FROM cert_practice"
@@ -86,28 +80,56 @@ def _practice_tenths(store: Store, cert_id: int, since: date, until: date) -> in
     return int(row["n"]) if row else 0
 
 
-def get_cert(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "operator_certs", ref)
-    if row is None:
-        raise NotFoundError(f"operator certificate not found: {ref}")
-    invoice = billing.charge_invoice(store, "operator_cert", int(row["id"]))
+def _decorate_cert(
+    row: dict[str, Any],
+    member_code: Any,
+    events: list[dict[str, Any]],
+    practice: list[dict[str, Any]],
+    invoice: dict[str, Any] | None,
+) -> dict[str, Any]:
+    since = parse_date(str(row["issued_on"])).isoformat()
+    until = parse_date(str(row["expires_on"])).isoformat()
     return {
         **row,
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
-        "events": _events(store, int(row["id"])),
-        "practice": store.all(
-            "SELECT * FROM cert_practice WHERE cert_id = ? ORDER BY id",
-            (row["id"],),
-        ),
-        "practice_hours_tenths": _practice_tenths(
-            store,
-            int(row["id"]),
-            parse_date(str(row["issued_on"])),
-            parse_date(str(row["expires_on"])),
+        "member_code": member_code,
+        "events": events,
+        "practice": practice,
+        "practice_hours_tenths": sum(
+            int(entry["hours_tenths"])
+            for entry in practice
+            if since <= str(entry["recorded_on"]) <= until
         ),
         "invoice_id": int(invoice["id"]) if invoice else None,
         "invoice_status": invoice["status"] if invoice else None,
     }
+
+
+def _decorate_certs(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many certs with batch lookups, not one round-trip each."""
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    events = grouped_rows(store, "cert_events", "cert_id", ids, frozenset({"cert_id"}))
+    practice = grouped_rows(
+        store, "cert_practice", "cert_id", ids, frozenset({"cert_id"})
+    )
+    invoices = billing.charge_invoices(store, "operator_cert", ids)
+    return [
+        _decorate_cert(
+            row,
+            member_rows[int(row["member_id"])]["code"],
+            events[int(row["id"])],
+            practice[int(row["id"])],
+            invoices[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
+def get_cert(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "operator_certs", ref)
+    if row is None:
+        raise NotFoundError(f"operator certificate not found: {ref}")
+    return _decorate_certs(store, [row])[0]
 
 
 def list_certs(
@@ -130,10 +152,10 @@ def list_certs(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM operator_certs{where} ORDER BY expires_on, id",  # noqa: S608
+        f"SELECT * FROM operator_certs{where} ORDER BY expires_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_cert(store, int(row["id"])) for row in rows]
+    return _decorate_certs(store, rows)
 
 
 def _event(store: Store, cert_id: int, kind: str, note: str, on: date) -> int:

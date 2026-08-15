@@ -53,7 +53,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     now_iso,
     parse_tenths,
@@ -142,28 +148,43 @@ def _moment_text(moment: datetime) -> str:
     return moment.isoformat(timespec="minutes")
 
 
+def _defective_pours(store: Store, column: str, ids: list[int]) -> dict[int, int]:
+    """Distinct defective pours per mold/slip in one grouped query.
+
+    The join puts this beyond aggregates_by_parent (one table), so
+    it is a single GROUP BY here; ``column`` is a closed literal
+    (mold_id or slip_id) at the two call sites. Parents with no
+    defective pours are absent.
+    """
+    unique = sorted(set(ids))
+    if not unique:
+        return {}
+    marks = ", ".join("?" for _ in unique)
+    rows = store.all(
+        f"SELECT p.{column} AS parent_id,"  # noqa: S608
+        " COUNT(DISTINCT d.pour_id) AS n FROM casting_defects d"
+        " JOIN casting_pours p ON p.id = d.pour_id"
+        f" WHERE p.{column} IN ({marks}) GROUP BY p.{column}",
+        tuple(unique),
+    )
+    return {int(row["parent_id"]): int(row["n"]) for row in rows}
+
+
+_DEMOLDED = (
+    "COALESCE(SUM(CASE WHEN status IN ('demolded', 'scrapped')"
+    " THEN 1 ELSE 0 END), 0)"
+)
+
+
 # ------------------------------------------------------------------- molds
 
 
-def get_mold(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "plaster_molds", ref)
-    if row is None:
-        raise NotFoundError(f"plaster mold not found: {ref}")
+def _decorate_mold(
+    row: dict[str, Any], demolded: int, defective: int
+) -> dict[str, Any]:
     rest_until = None
     if row["rest_until"]:
         rest_until = parse_moment(str(row["rest_until"]), "rest until")
-    pours = store.all(
-        "SELECT status FROM casting_pours WHERE mold_id = ?", (row["id"],)
-    )
-    demolded = sum(1 for p in pours if p["status"] in ("demolded", "scrapped"))
-    defective = int(
-        store.one(
-            "SELECT COUNT(DISTINCT d.pour_id) AS n FROM casting_defects d"
-            " JOIN casting_pours p ON p.id = d.pour_id"
-            " WHERE p.mold_id = ?",
-            (row["id"],),
-        )["n"]  # type: ignore[index]
-    )
     return {
         **row,
         "rest_until": _moment_text(rest_until) if rest_until else None,
@@ -181,6 +202,38 @@ def get_mold(store: Store, ref: str | int) -> dict[str, Any]:
     }
 
 
+def _decorate_mold_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    ids = [int(row["id"]) for row in rows]
+    pours = aggregates_by_parent(
+        store,
+        "casting_pours",
+        "mold_id",
+        {"demolded": _DEMOLDED},
+        ids,
+        allowed_columns=frozenset({"mold_id"}),
+    )
+    defective = _defective_pours(store, "mold_id", ids)
+    return [
+        _decorate_mold(
+            row,
+            int((pours.get(int(row["id"])) or {}).get("demolded") or 0),
+            defective.get(int(row["id"]), 0),
+        )
+        for row in rows
+    ]
+
+
+def get_mold(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "plaster_molds", ref)
+    if row is None:
+        raise NotFoundError(f"plaster mold not found: {ref}")
+    return _decorate_mold_rows(store, [row])[0]
+
+
 def list_molds(
     store: Store, *, status: str = "", form: str = ""
 ) -> list[dict[str, Any]]:
@@ -194,10 +247,10 @@ def list_molds(
         params.append(require_choice(form, pieces.FORMS, "mold form"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM plaster_molds{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM plaster_molds{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_mold(store, int(row["id"])) for row in rows]
+    return _decorate_mold_rows(store, rows)
 
 
 def add_mold(
@@ -363,32 +416,58 @@ def retire_mold(
 # -------------------------------------------------------------------- slip
 
 
-def get_slip(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "slip_batches", ref)
-    if row is None:
-        raise NotFoundError(f"slip batch not found: {ref}")
-    pours = store.all(
-        "SELECT status FROM casting_pours WHERE slip_id = ?", (row["id"],)
-    )
-    demolded = sum(1 for p in pours if p["status"] in ("demolded", "scrapped"))
-    defective = int(
-        store.one(
-            "SELECT COUNT(DISTINCT d.pour_id) AS n FROM casting_defects d"
-            " JOIN casting_pours p ON p.id = d.pour_id"
-            " WHERE p.slip_id = ?",
-            (row["id"],),
-        )["n"]  # type: ignore[index]
-    )
+def _decorate_slip(
+    row: dict[str, Any],
+    clay_code: Any,
+    pours: int,
+    demolded: int,
+    defective: int,
+) -> dict[str, Any]:
     return {
         **row,
-        "clay_code": clays.get_clay(store, int(row["clay_id"]))["code"],
+        "clay_code": clay_code,
         "gravity": format_gravity(int(row["gravity_hundredths"])),
         "volume_litres": int(row["volume_tenths"]) / 10,
-        "pours": len(pours),
+        "pours": pours,
         "demolded": demolded,
         "defective_pours": defective,
         "defect_rate_tenths": defective * 1000 // demolded if demolded else 0,
     }
+
+
+def _decorate_slip_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    ids = [int(row["id"]) for row in rows]
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    pours = aggregates_by_parent(
+        store,
+        "casting_pours",
+        "slip_id",
+        {"pours": "COUNT(*)", "demolded": _DEMOLDED},
+        ids,
+        allowed_columns=frozenset({"slip_id"}),
+    )
+    defective = _defective_pours(store, "slip_id", ids)
+    return [
+        _decorate_slip(
+            row,
+            clay_rows[int(row["clay_id"])]["code"],
+            int((pours.get(int(row["id"])) or {}).get("pours") or 0),
+            int((pours.get(int(row["id"])) or {}).get("demolded") or 0),
+            defective.get(int(row["id"]), 0),
+        )
+        for row in rows
+    ]
+
+
+def get_slip(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "slip_batches", ref)
+    if row is None:
+        raise NotFoundError(f"slip batch not found: {ref}")
+    return _decorate_slip_rows(store, [row])[0]
 
 
 def list_slips(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -399,10 +478,10 @@ def list_slips(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, SLIP_STATUSES, "slip status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM slip_batches{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM slip_batches{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_slip(store, int(row["id"])) for row in rows]
+    return _decorate_slip_rows(store, rows)
 
 
 def add_slip(
@@ -517,27 +596,69 @@ def set_slip_status(
 # ------------------------------------------------------------------- pours
 
 
+def _decorate_pour(
+    row: dict[str, Any],
+    mold_code: Any,
+    slip_code: Any,
+    member_code: Any,
+    piece_code: Any,
+    defects: list[dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        **row,
+        "mold_code": mold_code,
+        "slip_code": slip_code,
+        "member_code": member_code,
+        "piece_code": piece_code,
+        "wall_mm": int(row["wall_tenths_mm"]) / 10,
+        "defects": defects,
+    }
+
+
+def _decorate_pour_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    mold_rows = rows_by_id(
+        store, "plaster_molds", [int(row["mold_id"]) for row in rows]
+    )
+    slip_rows = rows_by_id(store, "slip_batches", [int(row["slip_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(row["piece_id"]) for row in rows if row["piece_id"] is not None],
+    )
+    defects = grouped_rows(
+        store,
+        "casting_defects",
+        "pour_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"pour_id"}),
+    )
+    return [
+        _decorate_pour(
+            row,
+            mold_rows[int(row["mold_id"])]["code"],
+            slip_rows[int(row["slip_id"])]["code"],
+            member_rows[int(row["member_id"])]["code"],
+            (
+                piece_rows[int(row["piece_id"])]["code"]
+                if row["piece_id"] is not None
+                else None
+            ),
+            defects[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_pour(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "casting_pours", ref)
     if row is None:
         raise NotFoundError(f"casting pour not found: {ref}")
-    defects = store.all(
-        "SELECT * FROM casting_defects WHERE pour_id = ? ORDER BY id",
-        (row["id"],),
-    )
-    return {
-        **row,
-        "mold_code": get_mold(store, int(row["mold_id"]))["code"],
-        "slip_code": get_slip(store, int(row["slip_id"]))["code"],
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
-        "piece_code": (
-            pieces.get_piece(store, int(row["piece_id"]))["code"]
-            if row["piece_id"] is not None
-            else None
-        ),
-        "wall_mm": int(row["wall_tenths_mm"]) / 10,
-        "defects": defects,
-    }
+    return _decorate_pour_rows(store, [row])[0]
 
 
 def list_pours(
@@ -553,10 +674,10 @@ def list_pours(
         params.append(int(get_mold(store, mold_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM casting_pours{where} ORDER BY poured_at, id",  # noqa: S608
+        f"SELECT * FROM casting_pours{where} ORDER BY poured_at, id",  # noqa: S608
         tuple(params),
     )
-    return [get_pour(store, int(row["id"])) for row in rows]
+    return _decorate_pour_rows(store, rows)
 
 
 def pour(

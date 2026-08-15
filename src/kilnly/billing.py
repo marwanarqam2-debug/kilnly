@@ -273,6 +273,56 @@ def charge_invoice(
     return get_invoice(store, int(row["invoice_id"]))
 
 
+def charge_invoices(
+    store: Store, source_type: str, source_ids: list[int]
+) -> dict[int, dict[str, Any] | None]:
+    """charge_invoice for many sources at once, keyed by source id.
+
+    List views decorate every row with its charge invoice; resolving
+    those one row at a time (line lookup plus a full get_invoice each)
+    is the N+1 this replaces. Every requested id is present in the
+    result, mapped to the same dict charge_invoice would return, or
+    None when that source was never invoiced.
+    """
+    unique = sorted(set(source_ids))
+    result: dict[int, dict[str, Any] | None] = {key: None for key in unique}
+    if not unique:
+        return result
+    marks = ", ".join("?" for _ in unique)
+    links = store.all(
+        "SELECT source_id, invoice_id FROM invoice_lines"  # noqa: S608
+        f" WHERE source_type = ? AND source_id IN ({marks})",
+        (source_type, *unique),
+    )
+    if not links:
+        return result
+    invoice_ids = [int(link["invoice_id"]) for link in links]
+    invoice_rows = rows_by_id(store, "invoices", invoice_ids)
+    lines = grouped_rows(
+        store, "invoice_lines", "invoice_id", invoice_ids, frozenset({"invoice_id"})
+    )
+    payments = grouped_rows(
+        store, "payments", "invoice_id", invoice_ids, frozenset({"invoice_id"})
+    )
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["member_id"]) for row in invoice_rows.values()],
+    )
+    decorated = {
+        invoice_id: _decorate(
+            row,
+            str(member_rows[int(row["member_id"])]["code"]),
+            lines[invoice_id],
+            payments[invoice_id],
+        )
+        for invoice_id, row in invoice_rows.items()
+    }
+    for link in links:
+        result[int(link["source_id"])] = decorated[int(link["invoice_id"])]
+    return result
+
+
 def charge_state(invoice: dict[str, Any] | None) -> str:
     """not_invoiced / invoiced / paid / void for a sourced charge."""
     if invoice is None:

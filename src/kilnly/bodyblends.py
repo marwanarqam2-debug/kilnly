@@ -48,7 +48,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     cone_label,
     format_tenths,
@@ -70,17 +76,45 @@ MAX_COMPONENTS = 4
 FOOD_SAFE_ABSORPTION_TENTHS = 30
 
 
-def _components(store: Store, blend_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM clay_blend_components WHERE blend_id = ?"
-        " ORDER BY pct_tenths DESC, clay_id",
-        (blend_id,),
+def _components_by_blend(
+    store: Store, blend_ids: list[int]
+) -> dict[int, list[dict[str, Any]]]:
+    """Components for many blends, each in recipe order.
+
+    grouped_rows orders by id; the recipe order _components used
+    (pct_tenths DESC, clay_id) is restored per blend in memory.
+    """
+    grouped = grouped_rows(
+        store,
+        "clay_blend_components",
+        "blend_id",
+        blend_ids,
+        frozenset({"blend_id"}),
     )
-    decorated = []
-    for row in rows:
-        clay = clays.get_clay(store, int(row["clay_id"]))
-        decorated.append({**row, "clay_code": clay["code"], "clay": clay})
-    return decorated
+    clay_rows = rows_by_id(
+        store,
+        "clays",
+        [
+            int(component["clay_id"])
+            for components in grouped.values()
+            for component in components
+        ],
+    )
+    result: dict[int, list[dict[str, Any]]] = {}
+    for blend_id, components in grouped.items():
+        ordered = sorted(
+            components,
+            key=lambda c: (-int(c["pct_tenths"]), int(c["clay_id"])),
+        )
+        result[blend_id] = [
+            {
+                **component,
+                "clay_code": clay_rows[int(component["clay_id"])]["code"],
+                "clay": clay_rows[int(component["clay_id"])],
+            }
+            for component in ordered
+        ]
+    return result
 
 
 def _computed(components: list[dict[str, Any]]) -> dict[str, Any]:
@@ -118,25 +152,47 @@ def _computed(components: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    components = _components(store, int(row["id"]))
-    batches = store.all(
-        "SELECT COUNT(*) AS n FROM clay_blend_batches WHERE blend_id = ?",
-        (row["id"],),
-    )
+def _decorate(
+    row: dict[str, Any],
+    components: list[dict[str, Any]],
+    batch_count: int,
+) -> dict[str, Any]:
     return {
         **row,
         "components": [{k: v for k, v in c.items() if k != "clay"} for c in components],
         **_computed(components),
-        "batch_count": int(batches[0]["n"]),
+        "batch_count": batch_count,
     }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    ids = [int(row["id"]) for row in rows]
+    components = _components_by_blend(store, ids)
+    batches = aggregates_by_parent(
+        store,
+        "clay_blend_batches",
+        "blend_id",
+        {"n": "COUNT(*)"},
+        ids,
+        allowed_columns=frozenset({"blend_id"}),
+    )
+    return [
+        _decorate(
+            row,
+            components[int(row["id"])],
+            int((batches.get(int(row["id"])) or {}).get("n") or 0),
+        )
+        for row in rows
+    ]
 
 
 def get_blend(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "clay_blends", ref)
     if row is None:
         raise NotFoundError(f"clay blend not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def add_blend(
@@ -174,10 +230,10 @@ def list_blends(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, STATUSES, "blend status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM clay_blends{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM clay_blends{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_blend(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _require_draft(blend: dict[str, Any], action: str) -> None:
@@ -289,9 +345,13 @@ def retire_blend(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
     return get_blend(store, ref)
 
 
-def _decorate_batch(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    blend = get_blend(store, int(row["blend_id"]))
-    shares = [int(c["pct_tenths"]) for c in blend["components"]]
+def _decorate_batch(
+    row: dict[str, Any],
+    blend: dict[str, Any],
+    components: list[dict[str, Any]],
+    draws: list[dict[str, Any]],
+) -> dict[str, Any]:
+    shares = [int(c["pct_tenths"]) for c in components]
     grams = gram_split(shares, int(row["total_grams"]))
     split = [
         {
@@ -299,12 +359,8 @@ def _decorate_batch(store: Store, row: dict[str, Any]) -> dict[str, Any]:
             "pct_tenths": int(c["pct_tenths"]),
             "grams": gram,
         }
-        for c, gram in zip(blend["components"], grams, strict=True)
+        for c, gram in zip(components, grams, strict=True)
     ]
-    draws = store.all(
-        "SELECT * FROM clay_blend_draws WHERE batch_id = ? ORDER BY id",
-        (row["id"],),
-    )
     drawn = sum(int(d["grams"]) for d in draws)
     ready_on = None
     if row["mixed_on"]:
@@ -323,11 +379,37 @@ def _decorate_batch(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_batch_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    blend_ids = [int(row["blend_id"]) for row in rows]
+    blend_rows = rows_by_id(store, "clay_blends", blend_ids)
+    components = _components_by_blend(store, blend_ids)
+    draws = grouped_rows(
+        store,
+        "clay_blend_draws",
+        "batch_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"batch_id"}),
+    )
+    return [
+        _decorate_batch(
+            row,
+            blend_rows[int(row["blend_id"])],
+            components[int(row["blend_id"])],
+            draws[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_batch(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "clay_blend_batches", ref)
     if row is None:
         raise NotFoundError(f"clay blend batch not found: {ref}")
-    return _decorate_batch(store, row)
+    return _decorate_batch_rows(store, [row])[0]
 
 
 def add_batch(
@@ -376,10 +458,10 @@ def list_batches(
         params.append(get_blend(store, blend_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM clay_blend_batches{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM clay_blend_batches{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_batch(store, int(row["id"])) for row in rows]
+    return _decorate_batch_rows(store, rows)
 
 
 def mix_batch(

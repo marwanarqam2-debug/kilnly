@@ -38,7 +38,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, lookup_code_or_id, rows_by_id, update_row
 from .values import (
     now_iso,
     parse_date,
@@ -75,14 +75,18 @@ def wrap_days_required(thickness_mm: int) -> int:
     return 1 + thickness_mm // 6
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    piece = pieces.get_piece(store, int(row["piece_id"]))
+def _decorate(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    member_code: Any,
+    clay_code: Any,
+) -> dict[str, Any]:
     return {
         **row,
         "piece_code": piece["code"],
         "piece_status": piece["status"],
-        "member_code": piece["member_code"],
-        "clay_code": piece["clay_code"],
+        "member_code": member_code,
+        "clay_code": clay_code,
         "moisture_gap_tenths": abs(
             int(row["body_moisture_tenths"]) - int(row["part_moisture_tenths"])
         ),
@@ -90,11 +94,32 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(
+        store, "members", [int(p["member_id"]) for p in piece_rows.values()]
+    )
+    clay_rows = rows_by_id(
+        store, "clays", [int(p["clay_id"]) for p in piece_rows.values()]
+    )
+    return [
+        _decorate(
+            row,
+            piece_rows[int(row["piece_id"])],
+            member_rows[int(piece_rows[int(row["piece_id"])]["member_id"])]["code"],
+            clay_rows[int(piece_rows[int(row["piece_id"])]["clay_id"])]["code"],
+        )
+        for row in rows
+    ]
+
+
 def get_job(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "assembly_jobs", ref)
     if row is None:
         raise NotFoundError(f"assembly job not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def list_jobs(
@@ -117,10 +142,10 @@ def list_jobs(
         params.append(require_choice(part_kind, PART_KINDS, "part kind"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM assembly_jobs{where} ORDER BY planned_on, code",  # noqa: S608
+        f"SELECT * FROM assembly_jobs{where} ORDER BY planned_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_job(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def plan_job(

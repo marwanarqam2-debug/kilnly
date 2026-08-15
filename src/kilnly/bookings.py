@@ -756,27 +756,12 @@ def join_waitlist(
     return get_waitlist_entry(store, entry_id)
 
 
-def get_waitlist_entry(store: Store, entry_id: int) -> dict[str, Any]:
-    row = store.one("SELECT * FROM waitlist_entries WHERE id = ?", (entry_id,))
-    if row is None:
-        raise NotFoundError(f"waitlist entry not found: {entry_id}")
-    member = members.get_member(store, int(row["member_id"]))
-    resource = get_resource(store, int(row["resource_id"]))
-    position = None
-    if row["status"] == "waiting":
-        ahead = store.one(
-            "SELECT COUNT(*) AS n FROM waitlist_entries"
-            " WHERE resource_id = ? AND on_date = ? AND status = 'waiting'"
-            " AND start_min < ? AND ? < end_min AND id < ?",
-            (
-                row["resource_id"],
-                row["on_date"],
-                row["end_min"],
-                row["start_min"],
-                row["id"],
-            ),
-        )
-        position = int(ahead["n"]) + 1 if ahead else 1
+def _decorate_waitlist_entry(
+    row: dict[str, Any],
+    member: dict[str, Any],
+    resource: dict[str, Any],
+    position: int | None,
+) -> dict[str, Any]:
     return {
         **row,
         "member_code": member["code"],
@@ -785,6 +770,61 @@ def get_waitlist_entry(store: Store, entry_id: int) -> dict[str, Any]:
         "end": format_time(int(row["end_min"])),
         "position": position,
     }
+
+
+def _decorate_waitlist_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    resource_rows = rows_by_id(
+        store, "resources", [int(row["resource_id"]) for row in rows]
+    )
+    # Position counts every earlier overlapping waiting entry for the
+    # resource and date, not just the listed ones, so fetch the
+    # waiting entries for the listed resources once and count in
+    # memory with the same overlap test the per-entry query used.
+    waiting: list[dict[str, Any]] = []
+    if any(row["status"] == "waiting" for row in rows):
+        resource_ids = sorted({int(row["resource_id"]) for row in rows})
+        marks = ", ".join("?" for _ in resource_ids)
+        waiting = store.all(
+            "SELECT * FROM waitlist_entries"  # noqa: S608
+            f" WHERE status = 'waiting' AND resource_id IN ({marks})",
+            tuple(resource_ids),
+        )
+
+    def position(row: dict[str, Any]) -> int | None:
+        if row["status"] != "waiting":
+            return None
+        ahead = sum(
+            1
+            for other in waiting
+            if int(other["resource_id"]) == int(row["resource_id"])
+            and other["on_date"] == row["on_date"]
+            and int(other["start_min"]) < int(row["end_min"])
+            and int(row["start_min"]) < int(other["end_min"])
+            and int(other["id"]) < int(row["id"])
+        )
+        return ahead + 1
+
+    return [
+        _decorate_waitlist_entry(
+            row,
+            member_rows[int(row["member_id"])],
+            resource_rows[int(row["resource_id"])],
+            position(row),
+        )
+        for row in rows
+    ]
+
+
+def get_waitlist_entry(store: Store, entry_id: int) -> dict[str, Any]:
+    row = store.one("SELECT * FROM waitlist_entries WHERE id = ?", (entry_id,))
+    if row is None:
+        raise NotFoundError(f"waitlist entry not found: {entry_id}")
+    return _decorate_waitlist_rows(store, [row])[0]
 
 
 def list_waitlist(
@@ -811,11 +851,11 @@ def list_waitlist(
         params.append(parse_date(on, "waitlist date").isoformat())
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM waitlist_entries{where}"  # noqa: S608
+        f"SELECT * FROM waitlist_entries{where}"  # noqa: S608
         " ORDER BY on_date, start_min, id",
         tuple(params),
     )
-    return [get_waitlist_entry(store, int(row["id"])) for row in rows]
+    return _decorate_waitlist_rows(store, rows)
 
 
 def withdraw_waitlist(

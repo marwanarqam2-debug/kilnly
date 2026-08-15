@@ -43,7 +43,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -83,30 +83,63 @@ def payout_for(
     }
 
 
-def _events(store: Store, claim_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM claim_events WHERE claim_id = ? ORDER BY id",
-        (claim_id,),
+def _decorate_claim(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    member_code: Any,
+    firing_code: Any,
+    events: list[dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        **row,
+        "piece_code": piece["code"],
+        "piece_status": piece["status"],
+        "member_code": member_code,
+        "firing_code": firing_code,
+        "events": events,
+    }
+
+
+def _decorate_claims(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many claims with batch lookups, not one round-trip each."""
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    firing_rows = rows_by_id(
+        store,
+        "firings",
+        [int(row["firing_id"]) for row in rows if row["firing_id"] is not None],
     )
+    events = grouped_rows(
+        store,
+        "claim_events",
+        "claim_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"claim_id"}),
+    )
+    decorated = []
+    for row in rows:
+        firing = (
+            firing_rows.get(int(row["firing_id"]))
+            if row["firing_id"] is not None
+            else None
+        )
+        decorated.append(
+            _decorate_claim(
+                row,
+                piece_rows[int(row["piece_id"])],
+                member_rows[int(row["member_id"])]["code"],
+                firing["code"] if firing else None,
+                events[int(row["id"])],
+            )
+        )
+    return decorated
 
 
 def get_claim(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "damage_claims", ref)
     if row is None:
         raise NotFoundError(f"damage claim not found: {ref}")
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    firing_code = None
-    if row["firing_id"] is not None:
-        firing = lookup_code_or_id(store, "firings", int(row["firing_id"]))
-        firing_code = firing["code"] if firing else None
-    return {
-        **row,
-        "piece_code": piece["code"],
-        "piece_status": piece["status"],
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
-        "firing_code": firing_code,
-        "events": _events(store, int(row["id"])),
-    }
+    return _decorate_claims(store, [row])[0]
 
 
 def list_claims(
@@ -125,10 +158,10 @@ def list_claims(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM damage_claims{where} ORDER BY filed_on, id",  # noqa: S608
+        f"SELECT * FROM damage_claims{where} ORDER BY filed_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_claim(store, int(row["id"])) for row in rows]
+    return _decorate_claims(store, rows)
 
 
 def _event(store: Store, claim_id: int, kind: str, note: str, on: date) -> None:

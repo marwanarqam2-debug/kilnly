@@ -46,7 +46,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     now_iso,
@@ -88,19 +88,34 @@ def verdict_for(
     return "sound", damaged_tenths
 
 
-def _decorate_inspection(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    kiln = kilns.get_kiln(store, int(row["kiln_id"]))
-    inspector = None
-    if row["inspector_id"] is not None:
-        inspector = members.get_member(store, int(row["inspector_id"]))["code"]
-    return {**row, "kiln_code": kiln["code"], "inspector_code": inspector}
+def _decorate_inspection_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    kiln_rows = rows_by_id(store, "kilns", [int(row["kiln_id"]) for row in rows])
+    inspector_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["inspector_id"]) for row in rows if row["inspector_id"] is not None],
+    )
+    return [
+        {
+            **row,
+            "kiln_code": kiln_rows[int(row["kiln_id"])]["code"],
+            "inspector_code": (
+                inspector_rows[int(row["inspector_id"])]["code"]
+                if row["inspector_id"] is not None
+                else None
+            ),
+        }
+        for row in rows
+    ]
 
 
 def get_inspection(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "lining_inspections", ref)
     if row is None:
         raise NotFoundError(f"lining inspection not found: {ref}")
-    return _decorate_inspection(store, row)
+    return _decorate_inspection_rows(store, [row])[0]
 
 
 def record_inspection(
@@ -180,19 +195,19 @@ def list_inspections(
         params.append(require_choice(verdict, VERDICTS, "verdict"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM lining_inspections{where} ORDER BY on_date, code",  # noqa: S608
+        f"SELECT * FROM lining_inspections{where} ORDER BY on_date, code",  # noqa: S608
         tuple(params),
     )
-    return [get_inspection(store, int(row["id"])) for row in rows]
+    return _decorate_inspection_rows(store, rows)
 
 
 def latest_inspection(store: Store, kiln_id: int) -> dict[str, Any] | None:
     row = store.one(
-        "SELECT id FROM lining_inspections WHERE kiln_id = ?"
+        "SELECT * FROM lining_inspections WHERE kiln_id = ?"
         " ORDER BY on_date DESC, id DESC LIMIT 1",
         (kiln_id,),
     )
-    return get_inspection(store, int(row["id"])) if row else None
+    return _decorate_inspection_rows(store, [row])[0] if row else None
 
 
 def inspection_due(
@@ -235,38 +250,51 @@ def inspection_due(
     return due
 
 
-def _decorate_project(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    kiln = kilns.get_kiln(store, int(row["kiln_id"]))
-    labour_cost = (
-        int(row["labour_minutes"]) * int(row["labour_rate_cents_per_hour"]) // 60
+def _decorate_project_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate project rows, batch-fetching kilns and events."""
+    kiln_rows = rows_by_id(store, "kilns", [int(row["kiln_id"]) for row in rows])
+    events_by_project = grouped_rows(
+        store,
+        "relining_events",
+        "project_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"project_id"}),
     )
-    total = int(row["material_cost_cents"]) + labour_cost
-    cure_ready = None
-    if row["curing_since"]:
-        cure_ready = (
-            parse_date(str(row["curing_since"]))
-            + timedelta(days=CURE_DAYS[str(row["scope"])])
-        ).isoformat()
-    return {
-        **row,
-        "kiln_code": kiln["code"],
-        "kiln_status": kiln["status"],
-        "labour_cost_cents": labour_cost,
-        "total_cost_cents": total,
-        "budget_variance_cents": int(row["budget_cents"]) - total,
-        "cure_ready_on": cure_ready,
-        "events": store.all(
-            "SELECT * FROM relining_events WHERE project_id = ? ORDER BY id",
-            (row["id"],),
-        ),
-    }
+    decorated = []
+    for row in rows:
+        kiln = kiln_rows[int(row["kiln_id"])]
+        labour_cost = (
+            int(row["labour_minutes"]) * int(row["labour_rate_cents_per_hour"]) // 60
+        )
+        total = int(row["material_cost_cents"]) + labour_cost
+        cure_ready = None
+        if row["curing_since"]:
+            cure_ready = (
+                parse_date(str(row["curing_since"]))
+                + timedelta(days=CURE_DAYS[str(row["scope"])])
+            ).isoformat()
+        decorated.append(
+            {
+                **row,
+                "kiln_code": kiln["code"],
+                "kiln_status": kiln["status"],
+                "labour_cost_cents": labour_cost,
+                "total_cost_cents": total,
+                "budget_variance_cents": int(row["budget_cents"]) - total,
+                "cure_ready_on": cure_ready,
+                "events": events_by_project[int(row["id"])],
+            }
+        )
+    return decorated
 
 
 def get_project(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "relining_projects", ref)
     if row is None:
         raise NotFoundError(f"relining project not found: {ref}")
-    return _decorate_project(store, row)
+    return _decorate_project_rows(store, [row])[0]
 
 
 def _event(store: Store, project_id: int, kind: str, on: date, note: str = "") -> None:
@@ -363,10 +391,10 @@ def list_projects(
         params.append(require_choice(status, PROJECT_STATUSES, "project status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM relining_projects{where} ORDER BY planned_on, code",  # noqa: S608
+        f"SELECT * FROM relining_projects{where} ORDER BY planned_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_project(store, int(row["id"])) for row in rows]
+    return _decorate_project_rows(store, rows)
 
 
 def _require_status(

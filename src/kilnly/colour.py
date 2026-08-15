@@ -51,7 +51,12 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 ILLUMINANTS = ("d65", "d50", "a")
@@ -165,27 +170,49 @@ def verdict_for(delta_hundredths: int, tolerance_hundredths: int) -> str:
     return "fail"
 
 
-def _decorate_target(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    glaze_code = None
-    if row["glaze_id"] is not None:
-        glaze_code = glazes.get_glaze(store, int(row["glaze_id"]))["code"]
-    readings = store.all(
-        "SELECT COUNT(*) AS n FROM colour_readings WHERE target_id = ?",
-        (row["id"],),
-    )
+def _decorate_target(
+    row: dict[str, Any], glaze_code: Any, reading_count: int
+) -> dict[str, Any]:
     return {
         **row,
         "glaze_code": glaze_code,
         "lab": _lab(row),
-        "reading_count": int(readings[0]["n"]),
+        "reading_count": reading_count,
     }
+
+
+def _decorate_targets(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many targets with batch lookups, not one round-trip each."""
+    glaze_rows = rows_by_id(
+        store,
+        "glazes",
+        [int(row["glaze_id"]) for row in rows if row["glaze_id"] is not None],
+    )
+    counts = aggregates_by_parent(
+        store,
+        "colour_readings",
+        "target_id",
+        {"n": "COUNT(*)"},
+        [int(row["id"]) for row in rows],
+        allowed_columns=frozenset({"target_id"}),
+    )
+    return [
+        _decorate_target(
+            row,
+            glaze_rows[int(row["glaze_id"])]["code"]
+            if row["glaze_id"] is not None
+            else None,
+            int((counts.get(int(row["id"])) or {}).get("n") or 0),
+        )
+        for row in rows
+    ]
 
 
 def get_target(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "colour_targets", ref)
     if row is None:
         raise NotFoundError(f"colour target not found: {ref}")
-    return _decorate_target(store, row)
+    return _decorate_targets(store, [row])[0]
 
 
 def add_target(
@@ -243,10 +270,10 @@ def list_targets(
         params.append(glazes.get_glaze(store, glaze_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM colour_targets{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM colour_targets{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_target(store, int(row["id"])) for row in rows]
+    return _decorate_targets(store, rows)
 
 
 def retire_target(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
@@ -261,20 +288,16 @@ def retire_target(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
     return get_target(store, ref)
 
 
-def _decorate_reading(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    glaze = glazes.get_glaze(store, int(row["glaze_id"]))
-    target_code = None
-    if row["target_id"] is not None:
-        target_code = get_target(store, int(row["target_id"]))["code"]
-    tile_code = None
-    if row["tile_id"] is not None:
-        tile_code = tiles.get_tile(store, int(row["tile_id"]))["code"]
-    piece_code = None
-    if row["piece_id"] is not None:
-        piece_code = pieces.get_piece(store, int(row["piece_id"]))["code"]
+def _decorate_reading(
+    row: dict[str, Any],
+    glaze_code: Any,
+    target_code: Any,
+    tile_code: Any,
+    piece_code: Any,
+) -> dict[str, Any]:
     return {
         **row,
-        "glaze_code": glaze["code"],
+        "glaze_code": glaze_code,
         "target_code": target_code,
         "tile_code": tile_code,
         "piece_code": piece_code,
@@ -282,11 +305,49 @@ def _decorate_reading(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_readings(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate many readings with batch lookups, not one round-trip each."""
+    glaze_rows = rows_by_id(store, "glazes", [int(row["glaze_id"]) for row in rows])
+    target_rows = rows_by_id(
+        store,
+        "colour_targets",
+        [int(row["target_id"]) for row in rows if row["target_id"] is not None],
+    )
+    tile_rows = rows_by_id(
+        store,
+        "test_tiles",
+        [int(row["tile_id"]) for row in rows if row["tile_id"] is not None],
+    )
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(row["piece_id"]) for row in rows if row["piece_id"] is not None],
+    )
+    return [
+        _decorate_reading(
+            row,
+            glaze_rows[int(row["glaze_id"])]["code"],
+            target_rows[int(row["target_id"])]["code"]
+            if row["target_id"] is not None
+            else None,
+            tile_rows[int(row["tile_id"])]["code"]
+            if row["tile_id"] is not None
+            else None,
+            piece_rows[int(row["piece_id"])]["code"]
+            if row["piece_id"] is not None
+            else None,
+        )
+        for row in rows
+    ]
+
+
 def get_reading(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "colour_readings", ref)
     if row is None:
         raise NotFoundError(f"colour reading not found: {ref}")
-    return _decorate_reading(store, row)
+    return _decorate_readings(store, [row])[0]
 
 
 def add_reading(
@@ -416,11 +477,11 @@ def list_readings(
         params.append(require_choice(verdict, VERDICTS, "verdict"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM colour_readings{where}"  # noqa: S608
+        f"SELECT * FROM colour_readings{where}"  # noqa: S608
         " ORDER BY measured_on, code",
         tuple(params),
     )
-    return [get_reading(store, int(row["id"])) for row in rows]
+    return _decorate_readings(store, rows)
 
 
 def match_colour(

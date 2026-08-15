@@ -40,7 +40,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     cone_rank,
     now_iso,
@@ -95,30 +101,61 @@ def verdict_for(
     return ("fail" if reasons else "pass"), reasons
 
 
-def _tests_for_batch(store: Store, batch_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM lab_tests WHERE batch_id = ? ORDER BY tested_on, id",
-        (batch_id,),
+def _decorate_batch(
+    row: dict[str, Any],
+    clay_code: Any,
+    tests: list[dict[str, Any]],
+    pieces_thrown: int,
+) -> dict[str, Any]:
+    return {
+        **row,
+        "clay_code": clay_code,
+        "tests": tests,
+        "latest_verdict": tests[-1]["verdict"] if tests else None,
+        "usable": row["status"] == "accepted",
+        "pieces_thrown": pieces_thrown,
+    }
+
+
+def _decorate_batch_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    tests = grouped_rows(
+        store,
+        "lab_tests",
+        "batch_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"batch_id"}),
     )
+    for group in tests.values():
+        group.sort(key=lambda t: (str(t["tested_on"]), int(t["id"])))
+    thrown = aggregates_by_parent(
+        store,
+        "pieces",
+        "clay_batch_id",
+        {"n": "COUNT(*)"},
+        [int(row["id"]) for row in rows],
+        allowed_columns=frozenset({"clay_batch_id"}),
+    )
+    return [
+        _decorate_batch(
+            row,
+            clay_rows[int(row["clay_id"])]["code"],
+            tests[int(row["id"])],
+            int(thrown[int(row["id"])]["n"]) if int(row["id"]) in thrown else 0,
+        )
+        for row in rows
+    ]
 
 
 def get_batch(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "clay_batches", ref)
     if row is None:
         raise NotFoundError(f"clay batch not found: {ref}")
-    tests = _tests_for_batch(store, int(row["id"]))
-    clay = clays.get_clay(store, int(row["clay_id"]))
-    pieces = store.one(
-        "SELECT COUNT(*) AS n FROM pieces WHERE clay_batch_id = ?", (row["id"],)
-    )
-    return {
-        **row,
-        "clay_code": clay["code"],
-        "tests": tests,
-        "latest_verdict": tests[-1]["verdict"] if tests else None,
-        "usable": row["status"] == "accepted",
-        "pieces_thrown": int(pieces["n"]) if pieces else 0,
-    }
+    return _decorate_batch_rows(store, [row])[0]
 
 
 def list_batches(
@@ -138,10 +175,10 @@ def list_batches(
         params.append(int(clays.get_clay(store, clay_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM clay_batches{where} ORDER BY received_on, id",  # noqa: S608
+        f"SELECT * FROM clay_batches{where} ORDER BY received_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_batch(store, int(row["id"])) for row in rows]
+    return _decorate_batch_rows(store, rows)
 
 
 def add_batch(
@@ -186,12 +223,9 @@ def add_batch(
     return get_batch(store, batch_id)
 
 
-def get_test(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "lab_tests", ref)
-    if row is None:
-        raise NotFoundError(f"lab test not found: {ref}")
-    batch = get_batch(store, int(row["batch_id"]))
-    clay = clays.get_clay(store, int(row["clay_id"]))
+def _decorate_test(
+    row: dict[str, Any], batch: dict[str, Any], clay: dict[str, Any]
+) -> dict[str, Any]:
     return {
         **row,
         "batch_code": batch["code"],
@@ -200,6 +234,32 @@ def get_test(store: Store, ref: str | int) -> dict[str, Any]:
         "spec_absorption_tenths": clay["absorption_tenths"],
         "reasons_list": [r for r in str(row["reasons"]).split(",") if r],
     }
+
+
+def _decorate_test_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    batch_rows = rows_by_id(
+        store, "clay_batches", [int(row["batch_id"]) for row in rows]
+    )
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    return [
+        _decorate_test(
+            row,
+            batch_rows[int(row["batch_id"])],
+            clay_rows[int(row["clay_id"])],
+        )
+        for row in rows
+    ]
+
+
+def get_test(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "lab_tests", ref)
+    if row is None:
+        raise NotFoundError(f"lab test not found: {ref}")
+    return _decorate_test_rows(store, [row])[0]
 
 
 def list_tests(
@@ -220,10 +280,10 @@ def list_tests(
         params.append(verdict)
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM lab_tests{where} ORDER BY tested_on, id",  # noqa: S608
+        f"SELECT * FROM lab_tests{where} ORDER BY tested_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_test(store, int(row["id"])) for row in rows]
+    return _decorate_test_rows(store, rows)
 
 
 def record_test(

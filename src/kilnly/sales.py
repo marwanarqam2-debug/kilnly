@@ -35,7 +35,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, aggregates_by_parent, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -119,21 +119,11 @@ def add_venue(
     return get_venue(store, venue_id)
 
 
-def get_venue(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "venues", ref)
-    if row is None:
-        raise NotFoundError(f"venue not found: {ref}")
-    live = store.one(
-        "SELECT COUNT(*) AS n, COALESCE(SUM(asking_cents), 0) AS value"
-        " FROM consignments WHERE venue_id = ? AND status = 'consigned'",
-        (row["id"],),
-    )
-    sold = store.one(
-        "SELECT COUNT(*) AS n, COALESCE(SUM(sold_cents), 0) AS gross,"
-        " COALESCE(SUM(commission_cents), 0) AS commission"
-        " FROM consignments WHERE venue_id = ? AND status = 'sold'",
-        (row["id"],),
-    )
+def _decorate_venue(
+    row: dict[str, Any],
+    live: dict[str, Any] | None,
+    sold: dict[str, Any] | None,
+) -> dict[str, Any]:
     return {
         **row,
         "live_pieces": int(live["n"]) if live else 0,
@@ -144,6 +134,47 @@ def get_venue(store: Store, ref: str | int) -> dict[str, Any]:
     }
 
 
+def _decorate_venue_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    live = aggregates_by_parent(
+        store,
+        "consignments",
+        "venue_id",
+        {"n": "COUNT(*)", "value": "COALESCE(SUM(asking_cents), 0)"},
+        ids,
+        allowed_columns=frozenset({"venue_id"}),
+        where="status = ?",
+        params=("consigned",),
+    )
+    sold = aggregates_by_parent(
+        store,
+        "consignments",
+        "venue_id",
+        {
+            "n": "COUNT(*)",
+            "gross": "COALESCE(SUM(sold_cents), 0)",
+            "commission": "COALESCE(SUM(commission_cents), 0)",
+        },
+        ids,
+        allowed_columns=frozenset({"venue_id"}),
+        where="status = ?",
+        params=("sold",),
+    )
+    return [
+        _decorate_venue(row, live.get(int(row["id"])), sold.get(int(row["id"])))
+        for row in rows
+    ]
+
+
+def get_venue(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "venues", ref)
+    if row is None:
+        raise NotFoundError(f"venue not found: {ref}")
+    return _decorate_venue_rows(store, [row])[0]
+
+
 def list_venues(store: Store, *, kind: str = "") -> list[dict[str, Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -152,10 +183,10 @@ def list_venues(store: Store, *, kind: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(kind, VENUE_KINDS, "venue kind"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM venues{where} ORDER BY name",  # noqa: S608
+        f"SELECT * FROM venues{where} ORDER BY name",  # noqa: S608
         tuple(params),
     )
-    return [get_venue(store, int(row["id"])) for row in rows]
+    return _decorate_venue_rows(store, rows)
 
 
 def close_venue(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
@@ -243,6 +274,21 @@ def consign_piece(
     return get_consignment(store, consignment_id)
 
 
+def _decorate_consignment_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    venue_rows = rows_by_id(store, "venues", [int(row["venue_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["maker_id"]) for row in rows])
+    return [
+        {
+            **row,
+            "venue_code": venue_rows[int(row["venue_id"])]["code"],
+            "maker_code": member_rows[int(row["maker_id"])]["code"],
+        }
+        for row in rows
+    ]
+
+
 def get_consignment(store: Store, consignment_id: int) -> dict[str, Any]:
     row = store.one(
         "SELECT c.*, p.code AS piece_code, p.member_id AS maker_id,"
@@ -253,8 +299,7 @@ def get_consignment(store: Store, consignment_id: int) -> dict[str, Any]:
     )
     if row is None:
         raise NotFoundError(f"consignment not found: {consignment_id}")
-    row["maker_code"] = members.get_member(store, int(row["maker_id"]))["code"]
-    return row
+    return _decorate_consignment_rows(store, [row])[0]
 
 
 def list_consignments(
@@ -273,11 +318,12 @@ def list_consignments(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        "SELECT c.id FROM consignments c JOIN pieces p ON p.id = c.piece_id"  # noqa: S608
+        "SELECT c.*, p.code AS piece_code, p.member_id AS maker_id"  # noqa: S608
+        " FROM consignments c JOIN pieces p ON p.id = c.piece_id"
         f"{where} ORDER BY c.consigned_on, c.id",
         tuple(params),
     )
-    return [get_consignment(store, int(row["id"])) for row in rows]
+    return _decorate_consignment_rows(store, rows)
 
 
 def sell_consigned(
@@ -577,6 +623,15 @@ def record_sale(
     return get_sale(store, sale_id)
 
 
+def _decorate_sale_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    member_rows = rows_by_id(store, "members", [int(row["maker_id"]) for row in rows])
+    return [
+        {**row, "maker_code": member_rows[int(row["maker_id"])]["code"]} for row in rows
+    ]
+
+
 def get_sale(store: Store, sale_id: int) -> dict[str, Any]:
     row = store.one(
         "SELECT s.*, p.code AS piece_code, p.member_id AS maker_id,"
@@ -586,8 +641,7 @@ def get_sale(store: Store, sale_id: int) -> dict[str, Any]:
     )
     if row is None:
         raise NotFoundError(f"retail sale not found: {sale_id}")
-    row["maker_code"] = members.get_member(store, int(row["maker_id"]))["code"]
-    return row
+    return _decorate_sale_rows(store, [row])[0]
 
 
 def list_sales(
@@ -602,11 +656,13 @@ def list_sales(
         clauses.append("s.refunded_on IS NULL")
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        "SELECT s.id FROM retail_sales s JOIN pieces p ON p.id = s.piece_id"  # noqa: S608
+        "SELECT s.*, p.code AS piece_code, p.member_id AS maker_id,"  # noqa: S608
+        " p.form AS form FROM retail_sales s"
+        " JOIN pieces p ON p.id = s.piece_id"
         f"{where} ORDER BY s.sold_on, s.id",
         tuple(params),
     )
-    return [get_sale(store, int(row["id"])) for row in rows]
+    return _decorate_sale_rows(store, rows)
 
 
 def refund_sale(

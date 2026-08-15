@@ -43,7 +43,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code
 
 UNITS = {"electric": "kwh", "gas": "cubic_metre", "wood": "kg"}
@@ -102,34 +102,100 @@ def _estimate_milliunits(store: Store, firing: dict[str, Any]) -> int | None:
     return int(estimate["estimated_kwh_tenths"]) * 100
 
 
-def _allocations(store: Store, energy_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT a.*, p.code AS piece_code, m.code AS member_code"
-        " FROM energy_allocations a JOIN pieces p ON p.id = a.piece_id"
-        " JOIN members m ON m.id = a.member_id"
-        " WHERE a.firing_energy_id = ? ORDER BY a.id",
-        (energy_id,),
+def _decorate_energy(
+    row: dict[str, Any],
+    firing: dict[str, Any],
+    load: dict[str, Any],
+    kiln: dict[str, Any],
+    schedule: dict[str, Any],
+    allocations: list[dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        **row,
+        "firing_code": firing["code"],
+        "firing_status": firing["status"],
+        "kiln_code": kiln["code"],
+        "load_code": load["code"],
+        "schedule_code": schedule["code"],
+        "used": format_units(int(row["used_milliunits"]), str(row["unit"])),
+        "allocations": allocations,
+        "allocated_cents": sum(int(a["allocated_cents"]) for a in allocations),
+    }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    firing_rows = rows_by_id(store, "firings", [int(row["firing_id"]) for row in rows])
+    load_rows = rows_by_id(
+        store, "loads", [int(firing["load_id"]) for firing in firing_rows.values()]
     )
-    return rows
+    kiln_rows = rows_by_id(
+        store, "kilns", [int(load["kiln_id"]) for load in load_rows.values()]
+    )
+    schedule_rows = rows_by_id(
+        store,
+        "schedules",
+        [int(firing["schedule_id"]) for firing in firing_rows.values()],
+    )
+    grouped = grouped_rows(
+        store,
+        "energy_allocations",
+        "firing_energy_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"firing_energy_id"}),
+    )
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [
+            int(allocation["piece_id"])
+            for group in grouped.values()
+            for allocation in group
+        ],
+    )
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [
+            int(allocation["member_id"])
+            for group in grouped.values()
+            for allocation in group
+        ],
+    )
+    allocations = {
+        energy_id: [
+            {
+                **allocation,
+                "piece_code": piece_rows[int(allocation["piece_id"])]["code"],
+                "member_code": member_rows[int(allocation["member_id"])]["code"],
+            }
+            for allocation in group
+        ]
+        for energy_id, group in grouped.items()
+    }
+    decorated = []
+    for row in rows:
+        firing = firing_rows[int(row["firing_id"])]
+        load = load_rows[int(firing["load_id"])]
+        decorated.append(
+            _decorate_energy(
+                row,
+                firing,
+                load,
+                kiln_rows[int(load["kiln_id"])],
+                schedule_rows[int(firing["schedule_id"])],
+                allocations[int(row["id"])],
+            )
+        )
+    return decorated
 
 
 def get_energy(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "firing_energy", ref)
     if row is None:
         raise NotFoundError(f"firing energy record not found: {ref}")
-    firing = firings.get_firing(store, int(row["firing_id"]))
-    allocations = _allocations(store, int(row["id"]))
-    return {
-        **row,
-        "firing_code": firing["code"],
-        "firing_status": firing["status"],
-        "kiln_code": firing["kiln_code"],
-        "load_code": firing["load_code"],
-        "schedule_code": firing["schedule_code"],
-        "used": format_units(int(row["used_milliunits"]), str(row["unit"])),
-        "allocations": allocations,
-        "allocated_cents": sum(int(a["allocated_cents"]) for a in allocations),
-    }
+    return _decorate_rows(store, [row])[0]
 
 
 def list_energy(
@@ -148,10 +214,10 @@ def list_energy(
         params.append(int(kilns.get_kiln(store, kiln_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM firing_energy{where} ORDER BY recorded_on, id",  # noqa: S608
+        f"SELECT * FROM firing_energy{where} ORDER BY recorded_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_energy(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _last_reading(store: Store, kiln_id: int) -> dict[str, Any] | None:
@@ -504,7 +570,7 @@ def unmetered_firings(store: Store) -> list[dict[str, Any]]:
         " (SELECT 1 FROM firing_energy e WHERE e.firing_id = f.id)"
         " ORDER BY f.started_on, f.id"
     )
-    return [firings.get_firing(store, int(row["id"])) for row in rows]
+    return firings.list_firings_by_ids(store, [int(row["id"]) for row in rows])
 
 
 def variance_report(store: Store) -> list[dict[str, Any]]:

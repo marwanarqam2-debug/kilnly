@@ -41,7 +41,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store
+from .store import Store, aggregates_by_parent, rows_by_id
 from .values import now_iso, parse_date, parse_tenths, require_range
 
 STATUSES = ("draft", "final")
@@ -182,22 +182,78 @@ def add_cost_sheet(
     return get_cost_sheet(store, sheet_id)
 
 
+def _decorate_cost_sheet(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    member_code: Any,
+    glaze_volume_source: str,
+) -> dict[str, Any]:
+    return {
+        **row,
+        "piece_code": piece["code"],
+        "member_code": member_code,
+        "form": piece["form"],
+        "piece_status": piece["status"],
+        "piece_price_cents": piece["price_cents"],
+        "glaze_volume_source": glaze_volume_source,
+        "subtotal_cents": int(row["total_cents"]) - int(row["overhead_cents"]),
+    }
+
+
+def _decorate_cost_sheets(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate many sheets with batch lookups, not one round-trip each.
+
+    The glaze-volume source mirrors glaze_volume_ml's verdict (recorded
+    dips, not glazed yet, surface estimate) from one grouped dip count.
+    """
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(piece["member_id"]) for piece in piece_rows.values()],
+    )
+    dips = aggregates_by_parent(
+        store,
+        "bucket_events",
+        "piece_id",
+        {"n": "COUNT(*)"},
+        [int(row["piece_id"]) for row in rows],
+        allowed_columns=frozenset({"piece_id"}),
+        where="kind = ?",
+        params=("dip",),
+    )
+    decorated = []
+    for row in rows:
+        piece = piece_rows[int(row["piece_id"])]
+        if int((dips.get(int(piece["id"])) or {}).get("n") or 0) > 0:
+            source = "recorded dips"
+        elif piece["glaze_id"] is None and piece["status"] in (
+            "thrown",
+            "trimmed",
+            "drying",
+            "bisque_fired",
+        ):
+            source = "not glazed yet"
+        else:
+            source = "surface estimate"
+        decorated.append(
+            _decorate_cost_sheet(
+                row,
+                piece,
+                member_rows[int(piece["member_id"])]["code"],
+                source,
+            )
+        )
+    return decorated
+
+
 def get_cost_sheet(store: Store, sheet_id: int) -> dict[str, Any]:
     row = store.one("SELECT * FROM cost_sheets WHERE id = ?", (sheet_id,))
     if row is None:
         raise NotFoundError(f"cost sheet not found: {sheet_id}")
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    _volume, source = glaze_volume_ml(store, piece, 2)
-    return {
-        **row,
-        "piece_code": piece["code"],
-        "member_code": piece["member_code"],
-        "form": piece["form"],
-        "piece_status": piece["status"],
-        "piece_price_cents": piece["price_cents"],
-        "glaze_volume_source": source,
-        "subtotal_cents": int(row["total_cents"]) - int(row["overhead_cents"]),
-    }
+    return _decorate_cost_sheets(store, [row])[0]
 
 
 def list_cost_sheets(
@@ -222,11 +278,11 @@ def list_cost_sheets(
         params.append(members.get_member(store, member_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        "SELECT c.id FROM cost_sheets c JOIN pieces p ON p.id = c.piece_id"  # noqa: S608
+        "SELECT c.* FROM cost_sheets c JOIN pieces p ON p.id = c.piece_id"  # noqa: S608
         f"{where} ORDER BY c.id",
         tuple(params),
     )
-    return [get_cost_sheet(store, int(row["id"])) for row in rows]
+    return _decorate_cost_sheets(store, rows)
 
 
 def _require_draft(sheet: dict[str, Any], action: str) -> None:

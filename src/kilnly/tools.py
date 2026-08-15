@@ -37,7 +37,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 KINDS = (
@@ -86,32 +86,65 @@ def service_due_on(tool: dict[str, Any]) -> date | None:
     )
 
 
-def _open_loan(store: Store, tool_id: int) -> dict[str, Any] | None:
-    return store.one(
-        "SELECT * FROM tool_loans WHERE tool_id = ? AND status = 'out'"
-        " ORDER BY id DESC LIMIT 1",
-        (tool_id,),
+def _decorate_tool(
+    row: dict[str, Any],
+    loan_count: int,
+    loan: dict[str, Any] | None,
+    borrower_code: Any,
+) -> dict[str, Any]:
+    due = service_due_on(row)
+    return {
+        **row,
+        "loan_count": loan_count,
+        "open_loan_code": loan["code"] if loan else None,
+        "borrower_code": borrower_code,
+        "service_due_on": due.isoformat() if due else None,
+    }
+
+
+def _decorate_tool_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    loans = grouped_rows(
+        store,
+        "tool_loans",
+        "tool_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"tool_id"}),
     )
+    # The open loan is the latest one still out.
+    open_loans = {
+        tool_id: next(
+            (loan for loan in reversed(tool_loans) if loan["status"] == "out"),
+            None,
+        )
+        for tool_id, tool_loans in loans.items()
+    }
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(loan["member_id"]) for loan in open_loans.values() if loan is not None],
+    )
+    return [
+        _decorate_tool(
+            row,
+            len(loans[int(row["id"])]),
+            open_loans[int(row["id"])],
+            (
+                member_rows[int(open_loans[int(row["id"])]["member_id"])]["code"]  # type: ignore[index]
+                if open_loans[int(row["id"])] is not None
+                else None
+            ),
+        )
+        for row in rows
+    ]
 
 
 def get_tool(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "studio_tools", ref)
     if row is None:
         raise NotFoundError(f"tool not found: {ref}")
-    loan = _open_loan(store, int(row["id"]))
-    history = store.one(
-        "SELECT COUNT(*) AS n FROM tool_loans WHERE tool_id = ?", (row["id"],)
-    )
-    due = service_due_on(row)
-    return {
-        **row,
-        "loan_count": int(history["n"]) if history else 0,
-        "open_loan_code": loan["code"] if loan else None,
-        "borrower_code": (
-            members.get_member(store, int(loan["member_id"]))["code"] if loan else None
-        ),
-        "service_due_on": due.isoformat() if due else None,
-    }
+    return _decorate_tool_rows(store, [row])[0]
 
 
 def list_tools(
@@ -130,10 +163,10 @@ def list_tools(
         params.append(require_choice(condition, CONDITIONS, "tool condition"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM studio_tools{where} ORDER BY kind, code",  # noqa: S608
+        f"SELECT * FROM studio_tools{where} ORDER BY kind, code",  # noqa: S608
         tuple(params),
     )
-    return [get_tool(store, int(row["id"])) for row in rows]
+    return _decorate_tool_rows(store, rows)
 
 
 def add_tool(
@@ -200,20 +233,36 @@ def add_tool(
     return get_tool(store, tool_id)
 
 
+def _decorate_loan_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    tool_rows = rows_by_id(store, "studio_tools", [int(row["tool_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    invoices = billing.charge_invoices(
+        store, "tool_loan", [int(row["id"]) for row in rows]
+    )
+    return [
+        {
+            **row,
+            "tool_code": tool_rows[int(row["tool_id"])]["code"],
+            "tool_name": tool_rows[int(row["tool_id"])]["name"],
+            "member_code": member_rows[int(row["member_id"])]["code"],
+            "charge_state": billing.charge_state(invoices[int(row["id"])]),
+            "invoice_id": (
+                int(invoices[int(row["id"])]["id"])  # type: ignore[index]
+                if invoices[int(row["id"])]
+                else None
+            ),
+        }
+        for row in rows
+    ]
+
+
 def get_loan(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "tool_loans", ref)
     if row is None:
         raise NotFoundError(f"tool loan not found: {ref}")
-    tool = get_tool(store, int(row["tool_id"]))
-    invoice = billing.charge_invoice(store, "tool_loan", int(row["id"]))
-    return {
-        **row,
-        "tool_code": tool["code"],
-        "tool_name": tool["name"],
-        "member_code": members.get_member(store, int(row["member_id"]))["code"],
-        "charge_state": billing.charge_state(invoice),
-        "invoice_id": int(invoice["id"]) if invoice else None,
-    }
+    return _decorate_loan_rows(store, [row])[0]
 
 
 def list_loans(
@@ -236,10 +285,10 @@ def list_loans(
         params.append(int(get_tool(store, tool_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM tool_loans{where} ORDER BY checked_out_on, id",  # noqa: S608
+        f"SELECT * FROM tool_loans{where} ORDER BY checked_out_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_loan(store, int(row["id"])) for row in rows]
+    return _decorate_loan_rows(store, rows)
 
 
 def checkout_tool(

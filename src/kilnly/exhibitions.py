@@ -33,7 +33,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, aggregates_by_parent, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 KINDS = ("exhibition", "market", "fair")
@@ -108,16 +108,14 @@ def add_exhibition(
     return get_exhibition(store, exhibition_id)
 
 
-def get_exhibition(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "exhibitions", ref)
-    if row is None:
-        raise NotFoundError(f"exhibition not found: {ref}")
-    counts = store.all(
-        "SELECT status, COUNT(*) AS n FROM exhibition_entries"
-        " WHERE exhibition_id = ? GROUP BY status",
-        (row["id"],),
-    )
-    by_status = {str(c["status"]): int(c["n"]) for c in counts}
+def _decorate_exhibition(
+    row: dict[str, Any], counts: dict[str, Any] | None
+) -> dict[str, Any]:
+    by_status = {
+        status: int((counts or {}).get(status) or 0)
+        for status in sorted(ENTRY_STATUSES)
+        if int((counts or {}).get(status) or 0)
+    }
     accepted = sum(by_status.get(s, 0) for s in (*LIVE_ENTRY_STATUSES, "checked_out"))
     return {
         **row,
@@ -126,6 +124,32 @@ def get_exhibition(store: Store, ref: str | int) -> dict[str, Any]:
         "accepted": accepted,
         "places_left": max(int(row["capacity"]) - accepted, 0),
     }
+
+
+def _decorate_exhibition_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    counts = aggregates_by_parent(
+        store,
+        "exhibition_entries",
+        "exhibition_id",
+        {
+            status: (
+                f"COALESCE(SUM(CASE WHEN status = '{status}'" " THEN 1 ELSE 0 END), 0)"
+            )
+            for status in ENTRY_STATUSES
+        },
+        [int(row["id"]) for row in rows],
+        allowed_columns=frozenset({"exhibition_id"}),
+    )
+    return [_decorate_exhibition(row, counts.get(int(row["id"]))) for row in rows]
+
+
+def get_exhibition(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "exhibitions", ref)
+    if row is None:
+        raise NotFoundError(f"exhibition not found: {ref}")
+    return _decorate_exhibition_rows(store, [row])[0]
 
 
 def list_exhibitions(
@@ -141,10 +165,10 @@ def list_exhibitions(
         params.append(require_choice(kind, KINDS, "exhibition kind"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM exhibitions{where} ORDER BY starts_on, code",  # noqa: S608
+        f"SELECT * FROM exhibitions{where} ORDER BY starts_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_exhibition(store, int(row["id"])) for row in rows]
+    return _decorate_exhibition_rows(store, rows)
 
 
 def _close_exhibition(
@@ -180,19 +204,52 @@ def cancel_exhibition(store: Store, actor: str, ref: str | int) -> dict[str, Any
 # ------------------------------------------------------------------ entries
 
 
+def _decorate_entry(
+    row: dict[str, Any],
+    exhibition: dict[str, Any],
+    piece: dict[str, Any],
+    member: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        **row,
+        "exhibition_code": exhibition["code"],
+        "starts_on": exhibition["starts_on"],
+        "ends_on": exhibition["ends_on"],
+        "piece_code": piece["code"],
+        "form": piece["form"],
+        "maker_code": member["code"],
+    }
+
+
+def _decorate_entry_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    exhibition_rows = rows_by_id(
+        store, "exhibitions", [int(row["exhibition_id"]) for row in rows]
+    )
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    return [
+        _decorate_entry(
+            row,
+            exhibition_rows[int(row["exhibition_id"])],
+            piece_rows[int(row["piece_id"])],
+            member_rows[int(row["member_id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_entry(store: Store, entry_id: int) -> dict[str, Any]:
     row = store.one(
-        "SELECT e.*, x.code AS exhibition_code, x.starts_on,"
-        " x.ends_on, p.code AS piece_code, p.form AS form"
-        " FROM exhibition_entries e"
-        " JOIN exhibitions x ON x.id = e.exhibition_id"
-        " JOIN pieces p ON p.id = e.piece_id WHERE e.id = ?",
+        "SELECT * FROM exhibition_entries WHERE id = ?",
         (entry_id,),
     )
     if row is None:
         raise NotFoundError(f"exhibition entry not found: {entry_id}")
-    row["maker_code"] = members.get_member(store, int(row["member_id"]))["code"]
-    return row
+    return _decorate_entry_rows(store, [row])[0]
 
 
 def list_entries(
@@ -215,11 +272,11 @@ def list_entries(
         params.append(int(members.get_member(store, member_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        "SELECT e.id FROM exhibition_entries e"  # noqa: S608
+        "SELECT e.* FROM exhibition_entries e"  # noqa: S608
         f"{where} ORDER BY e.entered_on, e.id",
         tuple(params),
     )
-    return [get_entry(store, int(row["id"])) for row in rows]
+    return _decorate_entry_rows(store, rows)
 
 
 def live_entry_for_piece(store: Store, piece_id: int) -> dict[str, Any] | None:

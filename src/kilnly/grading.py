@@ -47,7 +47,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id, update_row
 from .values import now_iso, parse_date, require_choice, require_code
 
 FLAW_KINDS = (
@@ -187,30 +187,81 @@ def adjusted_price_cents(base_price_cents: int, grade: str) -> int:
     return base_price_cents - markdown
 
 
-def _flaws_for(store: Store, inspection_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT * FROM quality_flaws WHERE inspection_id = ? ORDER BY id",
-        (inspection_id,),
+def _decorate_inspection(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    member_code: Any,
+    clay_code: Any,
+    glaze_code: Any,
+    flaws: list[dict[str, Any]],
+) -> dict[str, Any]:
+    return {
+        **row,
+        "piece_code": piece["code"],
+        "piece_status": piece["status"],
+        "member_code": member_code,
+        "clay_code": clay_code,
+        "glaze_code": glaze_code,
+        "form": piece["form"],
+        "flaws": flaws,
+        "markdown_cents": int(row["base_price_cents"])
+        - int(row["adjusted_price_cents"]),
+    }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(piece["member_id"]) for piece in piece_rows.values()],
     )
+    clay_rows = rows_by_id(
+        store, "clays", [int(piece["clay_id"]) for piece in piece_rows.values()]
+    )
+    glaze_rows = rows_by_id(
+        store,
+        "glazes",
+        [
+            int(piece["glaze_id"])
+            for piece in piece_rows.values()
+            if piece["glaze_id"] is not None
+        ],
+    )
+    flaws = grouped_rows(
+        store,
+        "quality_flaws",
+        "inspection_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"inspection_id"}),
+    )
+    decorated = []
+    for row in rows:
+        piece = piece_rows[int(row["piece_id"])]
+        decorated.append(
+            _decorate_inspection(
+                row,
+                piece,
+                member_rows[int(piece["member_id"])]["code"],
+                clay_rows[int(piece["clay_id"])]["code"],
+                (
+                    glaze_rows[int(piece["glaze_id"])]["code"]
+                    if piece["glaze_id"] is not None
+                    else None
+                ),
+                flaws[int(row["id"])],
+            )
+        )
+    return decorated
 
 
 def get_inspection(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "quality_inspections", ref)
     if row is None:
         raise NotFoundError(f"quality inspection not found: {ref}")
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    return {
-        **row,
-        "piece_code": piece["code"],
-        "piece_status": piece["status"],
-        "member_code": piece["member_code"],
-        "clay_code": piece["clay_code"],
-        "glaze_code": piece["glaze_code"],
-        "form": piece["form"],
-        "flaws": _flaws_for(store, int(row["id"])),
-        "markdown_cents": int(row["base_price_cents"])
-        - int(row["adjusted_price_cents"]),
-    }
+    return _decorate_rows(store, [row])[0]
 
 
 def latest_for_piece(store: Store, piece_id: int) -> dict[str, Any] | None:
@@ -356,11 +407,11 @@ def list_inspections(
         params.append(int(pieces.get_piece(store, piece_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM quality_inspections{where}"  # noqa: S608
+        f"SELECT * FROM quality_inspections{where}"  # noqa: S608
         " ORDER BY inspected_on, id",
         tuple(params),
     )
-    return [get_inspection(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def require_saleable(
@@ -473,7 +524,11 @@ def uninspected_finished(store: Store) -> list[dict[str, Any]]:
         " (SELECT 1 FROM quality_inspections q WHERE q.piece_id = p.id"
         "  AND q.disposition != 'superseded') ORDER BY p.code"
     )
-    return [pieces.get_piece(store, int(row["id"])) for row in rows]
+    finished = {
+        int(piece["id"]): piece
+        for piece in pieces.list_pieces(store, status="finished")
+    }
+    return [finished[int(row["id"])] for row in rows]
 
 
 def seconds_inventory(store: Store) -> list[dict[str, Any]]:

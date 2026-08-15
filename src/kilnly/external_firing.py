@@ -43,7 +43,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id, update_row
 from .values import (
     cone_rank,
     now_iso,
@@ -338,34 +338,21 @@ def add_job(
     return result
 
 
-def get_job(
-    store: Store, ref: str | int, *, on: str | date | None = None
+def _decorate_job(
+    row: dict[str, Any],
+    member_code: Any,
+    load_code: Any,
+    kiln_code: Any,
+    firing_code: Any,
+    events: list[dict[str, Any]],
+    invoice: dict[str, Any] | None,
+    when: date,
 ) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "external_firing_jobs", ref)
-    if row is None:
-        raise NotFoundError(f"external firing job not found: {ref}")
-    when = parse_date(on, "report date") if on else date.today()
-    member_code = None
-    if row["member_id"] is not None:
-        member_code = members.get_member(store, int(row["member_id"]))["code"]
-    load_code = kiln_code = firing_code = None
-    if row["load_id"] is not None:
-        load = loads.get_load(store, int(row["load_id"]))
-        load_code, kiln_code = load["code"], load["kiln_code"]
-    if row["kiln_id"] is not None:
-        kiln_code = kilns.get_kiln(store, int(row["kiln_id"]))["code"]
-    if row["firing_id"] is not None:
-        firing_code = firings.get_firing(store, int(row["firing_id"]))["code"]
-    events = store.all(
-        "SELECT * FROM external_firing_events WHERE job_id = ? ORDER BY id",
-        (row["id"],),
-    )
     days_late = 0
     if row["pickup_deadline_on"] and row["status"] in ("ready", "collected"):
         end = parse_date(str(row["collected_on"])) if row["collected_on"] else when
         days_late = max((end - parse_date(str(row["pickup_deadline_on"]))).days, 0)
     storage = storage_fee_cents(int(row["footprint_mm2"]), days_late)
-    invoice = billing.charge_invoice(store, "external_firing", int(row["id"]))
     settled = int(row["counter_paid_cents"]) + billing.charge_paid_cents(invoice)
     total_due = max(
         int(row["price_cents"]) + storage - int(row["compensation_cents"]), 0
@@ -389,8 +376,89 @@ def get_job(
     }
 
 
+def _decorate_rows(
+    store: Store, rows: list[dict[str, Any]], when: date
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["member_id"]) for row in rows if row["member_id"] is not None],
+    )
+    load_rows = rows_by_id(
+        store,
+        "loads",
+        [int(row["load_id"]) for row in rows if row["load_id"] is not None],
+    )
+    kiln_rows = rows_by_id(
+        store,
+        "kilns",
+        [int(load["kiln_id"]) for load in load_rows.values()]
+        + [int(row["kiln_id"]) for row in rows if row["kiln_id"] is not None],
+    )
+    firing_rows = rows_by_id(
+        store,
+        "firings",
+        [int(row["firing_id"]) for row in rows if row["firing_id"] is not None],
+    )
+    events = grouped_rows(
+        store,
+        "external_firing_events",
+        "job_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"job_id"}),
+    )
+    invoices = billing.charge_invoices(
+        store, "external_firing", [int(row["id"]) for row in rows]
+    )
+    decorated = []
+    for row in rows:
+        member_code = (
+            member_rows[int(row["member_id"])]["code"]
+            if row["member_id"] is not None
+            else None
+        )
+        load_code = kiln_code = firing_code = None
+        if row["load_id"] is not None:
+            load = load_rows[int(row["load_id"])]
+            load_code = load["code"]
+            kiln_code = kiln_rows[int(load["kiln_id"])]["code"]
+        if row["kiln_id"] is not None:
+            kiln_code = kiln_rows[int(row["kiln_id"])]["code"]
+        if row["firing_id"] is not None:
+            firing_code = firing_rows[int(row["firing_id"])]["code"]
+        decorated.append(
+            _decorate_job(
+                row,
+                member_code,
+                load_code,
+                kiln_code,
+                firing_code,
+                events[int(row["id"])],
+                invoices[int(row["id"])],
+                when,
+            )
+        )
+    return decorated
+
+
+def get_job(
+    store: Store, ref: str | int, *, on: str | date | None = None
+) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "external_firing_jobs", ref)
+    if row is None:
+        raise NotFoundError(f"external firing job not found: {ref}")
+    when = parse_date(on, "report date") if on else date.today()
+    return _decorate_rows(store, [row], when)[0]
+
+
 def list_jobs(
-    store: Store, *, status: str = "", firing_type: str = ""
+    store: Store,
+    *,
+    status: str = "",
+    firing_type: str = "",
+    on: str | date | None = None,
 ) -> list[dict[str, Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -402,11 +470,12 @@ def list_jobs(
         params.append(require_choice(firing_type, FIRING_TYPES, "firing type"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM external_firing_jobs{where}"  # noqa: S608
+        f"SELECT * FROM external_firing_jobs{where}"  # noqa: S608
         " ORDER BY received_on, id",
         tuple(params),
     )
-    return [get_job(store, int(row["id"])) for row in rows]
+    when = parse_date(on, "report date") if on else date.today()
+    return _decorate_rows(store, rows, when)
 
 
 def _transition(
@@ -942,13 +1011,14 @@ def collect_job(
 def queue_report(store: Store, *, on: str | date | None = None) -> list[dict[str, Any]]:
     """Waiting work in firing order: rush first, then arrival."""
     when = parse_date(on, "report date") if on else date.today()
-    jobs = [
-        get_job(store, int(row["id"]), on=when)
-        for row in store.all(
-            "SELECT id FROM external_firing_jobs"
+    jobs = _decorate_rows(
+        store,
+        store.all(
+            "SELECT * FROM external_firing_jobs"
             " WHERE status IN ('received', 'queued', 'held')"
-        )
-    ]
+        ),
+        when,
+    )
     jobs.sort(key=lambda j: (not j["rush"], str(j["received_on"]), int(j["id"])))
     report = []
     for position, job in enumerate(jobs, start=1):
@@ -976,8 +1046,7 @@ def overdue_pickups(
 ) -> list[dict[str, Any]]:
     when = parse_date(on, "report date") if on else date.today()
     report = []
-    for job in list_jobs(store, status="ready"):
-        current = get_job(store, int(job["id"]), on=when)
+    for current in list_jobs(store, status="ready", on=when):
         if int(current["days_late"]) > 0:
             report.append(
                 {
@@ -997,7 +1066,7 @@ def overdue_pickups(
 
 def revenue_summary(store: Store, *, on: str | date | None = None) -> dict[str, Any]:
     when = parse_date(on, "report date") if on else date.today()
-    jobs = [get_job(store, int(j["id"]), on=when) for j in list_jobs(store)]
+    jobs = list_jobs(store, on=when)
     by_status: dict[str, int] = {}
     by_type: dict[str, dict[str, int]] = {}
     for job in jobs:

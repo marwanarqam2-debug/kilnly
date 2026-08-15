@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import threading
 from collections.abc import Iterator
@@ -32,11 +33,24 @@ from .values import now_iso, require_text
 __all__ = [
     "SCHEMA_VERSION",
     "Store",
+    "aggregates_by_parent",
     "lookup_code_or_id",
     "rows_by_id",
     "grouped_rows",
     "update_row",
 ]
+
+# Aggregate expressions are SQL fragments, so they get the strictest
+# validation of any dynamic identifier here: a closed character set,
+# no placeholders, comments or statement separators, and none of the
+# keywords that could turn an expression into a subquery or a write.
+_AGGREGATE_EXPRESSION = re.compile(r"^[A-Za-z0-9_(),.*' =<>!+\-/]+$")
+_AGGREGATE_ALIAS = re.compile(r"^[a-z_][a-z0-9_]*$")
+_FORBIDDEN_SQL_WORDS = re.compile(
+    r"\b(SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|UNION|JOIN|FROM|"
+    r"WHERE|GROUP|ORDER|LIMIT|PRAGMA|ATTACH|REPLACE|VALUES)\b",
+    re.IGNORECASE,
+)
 
 
 def lookup_code_or_id(
@@ -117,6 +131,68 @@ def grouped_rows(
     for row in rows:
         grouped[int(row[column])].append(row)
     return grouped
+
+
+def aggregates_by_parent(
+    store: Store,
+    table: str,
+    parent_column: str,
+    select_expressions: dict[str, str],
+    ids: list[int],
+    *,
+    allowed_columns: frozenset[str],
+    where: str = "",
+    params: tuple[Any, ...] = (),
+) -> dict[int, dict[str, Any]]:
+    """GROUP BY aggregates for many parents in one query, keyed by parent.
+
+    The aggregate sibling of grouped_rows: counts, sums and maxima a
+    list view decorates each row with (batches per blunger, lines per
+    invoice) without one query per parent. ``select_expressions`` maps
+    result alias to aggregate expression, e.g.
+    ``{"batches": "COUNT(*)", "dry_kg": "COALESCE(SUM(dry_kg_tenths), 0)"}``;
+    expressions are closed literals at the call site and are validated
+    against a strict character/keyword allowlist (no placeholders --
+    bind values through ``where``/``params`` instead, e.g.
+    ``where="status = ?", params=("active",)``). Table and parent
+    column are validated against TABLES and the caller's closed column
+    set, like every dynamic identifier here. Parents with no child
+    rows are absent from the result; callers use ``.get(parent_id)``
+    and treat ``None`` as the zero aggregate, exactly as a per-parent
+    query returning no group would.
+    """
+    if table not in TABLES:
+        raise KilnlyError(f"unknown table: {table}")
+    if parent_column not in allowed_columns:
+        raise KilnlyError(f"column not allowed on {table}: {parent_column}")
+    if not select_expressions:
+        raise KilnlyError("aggregates_by_parent needs at least one expression")
+    for alias, expression in select_expressions.items():
+        if not _AGGREGATE_ALIAS.match(alias) or alias == parent_column:
+            raise KilnlyError(f"aggregate alias not allowed: {alias}")
+        if (
+            not _AGGREGATE_EXPRESSION.match(expression)
+            or "--" in expression
+            or _FORBIDDEN_SQL_WORDS.search(expression)
+        ):
+            raise KilnlyError(f"aggregate expression not allowed: {expression}")
+    if where and (";" in where or "--" in where or where.count("?") != len(params)):
+        raise KilnlyError(f"aggregate filter not allowed: {where}")
+    unique = sorted(set(ids))
+    if not unique:
+        return {}
+    marks = ", ".join("?" for _ in unique)
+    columns = ", ".join(
+        f"{expression} AS {alias}" for alias, expression in select_expressions.items()
+    )
+    extra = f" AND ({where})" if where else ""
+    rows = store.all(
+        f"SELECT {parent_column}, {columns} FROM {table}"  # noqa: S608
+        f" WHERE {parent_column} IN ({marks}){extra}"
+        f" GROUP BY {parent_column}",
+        (*unique, *params),
+    )
+    return {int(row[parent_column]): row for row in rows}
 
 
 def update_row(

@@ -36,7 +36,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     now_iso,
@@ -169,35 +169,74 @@ def add_tile(
     return get_tile(store, tile_id)
 
 
-def get_tile(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "test_tiles", ref)
-    if row is None:
-        raise NotFoundError(f"test tile not found: {ref}")
-    glaze = glazes.get_glaze(store, int(row["glaze_id"]))
-    clay = clays.get_clay(store, int(row["clay_id"]))
-    defects = store.all(
-        "SELECT * FROM tile_defects WHERE tile_id = ? ORDER BY kind",
-        (row["id"],),
-    )
+def _decorate_tile(
+    row: dict[str, Any],
+    glaze: dict[str, Any],
+    clay_code: Any,
+    piece_code: Any,
+    firing_code: Any,
+    defects: list[dict[str, Any]],
+) -> dict[str, Any]:
     tile = {
         **row,
         "glaze_code": glaze["code"],
         "glaze_food_safe": bool(glaze["food_safe"]),
-        "clay_code": clay["code"],
-        "piece_code": (
-            pieces.get_piece(store, int(row["piece_id"]))["code"]
-            if row["piece_id"] is not None
-            else None
-        ),
-        "firing_code": (
-            firings.get_firing(store, int(row["firing_id"]))["code"]
-            if row["firing_id"] is not None
-            else None
-        ),
+        "clay_code": clay_code,
+        "piece_code": piece_code,
+        "firing_code": firing_code,
         "defects": defects,
     }
     tile["passed"] = _passed(tile)
     return tile
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    glaze_rows = rows_by_id(store, "glazes", [int(row["glaze_id"]) for row in rows])
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(row["piece_id"]) for row in rows if row["piece_id"] is not None],
+    )
+    firing_rows = rows_by_id(
+        store,
+        "firings",
+        [int(row["firing_id"]) for row in rows if row["firing_id"] is not None],
+    )
+    defects = grouped_rows(
+        store,
+        "tile_defects",
+        "tile_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"tile_id"}),
+    )
+    return [
+        _decorate_tile(
+            row,
+            glaze_rows[int(row["glaze_id"])],
+            clay_rows[int(row["clay_id"])]["code"],
+            (
+                piece_rows[int(row["piece_id"])]["code"]
+                if row["piece_id"] is not None
+                else None
+            ),
+            (
+                firing_rows[int(row["firing_id"])]["code"]
+                if row["firing_id"] is not None
+                else None
+            ),
+            # Defects read in kind order, as the per-tile query did.
+            sorted(defects[int(row["id"])], key=lambda d: str(d["kind"])),
+        )
+        for row in rows
+    ]
+
+
+def get_tile(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "test_tiles", ref)
+    if row is None:
+        raise NotFoundError(f"test tile not found: {ref}")
+    return _decorate_rows(store, [row])[0]
 
 
 def list_tiles(
@@ -220,10 +259,10 @@ def list_tiles(
         params.append(int(clays.get_clay(store, clay_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM test_tiles{where} ORDER BY made_on, id",  # noqa: S608
+        f"SELECT * FROM test_tiles{where} ORDER BY made_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_tile(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _advance(

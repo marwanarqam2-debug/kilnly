@@ -47,7 +47,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_range
 
 ZONE_STATUSES = ("active", "failed", "replaced")
@@ -81,30 +81,12 @@ def health_for(status: str, drift: int | None) -> str:
     return "ok"
 
 
-def _firings_since(store: Store, kiln_id: int, installed_on: str) -> int:
-    row = store.one(
-        "SELECT COUNT(*) AS n FROM firings WHERE kiln_id = ?"
-        " AND started_on >= ? AND status IN ('completed', 'failed', 'aborted')",
-        (kiln_id, installed_on),
-    )
-    return int(row["n"]) if row else 0
-
-
-def _readings(store: Store, zone_id: int) -> list[dict[str, Any]]:
-    return store.all(
-        "SELECT r.*, f.code AS firing_code FROM element_readings r"
-        " LEFT JOIN firings f ON f.id = r.firing_id"
-        " WHERE r.zone_id = ? ORDER BY r.read_on, r.id",
-        (zone_id,),
-    )
-
-
-def get_zone(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "kiln_element_zones", ref)
-    if row is None:
-        raise NotFoundError(f"element zone not found: {ref}")
-    kiln = kilns.get_kiln(store, int(row["kiln_id"]))
-    readings = _readings(store, int(row["id"]))
+def _decorate_zone(
+    row: dict[str, Any],
+    kiln_code: Any,
+    readings: list[dict[str, Any]],
+    firings: int,
+) -> dict[str, Any]:
     latest = readings[-1] if readings else None
     drift = (
         drift_tenths(
@@ -113,7 +95,6 @@ def get_zone(store: Store, ref: str | int) -> dict[str, Any]:
         if latest and int(latest["resistance_milliohms"]) > 0
         else None
     )
-    firings = _firings_since(store, int(row["kiln_id"]), str(row["installed_on"]))
     rated_remaining = max(0, int(row["rated_firings"]) - firings)
     drift_remaining: int | None = None
     if drift is not None and drift > 0 and firings > 0:
@@ -126,7 +107,7 @@ def get_zone(store: Store, ref: str | int) -> dict[str, Any]:
     )
     return {
         **row,
-        "kiln_code": kiln["code"],
+        "kiln_code": kiln_code,
         "readings": readings,
         "latest_resistance_milliohms": (
             int(latest["resistance_milliohms"]) if latest else None
@@ -139,6 +120,75 @@ def get_zone(store: Store, ref: str | int) -> dict[str, Any]:
         "drift_firings_remaining": drift_remaining,
         "predicted_firings_remaining": predicted,
     }
+
+
+def _decorate_zones(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many zones with batch lookups, not one round-trip each.
+
+    Firings since install depend on each zone's own installed_on, so
+    the kilns' firings are fetched once grouped and counted in memory.
+    """
+    ids = [int(row["id"]) for row in rows]
+    kiln_rows = rows_by_id(store, "kilns", [int(row["kiln_id"]) for row in rows])
+    grouped = grouped_rows(
+        store, "element_readings", "zone_id", ids, frozenset({"zone_id"})
+    )
+    firing_rows = rows_by_id(
+        store,
+        "firings",
+        [
+            int(reading["firing_id"])
+            for group in grouped.values()
+            for reading in group
+            if reading["firing_id"] is not None
+        ],
+    )
+    kiln_firings = grouped_rows(
+        store,
+        "firings",
+        "kiln_id",
+        [int(row["kiln_id"]) for row in rows],
+        frozenset({"kiln_id"}),
+    )
+    decorated = []
+    for row in rows:
+        readings = [
+            {
+                **reading,
+                "firing_code": (
+                    firing_rows[int(reading["firing_id"])]["code"]
+                    if reading["firing_id"] is not None
+                    and int(reading["firing_id"]) in firing_rows
+                    else None
+                ),
+            }
+            for reading in sorted(
+                grouped[int(row["id"])],
+                key=lambda r: (str(r["read_on"]), int(r["id"])),
+            )
+        ]
+        firings = sum(
+            1
+            for firing in kiln_firings[int(row["kiln_id"])]
+            if str(firing["started_on"]) >= str(row["installed_on"])
+            and firing["status"] in ("completed", "failed", "aborted")
+        )
+        decorated.append(
+            _decorate_zone(
+                row,
+                kiln_rows[int(row["kiln_id"])]["code"],
+                readings,
+                firings,
+            )
+        )
+    return decorated
+
+
+def get_zone(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "kiln_element_zones", ref)
+    if row is None:
+        raise NotFoundError(f"element zone not found: {ref}")
+    return _decorate_zones(store, [row])[0]
 
 
 def add_zone(
@@ -221,11 +271,11 @@ def list_zones(
         params.append(require_choice(status, ZONE_STATUSES, "zone status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM kiln_element_zones{where}"  # noqa: S608
+        f"SELECT * FROM kiln_element_zones{where}"  # noqa: S608
         " ORDER BY kiln_id, zone_no, id",
         tuple(params),
     )
-    return [get_zone(store, int(row["id"])) for row in rows]
+    return _decorate_zones(store, rows)
 
 
 def _open_task(

@@ -39,7 +39,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code, require_text
 
 STATUSES = ("active", "exhausted", "expired", "void")
@@ -160,23 +160,13 @@ def issue_card(
     return get_card(store, card_id)
 
 
-def get_card(
-    store: Store, ref: str | int, *, on: str | date | None = None
+def _decorate_card(
+    row: dict[str, Any],
+    purchaser_code: Any,
+    events: list[dict[str, Any]],
+    when: date,
 ) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "gift_cards", ref)
-    if row is None:
-        raise NotFoundError(f"gift card not found: {ref}")
-    when = parse_date(on, "report date") if on else date.today()
     expires = parse_date(str(row["expires_on"]))
-    purchaser_code = None
-    if row["purchaser_member_id"] is not None:
-        purchaser_code = members.get_member(store, int(row["purchaser_member_id"]))[
-            "code"
-        ]
-    events = store.all(
-        "SELECT * FROM gift_card_events WHERE card_id = ? ORDER BY id",
-        (row["id"],),
-    )
     return {
         **row,
         "purchaser_code": purchaser_code,
@@ -187,6 +177,54 @@ def get_card(
         "past_expiry": row["status"] == "active" and when > expires,
         "events": events,
     }
+
+
+def _decorate_rows(
+    store: Store,
+    rows: list[dict[str, Any]],
+    on: str | date | None = None,
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    when = parse_date(on, "report date") if on else date.today()
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [
+            int(row["purchaser_member_id"])
+            for row in rows
+            if row["purchaser_member_id"] is not None
+        ],
+    )
+    events = grouped_rows(
+        store,
+        "gift_card_events",
+        "card_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"card_id"}),
+    )
+    return [
+        _decorate_card(
+            row,
+            (
+                member_rows[int(row["purchaser_member_id"])]["code"]
+                if row["purchaser_member_id"] is not None
+                else None
+            ),
+            events[int(row["id"])],
+            when,
+        )
+        for row in rows
+    ]
+
+
+def get_card(
+    store: Store, ref: str | int, *, on: str | date | None = None
+) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "gift_cards", ref)
+    if row is None:
+        raise NotFoundError(f"gift card not found: {ref}")
+    return _decorate_rows(store, [row], on)[0]
 
 
 def list_cards(
@@ -206,10 +244,10 @@ def list_cards(
         params.append(members.get_member(store, purchaser_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM gift_cards{where} ORDER BY expires_on, code",  # noqa: S608
+        f"SELECT * FROM gift_cards{where} ORDER BY expires_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_card(store, int(row["id"]), on=on) for row in rows]
+    return _decorate_rows(store, rows, on)
 
 
 def _require_spendable(card: dict[str, Any], when: date) -> None:
@@ -415,6 +453,7 @@ def expire_cards(
     """Sweep active cards past expiry, releasing their liability."""
     when = parse_date(on, "expiry sweep date") if on else date.today()
     expired: list[dict[str, Any]] = []
+    expired_ids: list[int] = []
     with store.write(actor, "gift_card.expire_sweep", "gift_card"):
         for card in list_cards(store, status="active", on=when):
             if when <= parse_date(str(card["expires_on"])):
@@ -434,7 +473,11 @@ def expire_cards(
                 on=when,
                 note=f"expired {card['expires_on']}",
             )
-            expired.append(get_card(store, int(card["id"]), on=when))
+            expired_ids.append(int(card["id"]))
+        expired_rows = rows_by_id(store, "gift_cards", expired_ids)
+        expired = _decorate_rows(
+            store, [expired_rows[card_id] for card_id in expired_ids], when
+        )
     return {
         "on": when.isoformat(),
         "expired_count": len(expired),

@@ -30,7 +30,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id, update_row
+from .store import Store, aggregates_by_parent, lookup_code_or_id, update_row
 from .values import now_iso, parse_date, require_choice, require_code, require_range
 
 STATUSES = ("active", "discontinued")
@@ -48,25 +48,43 @@ def _applications(store: Store, decal_id: int) -> list[dict[str, Any]]:
     )
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    apps = _applications(store, int(row["id"]))
-    used = sum(int(a["motifs_used"]) for a in apps)
+def _decorate(
+    row: dict[str, Any], applications: dict[str, Any] | None
+) -> dict[str, Any]:
+    used = int((applications or {}).get("used") or 0)
     capacity = int(row["sheets_on_hand"]) * int(row["motifs_per_sheet"])
     return {
         **row,
         "motifs_capacity": capacity,
         "motifs_used": used,
         "motifs_remaining": capacity - used,
-        "applications": len(apps),
-        "last_applied_on": apps[-1]["applied_on"] if apps else None,
+        "applications": int((applications or {}).get("applications") or 0),
+        "last_applied_on": (applications or {}).get("last_applied_on"),
     }
+
+
+def _decorate_decals(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate many decals with one grouped application aggregate."""
+    aggregates = aggregates_by_parent(
+        store,
+        "decal_applications",
+        "decal_id",
+        {
+            "applications": "COUNT(*)",
+            "used": "COALESCE(SUM(motifs_used), 0)",
+            "last_applied_on": "MAX(applied_on)",
+        },
+        [int(row["id"]) for row in rows],
+        allowed_columns=frozenset({"decal_id"}),
+    )
+    return [_decorate(row, aggregates.get(int(row["id"]))) for row in rows]
 
 
 def get_decal(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "decals", ref)
     if row is None:
         raise NotFoundError(f"decal not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_decals(store, [row])[0]
 
 
 def list_decals(
@@ -81,10 +99,10 @@ def list_decals(
         clauses.append("food_safe = 1")
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM decals{where} ORDER BY name, code",  # noqa: S608
+        f"SELECT * FROM decals{where} ORDER BY name, code",  # noqa: S608
         tuple(params),
     )
-    return [get_decal(store, int(row["id"])) for row in rows]
+    return _decorate_decals(store, rows)
 
 
 def add_decal(

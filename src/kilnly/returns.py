@@ -48,7 +48,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, rows_by_id
 from .values import (
     now_iso,
     parse_date,
@@ -79,28 +79,20 @@ def _window_days(kind: str) -> int:
     return WARRANTY_WINDOW_DAYS if kind == "warranty" else RETURN_WINDOW_DAYS
 
 
-def get_return(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "ware_returns", ref)
-    if row is None:
-        raise NotFoundError(f"return not found: {ref}")
-    sale = sales.get_sale(store, int(row["sale_id"]))
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    exchange_code = None
-    if row["exchange_piece_id"] is not None:
-        exchange_code = pieces.get_piece(store, int(row["exchange_piece_id"]))["code"]
-    card_code = None
-    if row["gift_card_id"] is not None:
-        card_code = giftcards.get_card(store, int(row["gift_card_id"]))["code"]
-    buyer_member_code = None
-    if row["buyer_member_id"] is not None:
-        buyer_member_code = members.get_member(store, int(row["buyer_member_id"]))[
-            "code"
-        ]
+def _decorate_return(
+    row: dict[str, Any],
+    sale: dict[str, Any],
+    piece: dict[str, Any],
+    maker_code: Any,
+    exchange_code: Any,
+    card_code: Any,
+    buyer_member_code: Any,
+) -> dict[str, Any]:
     return {
         **row,
         "piece_code": piece["code"],
         "piece_status": piece["status"],
-        "maker_code": sale["maker_code"],
+        "maker_code": maker_code,
         "buyer": sale["buyer"],
         "sold_on": sale["sold_on"],
         "paid_cents": int(sale["paid_cents"]),
@@ -111,6 +103,71 @@ def get_return(store: Store, ref: str | int) -> dict[str, Any]:
         "buyer_member_code": buyer_member_code,
         "expected_refund_cents": expected_refund_cents(row, int(sale["paid_cents"])),
     }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    sale_rows = rows_by_id(store, "retail_sales", [int(row["sale_id"]) for row in rows])
+    piece_ids = [int(row["piece_id"]) for row in rows]
+    piece_ids += [
+        int(row["exchange_piece_id"])
+        for row in rows
+        if row["exchange_piece_id"] is not None
+    ]
+    # The maker is the member who made the sold piece.
+    piece_ids += [int(sale["piece_id"]) for sale in sale_rows.values()]
+    piece_rows = rows_by_id(store, "pieces", piece_ids)
+    member_ids = [
+        int(row["buyer_member_id"])
+        for row in rows
+        if row["buyer_member_id"] is not None
+    ]
+    member_ids += [
+        int(piece_rows[int(sale["piece_id"])]["member_id"])
+        for sale in sale_rows.values()
+    ]
+    member_rows = rows_by_id(store, "members", member_ids)
+    card_rows = rows_by_id(
+        store,
+        "gift_cards",
+        [int(row["gift_card_id"]) for row in rows if row["gift_card_id"] is not None],
+    )
+    return [
+        _decorate_return(
+            row,
+            sale_rows[int(row["sale_id"])],
+            piece_rows[int(row["piece_id"])],
+            member_rows[
+                int(
+                    piece_rows[int(sale_rows[int(row["sale_id"])]["piece_id"])][
+                        "member_id"
+                    ]
+                )
+            ]["code"],
+            (
+                piece_rows[int(row["exchange_piece_id"])]["code"]
+                if row["exchange_piece_id"] is not None
+                else None
+            ),
+            (
+                card_rows[int(row["gift_card_id"])]["code"]
+                if row["gift_card_id"] is not None
+                else None
+            ),
+            (
+                member_rows[int(row["buyer_member_id"])]["code"]
+                if row["buyer_member_id"] is not None
+                else None
+            ),
+        )
+        for row in rows
+    ]
+
+
+def get_return(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "ware_returns", ref)
+    if row is None:
+        raise NotFoundError(f"return not found: {ref}")
+    return _decorate_rows(store, [row])[0]
 
 
 def expected_refund_cents(row: dict[str, Any], paid_cents: int) -> int:
@@ -145,10 +202,10 @@ def list_returns(
         params.append(int(pieces.get_piece(store, piece_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM ware_returns{where} ORDER BY opened_on, id",  # noqa: S608
+        f"SELECT * FROM ware_returns{where} ORDER BY opened_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_return(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def open_return(

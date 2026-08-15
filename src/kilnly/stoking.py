@@ -43,7 +43,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_tenths, require_choice, require_code, require_range
 from .watch import parse_moment
 
@@ -86,22 +86,49 @@ def _firing_kiln(
     return firing, kiln
 
 
-def _decorate_event(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    firing = firings.get_firing(store, int(row["firing_id"]))
-    member = members.get_member(store, int(row["member_id"]))
+def _decorate_event(
+    row: dict[str, Any], firing_code: Any, kiln_code: Any, member_code: Any
+) -> dict[str, Any]:
     return {
         **row,
-        "firing_code": firing["code"],
-        "kiln_code": firing["kiln_code"],
-        "member_code": member["code"],
+        "firing_code": firing_code,
+        "kiln_code": kiln_code,
+        "member_code": member_code,
     }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    firing_rows = rows_by_id(store, "firings", [int(row["firing_id"]) for row in rows])
+    # A firing's kiln is the kiln its load was fired in.
+    load_rows = rows_by_id(
+        store, "loads", [int(f["load_id"]) for f in firing_rows.values()]
+    )
+    kiln_rows = rows_by_id(
+        store, "kilns", [int(load["kiln_id"]) for load in load_rows.values()]
+    )
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    return [
+        _decorate_event(
+            row,
+            firing_rows[int(row["firing_id"])]["code"],
+            kiln_rows[
+                int(
+                    load_rows[int(firing_rows[int(row["firing_id"])]["load_id"])][
+                        "kiln_id"
+                    ]
+                )
+            ]["code"],
+            member_rows[int(row["member_id"])]["code"],
+        )
+        for row in rows
+    ]
 
 
 def get_event(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "stoke_events", ref)
     if row is None:
         raise NotFoundError(f"stoke event not found: {ref}")
-    return _decorate_event(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def list_events(
@@ -117,10 +144,10 @@ def list_events(
         params.append(require_choice(kind, KINDS, "event kind"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM stoke_events{where} ORDER BY at, id",  # noqa: S608
+        f"SELECT * FROM stoke_events{where} ORDER BY at, id",  # noqa: S608
         tuple(params),
     )
-    return [get_event(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _reduction_open(events: list[dict[str, Any]]) -> bool:

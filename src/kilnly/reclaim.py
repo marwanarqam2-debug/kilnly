@@ -33,7 +33,12 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     now_iso,
     parse_date,
@@ -136,60 +141,70 @@ def add_batch(
     return get_batch(store, batch_id)
 
 
-def _contributed_grams(store: Store, batch_id: int) -> int:
-    row = store.one(
-        "SELECT COALESCE(SUM(grams), 0) AS grams FROM reclaim_contributions"
-        " WHERE batch_id = ?",
-        (batch_id,),
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate batch rows, batch-fetching clays and gram totals."""
+    ids = [int(row["id"]) for row in rows]
+    clay_rows = rows_by_id(store, "clays", [int(row["clay_id"]) for row in rows])
+    contributions = aggregates_by_parent(
+        store,
+        "reclaim_contributions",
+        "batch_id",
+        {"grams": "COALESCE(SUM(grams), 0)"},
+        ids,
+        allowed_columns=frozenset({"batch_id"}),
     )
-    return int(row["grams"]) if row else 0
-
-
-def _used_grams(store: Store, batch_id: int) -> int:
-    row = store.one(
-        "SELECT COALESCE(SUM(grams), 0) AS grams FROM reclaim_uses"
-        " WHERE batch_id = ?",
-        (batch_id,),
+    uses = aggregates_by_parent(
+        store,
+        "reclaim_uses",
+        "batch_id",
+        {"grams": "COALESCE(SUM(grams), 0)"},
+        ids,
+        allowed_columns=frozenset({"batch_id"}),
     )
-    return int(row["grams"]) if row else 0
+    decorated = []
+    for row in rows:
+        clay = clay_rows[int(row["clay_id"])]
+        contributed = int((contributions.get(int(row["id"])) or {}).get("grams") or 0)
+        used = int((uses.get(int(row["id"])) or {}).get("grams") or 0)
+        wet = int(row["wet_grams"]) if row["wet_grams"] is not None else contributed
+        moisture = row["moisture_tenths"]
+        target = int(row["target_moisture_tenths"])
+        result: dict[str, Any] = {
+            **row,
+            "clay_code": clay["code"],
+            "contributed_grams": contributed,
+            "used_grams": used,
+            "remaining_grams": max(wet - used, 0),
+            "wet_grams": wet,
+            "saved_cents": used * int(clay["price_cents_per_kg"]) // 1000,
+        }
+        if moisture is not None:
+            moisture = int(moisture)
+            result["dry_solids_grams"] = dry_solids_grams(wet, moisture)
+            result["water_to_remove_grams"] = water_to_remove_grams(
+                wet, moisture, target
+            )
+            excess = moisture - target
+            result["estimated_drying_days"] = (
+                (excess + DRYING_TENTHS_PER_DAY - 1) // DRYING_TENTHS_PER_DAY
+                if excess > READY_BAND_TENTHS
+                else 0
+            )
+            result["within_ready_band"] = abs(excess) <= READY_BAND_TENTHS
+        else:
+            result["dry_solids_grams"] = None
+            result["water_to_remove_grams"] = None
+            result["estimated_drying_days"] = None
+            result["within_ready_band"] = False
+        decorated.append(result)
+    return decorated
 
 
 def get_batch(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "reclaim_batches", ref)
     if row is None:
         raise NotFoundError(f"reclaim batch not found: {ref}")
-    clay = clays.get_clay(store, int(row["clay_id"]))
-    contributed = _contributed_grams(store, int(row["id"]))
-    used = _used_grams(store, int(row["id"]))
-    wet = int(row["wet_grams"]) if row["wet_grams"] is not None else contributed
-    moisture = row["moisture_tenths"]
-    target = int(row["target_moisture_tenths"])
-    result: dict[str, Any] = {
-        **row,
-        "clay_code": clay["code"],
-        "contributed_grams": contributed,
-        "used_grams": used,
-        "remaining_grams": max(wet - used, 0),
-        "wet_grams": wet,
-        "saved_cents": used * int(clay["price_cents_per_kg"]) // 1000,
-    }
-    if moisture is not None:
-        moisture = int(moisture)
-        result["dry_solids_grams"] = dry_solids_grams(wet, moisture)
-        result["water_to_remove_grams"] = water_to_remove_grams(wet, moisture, target)
-        excess = moisture - target
-        result["estimated_drying_days"] = (
-            (excess + DRYING_TENTHS_PER_DAY - 1) // DRYING_TENTHS_PER_DAY
-            if excess > READY_BAND_TENTHS
-            else 0
-        )
-        result["within_ready_band"] = abs(excess) <= READY_BAND_TENTHS
-    else:
-        result["dry_solids_grams"] = None
-        result["water_to_remove_grams"] = None
-        result["estimated_drying_days"] = None
-        result["within_ready_band"] = False
-    return result
+    return _decorate_rows(store, [row])[0]
 
 
 def list_batches(
@@ -205,10 +220,10 @@ def list_batches(
         params.append(int(clays.get_clay(store, clay_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM reclaim_batches{where} ORDER BY started_on, code",  # noqa: S608
+        f"SELECT * FROM reclaim_batches{where} ORDER BY started_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_batch(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def contribute(

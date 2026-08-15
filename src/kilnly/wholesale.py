@@ -44,7 +44,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     now_iso,
     optional_email,
@@ -120,38 +126,77 @@ def allocate_net(list_cents: list[int], discount: int) -> list[int]:
 # ---------------------------------------------------------------- accounts
 
 
-def _account_balances(store: Store, account_id: int) -> dict[str, int]:
-    invoices = [
-        get_invoice(store, int(row["id"]))
-        for row in store.all(
-            "SELECT id FROM wholesale_invoices WHERE account_id = ?"
-            " AND status != 'void' ORDER BY id",
-            (account_id,),
-        )
-    ]
-    return {
-        "invoiced_cents": sum(int(i["total_cents"]) for i in invoices),
-        "paid_cents": sum(int(i["paid_cents"]) for i in invoices),
-        "credit_cents": sum(int(i["credit_cents"]) for i in invoices),
-        "balance_cents": sum(int(i["balance_cents"]) for i in invoices),
-        "open_invoices": sum(1 for i in invoices if int(i["balance_cents"]) > 0),
+def _account_balances_many(
+    store: Store, account_ids: list[int]
+) -> dict[int, dict[str, int]]:
+    """Invoice sums per account, via the batched invoice decoration."""
+    balances = {
+        account_id: {
+            "invoiced_cents": 0,
+            "paid_cents": 0,
+            "credit_cents": 0,
+            "balance_cents": 0,
+            "open_invoices": 0,
+        }
+        for account_id in account_ids
     }
+    if not account_ids:
+        return balances
+    marks = ", ".join("?" for _ in account_ids)
+    rows = store.all(
+        "SELECT * FROM wholesale_invoices"  # noqa: S608
+        f" WHERE account_id IN ({marks}) AND status != 'void' ORDER BY id",
+        tuple(account_ids),
+    )
+    for invoice in _decorate_invoices(store, rows):
+        bucket = balances[int(invoice["account_id"])]
+        bucket["invoiced_cents"] += int(invoice["total_cents"])
+        bucket["paid_cents"] += int(invoice["paid_cents"])
+        bucket["credit_cents"] += int(invoice["credit_cents"])
+        bucket["balance_cents"] += int(invoice["balance_cents"])
+        if int(invoice["balance_cents"]) > 0:
+            bucket["open_invoices"] += 1
+    return balances
+
+
+def _decorate_account(
+    row: dict[str, Any],
+    orders: dict[str, Any] | None,
+    balances: dict[str, int],
+) -> dict[str, Any]:
+    return {
+        **row,
+        "orders": int((orders or {}).get("orders") or 0),
+        **balances,
+    }
+
+
+def _decorate_accounts(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    orders = aggregates_by_parent(
+        store,
+        "wholesale_orders",
+        "account_id",
+        {"orders": "COUNT(*)"},
+        ids,
+        allowed_columns=frozenset({"account_id"}),
+        where="status != ?",
+        params=("cancelled",),
+    )
+    balances = _account_balances_many(store, ids)
+    return [
+        _decorate_account(row, orders.get(int(row["id"])), balances[int(row["id"])])
+        for row in rows
+    ]
 
 
 def get_account(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "wholesale_accounts", ref)
     if row is None:
         raise NotFoundError(f"wholesale account not found: {ref}")
-    orders = store.one(
-        "SELECT COUNT(*) AS n FROM wholesale_orders WHERE account_id = ?"
-        " AND status NOT IN ('cancelled')",
-        (row["id"],),
-    )
-    return {
-        **row,
-        "orders": int(orders["n"]) if orders else 0,
-        **_account_balances(store, int(row["id"])),
-    }
+    return _decorate_accounts(store, [row])[0]
 
 
 def list_accounts(
@@ -167,10 +212,10 @@ def list_accounts(
         params.append(require_choice(kind, ACCOUNT_KINDS, "account kind"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM wholesale_accounts{where} ORDER BY code",  # noqa: S608
+        f"SELECT * FROM wholesale_accounts{where} ORDER BY code",  # noqa: S608
         tuple(params),
     )
-    return [get_account(store, int(row["id"])) for row in rows]
+    return _decorate_accounts(store, rows)
 
 
 def add_account(
@@ -283,34 +328,12 @@ def change_account_status(
 # ------------------------------------------------------------------ orders
 
 
-def _items(store: Store, order_id: int) -> list[dict[str, Any]]:
-    rows = store.all(
-        "SELECT * FROM wholesale_order_items WHERE order_id = ?"
-        " AND status NOT IN ('removed', 'cancelled') ORDER BY id",
-        (order_id,),
-    )
-    items = []
-    for row in rows:
-        piece = pieces.get_piece(store, int(row["piece_id"]))
-        items.append(
-            {
-                **row,
-                "piece_code": piece["code"],
-                "form": piece["form"],
-                "piece_status": piece["status"],
-                "maker_code": piece["member_code"],
-                "retained_cents": int(row["net_cents"] or 0) - int(row["credit_cents"]),
-            }
-        )
-    return items
-
-
-def get_order(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "wholesale_orders", ref)
-    if row is None:
-        raise NotFoundError(f"wholesale order not found: {ref}")
-    account = get_account(store, int(row["account_id"]))
-    items = _items(store, int(row["id"]))
+def _decorate_order(
+    row: dict[str, Any],
+    account: dict[str, Any],
+    items: list[dict[str, Any]],
+    invoice_id: int | None,
+) -> dict[str, Any]:
     gross = sum(int(item["list_cents"]) for item in items)
     if row["discount_tenths"] is not None:
         effective = int(row["discount_tenths"])
@@ -324,9 +347,6 @@ def get_order(store: Store, ref: str | int) -> dict[str, Any]:
             item["net_cents"] = net
             item["retained_cents"] = net - int(item["credit_cents"])
     total = sum(int(item["net_cents"]) for item in items)
-    invoice_row = store.one(
-        "SELECT id FROM wholesale_invoices WHERE order_id = ?", (row["id"],)
-    )
     return {
         **row,
         "account_code": account["code"],
@@ -338,8 +358,75 @@ def get_order(store: Store, ref: str | int) -> dict[str, Any]:
         "discount_cents": gross - total,
         "total_cents": total,
         "credit_cents": sum(int(i["credit_cents"]) for i in items),
-        "invoice_id": int(invoice_row["id"]) if invoice_row else None,
+        "invoice_id": invoice_id,
     }
+
+
+def _decorate_orders(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    account_rows = rows_by_id(
+        store, "wholesale_accounts", [int(r["account_id"]) for r in rows]
+    )
+    raw_items = grouped_rows(
+        store,
+        "wholesale_order_items",
+        "order_id",
+        ids,
+        frozenset({"order_id"}),
+    )
+    live_items = {
+        order_id: [
+            item for item in items if item["status"] not in ("removed", "cancelled")
+        ]
+        for order_id, items in raw_items.items()
+    }
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(item["piece_id"]) for items in live_items.values() for item in items],
+    )
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(piece["member_id"]) for piece in piece_rows.values()],
+    )
+
+    def decorate_item(item: dict[str, Any]) -> dict[str, Any]:
+        piece = piece_rows[int(item["piece_id"])]
+        return {
+            **item,
+            "piece_code": piece["code"],
+            "form": piece["form"],
+            "piece_status": piece["status"],
+            "maker_code": member_rows[int(piece["member_id"])]["code"],
+            "retained_cents": int(item["net_cents"] or 0) - int(item["credit_cents"]),
+        }
+
+    invoice_ids: dict[int, int] = {}
+    if ids:
+        marks = ", ".join("?" for _ in ids)
+        for invoice in store.all(
+            "SELECT id, order_id FROM wholesale_invoices"  # noqa: S608
+            f" WHERE order_id IN ({marks}) ORDER BY id",
+            tuple(ids),
+        ):
+            invoice_ids.setdefault(int(invoice["order_id"]), int(invoice["id"]))
+    return [
+        _decorate_order(
+            row,
+            account_rows[int(row["account_id"])],
+            [decorate_item(item) for item in live_items[int(row["id"])]],
+            invoice_ids.get(int(row["id"])),
+        )
+        for row in rows
+    ]
+
+
+def get_order(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "wholesale_orders", ref)
+    if row is None:
+        raise NotFoundError(f"wholesale order not found: {ref}")
+    return _decorate_orders(store, [row])[0]
 
 
 def list_orders(
@@ -355,10 +442,10 @@ def list_orders(
         params.append(int(get_account(store, account_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM wholesale_orders{where} ORDER BY placed_on, id",  # noqa: S608
+        f"SELECT * FROM wholesale_orders{where} ORDER BY placed_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_order(store, int(row["id"])) for row in rows]
+    return _decorate_orders(store, rows)
 
 
 def create_order(
@@ -714,29 +801,67 @@ def fulfil_order(
 # ---------------------------------------------------------------- invoices
 
 
-def get_invoice(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "wholesale_invoices", ref)
-    if row is None:
-        raise NotFoundError(f"wholesale invoice not found: {ref}")
-    payments = store.all(
-        "SELECT * FROM wholesale_payments WHERE invoice_id = ? ORDER BY id",
-        (row["id"],),
-    )
+def _decorate_invoice(
+    row: dict[str, Any],
+    account_code: Any,
+    order_code: Any,
+    payments: list[dict[str, Any]],
+) -> dict[str, Any]:
     paid = sum(int(p["amount_cents"]) for p in payments)
-    order = store.one(
-        "SELECT code FROM wholesale_orders WHERE id = ?", (row["order_id"],)
-    )
-    acct = store.one(
-        "SELECT code FROM wholesale_accounts WHERE id = ?", (row["account_id"],)
-    )
     return {
         **row,
-        "account_code": acct["code"] if acct else "",
-        "order_code": order["code"] if order else "",
+        "account_code": account_code,
+        "order_code": order_code,
         "payments": payments,
         "paid_cents": paid,
         "balance_cents": int(row["total_cents"]) - int(row["credit_cents"]) - paid,
     }
+
+
+def _decorate_invoices(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    payments = grouped_rows(
+        store,
+        "wholesale_payments",
+        "invoice_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"invoice_id"}),
+    )
+    account_rows = rows_by_id(
+        store,
+        "wholesale_accounts",
+        [int(r["account_id"]) for r in rows if r["account_id"] is not None],
+    )
+    order_rows = rows_by_id(
+        store,
+        "wholesale_orders",
+        [int(r["order_id"]) for r in rows if r["order_id"] is not None],
+    )
+    return [
+        _decorate_invoice(
+            row,
+            (
+                account_rows.get(int(row["account_id"]), {}).get("code", "")
+                if row["account_id"] is not None
+                else ""
+            ),
+            (
+                order_rows.get(int(row["order_id"]), {}).get("code", "")
+                if row["order_id"] is not None
+                else ""
+            ),
+            payments[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
+def get_invoice(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "wholesale_invoices", ref)
+    if row is None:
+        raise NotFoundError(f"wholesale invoice not found: {ref}")
+    return _decorate_invoices(store, [row])[0]
 
 
 def list_invoices(
@@ -752,10 +877,10 @@ def list_invoices(
         params.append(int(get_account(store, account_ref)["id"]))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM wholesale_invoices{where} ORDER BY issued_on, id",  # noqa: S608
+        f"SELECT * FROM wholesale_invoices{where} ORDER BY issued_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_invoice(store, int(row["id"])) for row in rows]
+    return _decorate_invoices(store, rows)
 
 
 def _refresh_invoice_status(store: Store, invoice_id: int) -> None:

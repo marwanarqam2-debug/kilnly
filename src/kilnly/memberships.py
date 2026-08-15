@@ -35,7 +35,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     now_iso,
     parse_date,
@@ -120,16 +126,35 @@ def add_plan(
     return get_plan(store, plan_id)
 
 
+def _decorate_plan_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    live = aggregates_by_parent(
+        store,
+        "memberships",
+        "plan_id",
+        {"live_memberships": "COUNT(*)"},
+        [int(row["id"]) for row in rows],
+        allowed_columns=frozenset({"plan_id"}),
+        where="status != ?",
+        params=("ended",),
+    )
+    return [
+        {
+            **row,
+            "live_memberships": int(
+                (live.get(int(row["id"])) or {}).get("live_memberships") or 0
+            ),
+        }
+        for row in rows
+    ]
+
+
 def get_plan(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "membership_plans", ref)
     if row is None:
         raise NotFoundError(f"membership plan not found: {ref}")
-    live = store.one(
-        "SELECT COUNT(*) AS n FROM memberships WHERE plan_id = ?"
-        " AND status != 'ended'",
-        (row["id"],),
-    )
-    return {**row, "live_memberships": int(live["n"]) if live else 0}
+    return _decorate_plan_rows(store, [row])[0]
 
 
 def list_plans(store: Store, *, status: str = "") -> list[dict[str, Any]]:
@@ -140,10 +165,10 @@ def list_plans(store: Store, *, status: str = "") -> list[dict[str, Any]]:
         params.append(require_choice(status, PLAN_STATUSES, "plan status"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM membership_plans{where} ORDER BY monthly_cents, code",  # noqa: S608
+        f"SELECT * FROM membership_plans{where} ORDER BY monthly_cents, code",  # noqa: S608
         tuple(params),
     )
-    return [get_plan(store, int(row["id"])) for row in rows]
+    return _decorate_plan_rows(store, rows)
 
 
 def retire_plan(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
@@ -159,27 +184,36 @@ def retire_plan(store: Store, actor: str, ref: str | int) -> dict[str, Any]:
     return get_plan(store, plan["id"])
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    member = members.get_member(store, int(row["member_id"]))
-    plan = get_plan(store, int(row["plan_id"]))
-    freezes = store.all(
-        "SELECT * FROM membership_freezes WHERE membership_id = ? ORDER BY id",
-        (row["id"],),
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decorate membership rows, batch-fetching members, plans, freezes."""
+    member_rows = rows_by_id(store, "members", [int(row["member_id"]) for row in rows])
+    plan_rows = rows_by_id(
+        store, "membership_plans", [int(row["plan_id"]) for row in rows]
     )
-    return {
-        **row,
-        "member_code": member["code"],
-        "plan_code": plan["code"],
-        "monthly_cents": plan["monthly_cents"],
-        "freezes": freezes,
-    }
+    freezes = grouped_rows(
+        store,
+        "membership_freezes",
+        "membership_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"membership_id"}),
+    )
+    return [
+        {
+            **row,
+            "member_code": member_rows[int(row["member_id"])]["code"],
+            "plan_code": plan_rows[int(row["plan_id"])]["code"],
+            "monthly_cents": plan_rows[int(row["plan_id"])]["monthly_cents"],
+            "freezes": freezes[int(row["id"])],
+        }
+        for row in rows
+    ]
 
 
 def get_membership(store: Store, membership_id: int) -> dict[str, Any]:
     row = store.one("SELECT * FROM memberships WHERE id = ?", (membership_id,))
     if row is None:
         raise NotFoundError(f"membership not found: {membership_id}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def live_membership(store: Store, member_ref: str | int) -> dict[str, Any] | None:
@@ -188,7 +222,7 @@ def live_membership(store: Store, member_ref: str | int) -> dict[str, Any] | Non
         "SELECT * FROM memberships WHERE member_id = ? AND status != 'ended'",
         (member["id"],),
     )
-    return _decorate(store, row) if row else None
+    return _decorate_rows(store, [row])[0] if row else None
 
 
 def list_memberships(
@@ -204,10 +238,10 @@ def list_memberships(
         params.append(get_plan(store, plan_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM memberships{where} ORDER BY id",  # noqa: S608
+        f"SELECT * FROM memberships{where} ORDER BY id",  # noqa: S608
         tuple(params),
     )
-    return [get_membership(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def enrol(
@@ -422,28 +456,76 @@ def _active_days(membership: dict[str, Any], first: date, last: date) -> int:
     return max(days, 0)
 
 
-def _decorate_charge(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    membership = get_membership(store, int(row["membership_id"]))
-    invoice_status = None
-    invoice_balance = None
-    if row["invoice_id"] is not None:
-        invoice = billing.get_invoice(store, int(row["invoice_id"]))
-        invoice_status = invoice["status"]
-        invoice_balance = invoice["balance_cents"]
-    return {
-        **row,
-        "member_code": membership["member_code"],
-        "plan_code": membership["plan_code"],
-        "invoice_status": invoice_status,
-        "invoice_balance_cents": invoice_balance,
-    }
+def _decorate_charge_rows(
+    store: Store, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Decorate charge rows, batch-fetching memberships and invoices.
+
+    Invoice balance is lines minus payments, exactly as
+    billing.get_invoice computes it, but summed for every invoice
+    in two GROUP BY queries instead of one get_invoice per charge.
+    """
+    membership_rows = rows_by_id(
+        store, "memberships", [int(row["membership_id"]) for row in rows]
+    )
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["member_id"]) for row in membership_rows.values()],
+    )
+    plan_rows = rows_by_id(
+        store,
+        "membership_plans",
+        [int(row["plan_id"]) for row in membership_rows.values()],
+    )
+    invoice_ids = [
+        int(row["invoice_id"]) for row in rows if row["invoice_id"] is not None
+    ]
+    invoice_rows = rows_by_id(store, "invoices", invoice_ids)
+    line_totals = aggregates_by_parent(
+        store,
+        "invoice_lines",
+        "invoice_id",
+        {"total_cents": "COALESCE(SUM(amount_cents), 0)"},
+        invoice_ids,
+        allowed_columns=frozenset({"invoice_id"}),
+    )
+    payment_totals = aggregates_by_parent(
+        store,
+        "payments",
+        "invoice_id",
+        {"paid_cents": "COALESCE(SUM(amount_cents), 0)"},
+        invoice_ids,
+        allowed_columns=frozenset({"invoice_id"}),
+    )
+    decorated = []
+    for row in rows:
+        membership = membership_rows[int(row["membership_id"])]
+        invoice_status = None
+        invoice_balance = None
+        if row["invoice_id"] is not None:
+            invoice_id = int(row["invoice_id"])
+            invoice_status = invoice_rows[invoice_id]["status"]
+            invoice_balance = int(
+                (line_totals.get(invoice_id) or {}).get("total_cents") or 0
+            ) - int((payment_totals.get(invoice_id) or {}).get("paid_cents") or 0)
+        decorated.append(
+            {
+                **row,
+                "member_code": member_rows[int(membership["member_id"])]["code"],
+                "plan_code": plan_rows[int(membership["plan_id"])]["code"],
+                "invoice_status": invoice_status,
+                "invoice_balance_cents": invoice_balance,
+            }
+        )
+    return decorated
 
 
 def get_charge(store: Store, charge_id: int) -> dict[str, Any]:
     row = store.one("SELECT * FROM membership_charges WHERE id = ?", (charge_id,))
     if row is None:
         raise NotFoundError(f"membership charge not found: {charge_id}")
-    return _decorate_charge(store, row)
+    return _decorate_charge_rows(store, [row])[0]
 
 
 def generate_charge(
@@ -590,10 +672,10 @@ def list_charges(
         params.append(period)
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM membership_charges{where} ORDER BY period, id",  # noqa: S608
+        f"SELECT * FROM membership_charges{where} ORDER BY period, id",  # noqa: S608
         tuple(params),
     )
-    return [get_charge(store, int(row["id"])) for row in rows]
+    return _decorate_charge_rows(store, rows)
 
 
 def arrears_report(
@@ -602,18 +684,30 @@ def arrears_report(
     """Members owing dues: uninvoiced charges and overdue invoices."""
     when = parse_date(on, "report date") if on else date.today()
     by_member: dict[str, dict[str, Any]] = {}
-    for charge in list_charges(store):
+    charges = list_charges(store)
+    # Charge decoration already carries invoice status and balance;
+    # only the due date needs the invoice rows, fetched once.
+    invoice_rows = rows_by_id(
+        store,
+        "invoices",
+        [
+            int(charge["invoice_id"])
+            for charge in charges
+            if charge["status"] == "invoiced" and charge["invoice_id"]
+        ],
+    )
+    for charge in charges:
         owed = 0
         if charge["status"] == "due":
             owed = int(charge["amount_cents"])
         elif charge["status"] == "invoiced" and charge["invoice_id"]:
-            invoice = billing.get_invoice(store, int(charge["invoice_id"]))
+            invoice = invoice_rows[int(charge["invoice_id"])]
             if (
-                invoice["status"] in ("issued", "part_paid")
+                charge["invoice_status"] in ("issued", "part_paid")
                 and invoice["due_on"]
                 and parse_date(str(invoice["due_on"])) < when
             ):
-                owed = int(invoice["balance_cents"])
+                owed = int(charge["invoice_balance_cents"])
         if owed <= 0:
             continue
         entry = by_member.setdefault(
@@ -637,11 +731,11 @@ def member_statement(store: Store, member_ref: str | int) -> dict[str, Any]:
     charges: list[dict[str, Any]] = []
     if membership is not None:
         rows = store.all(
-            "SELECT id FROM membership_charges WHERE membership_id = ?"
+            "SELECT * FROM membership_charges WHERE membership_id = ?"
             " ORDER BY period",
             (membership["id"],),
         )
-        charges = [get_charge(store, int(row["id"])) for row in rows]
+        charges = _decorate_charge_rows(store, rows)
     return {
         "member_code": member["code"],
         "membership": membership,

@@ -50,7 +50,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import now_iso, parse_date, require_choice, require_code
 
 STATUSES = (
@@ -129,20 +129,18 @@ def _price_and_leader(
     return min(price, leader_max), leader
 
 
-def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
-    piece = pieces.get_piece(store, int(row["piece_id"]))
-    seller = members.get_member(store, int(row["seller_id"]))
-    bids = _bids(store, int(row["id"]))
+def _decorate(
+    row: dict[str, Any],
+    piece: dict[str, Any],
+    seller: dict[str, Any],
+    bids: list[dict[str, Any]],
+    member_rows: dict[int, dict[str, Any]],
+    invoice: dict[str, Any] | None,
+    second: dict[str, Any] | None,
+    events: list[dict[str, Any]],
+) -> dict[str, Any]:
     price, leader = _price_and_leader(row, bids)
-    leader_code = None
-    if leader is not None:
-        leader_code = members.get_member(store, leader)["code"]
-    invoice = billing.charge_invoice(store, "auction", int(row["id"]))
-    second = billing.charge_invoice(store, "auction_second_chance", int(row["id"]))
-    events = store.all(
-        "SELECT * FROM auction_events WHERE auction_id = ? ORDER BY id",
-        (row["id"],),
-    )
+    leader_code = member_rows[leader]["code"] if leader is not None else None
     return {
         **row,
         "piece_code": piece["code"],
@@ -161,11 +159,52 @@ def _decorate(store: Store, row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    ids = [int(row["id"]) for row in rows]
+    piece_rows = rows_by_id(store, "pieces", [int(row["piece_id"]) for row in rows])
+    bid_rows = grouped_rows(
+        store, "auction_bids", "auction_id", ids, frozenset({"auction_id"})
+    )
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["seller_id"]) for row in rows]
+        + [int(bid["bidder_id"]) for bids in bid_rows.values() for bid in bids],
+    )
+    bids_by_auction = {
+        auction_id: [
+            {**bid, "bidder_code": member_rows[int(bid["bidder_id"])]["code"]}
+            for bid in bids
+        ]
+        for auction_id, bids in bid_rows.items()
+    }
+    events = grouped_rows(
+        store, "auction_events", "auction_id", ids, frozenset({"auction_id"})
+    )
+    invoices = billing.charge_invoices(store, "auction", ids)
+    second_chances = billing.charge_invoices(store, "auction_second_chance", ids)
+    return [
+        _decorate(
+            row,
+            piece_rows[int(row["piece_id"])],
+            member_rows[int(row["seller_id"])],
+            bids_by_auction[int(row["id"])],
+            member_rows,
+            invoices[int(row["id"])],
+            second_chances[int(row["id"])],
+            events[int(row["id"])],
+        )
+        for row in rows
+    ]
+
+
 def get_auction(store: Store, ref: str | int) -> dict[str, Any]:
     row = lookup_code_or_id(store, "auctions", ref)
     if row is None:
         raise NotFoundError(f"auction not found: {ref}")
-    return _decorate(store, row)
+    return _decorate_rows(store, [row])[0]
 
 
 def _unavailable_reason(store: Store, piece_id: int) -> str:
@@ -301,10 +340,10 @@ def list_auctions(
         params.append(members.get_member(store, seller_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM auctions{where} ORDER BY ends_on, code",  # noqa: S608
+        f"SELECT * FROM auctions{where} ORDER BY ends_on, code",  # noqa: S608
         tuple(params),
     )
-    return [get_auction(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _invoice_winner(

@@ -52,7 +52,13 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import (
+    Store,
+    aggregates_by_parent,
+    grouped_rows,
+    lookup_code_or_id,
+    rows_by_id,
+)
 from .values import (
     cone_rank,
     now_iso,
@@ -189,31 +195,99 @@ def start_firing(
     return get_firing(store, firing_id)
 
 
-def get_firing(store: Store, ref: str | int) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "firings", ref)
-    if row is None:
-        raise NotFoundError(f"firing not found: {ref}")
-    load = loads.get_load(store, int(row["load_id"]))
-    schedule = schedules.get_schedule(store, int(row["schedule_id"]))
-    faults = store.all(
-        "SELECT f.*, p.code AS piece_code FROM firing_faults f"
-        " LEFT JOIN pieces p ON p.id = f.piece_id"
-        " WHERE f.firing_id = ? ORDER BY f.id",
-        (row["id"],),
-    )
+def _decorate_firing(
+    row: dict[str, Any],
+    load: dict[str, Any],
+    kiln: dict[str, Any],
+    schedule: dict[str, Any],
+    piece_count: int,
+    faults: list[dict[str, Any]],
+) -> dict[str, Any]:
     return {
         **row,
         "load_code": load["code"],
-        "kiln_code": load["kiln_code"],
+        "kiln_code": kiln["code"],
         "schedule_code": schedule["code"],
         "schedule_kind": schedule["kind"],
         "target_cone": schedule["target_cone"],
-        "piece_count": load["piece_count"],
+        "piece_count": piece_count,
         "faults": faults,
         "witness": witness_assessment(
             str(schedule["target_cone"]), row["witness_cone"]
         ),
     }
+
+
+def _decorate_rows(store: Store, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    load_rows = rows_by_id(store, "loads", [int(row["load_id"]) for row in rows])
+    kiln_rows = rows_by_id(
+        store, "kilns", [int(load["kiln_id"]) for load in load_rows.values()]
+    )
+    schedule_rows = rows_by_id(
+        store, "schedules", [int(row["schedule_id"]) for row in rows]
+    )
+    piece_counts = aggregates_by_parent(
+        store,
+        "load_items",
+        "load_id",
+        {"piece_count": "COUNT(*)"},
+        [int(row["load_id"]) for row in rows],
+        allowed_columns=frozenset({"load_id"}),
+    )
+    faults = grouped_rows(
+        store,
+        "firing_faults",
+        "firing_id",
+        [int(row["id"]) for row in rows],
+        frozenset({"firing_id"}),
+    )
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [
+            int(fault["piece_id"])
+            for group in faults.values()
+            for fault in group
+            if fault["piece_id"] is not None
+        ],
+    )
+    for group in faults.values():
+        for fault in group:
+            fault["piece_code"] = (
+                piece_rows[int(fault["piece_id"])]["code"]
+                if fault["piece_id"] is not None
+                else None
+            )
+    decorated = []
+    for row in rows:
+        load = load_rows[int(row["load_id"])]
+        count = piece_counts.get(int(row["load_id"]))
+        decorated.append(
+            _decorate_firing(
+                row,
+                load,
+                kiln_rows[int(load["kiln_id"])],
+                schedule_rows[int(row["schedule_id"])],
+                int(count["piece_count"]) if count else 0,
+                faults[int(row["id"])],
+            )
+        )
+    return decorated
+
+
+def get_firing(store: Store, ref: str | int) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "firings", ref)
+    if row is None:
+        raise NotFoundError(f"firing not found: {ref}")
+    return _decorate_rows(store, [row])[0]
+
+
+def list_firings_by_ids(store: Store, firing_ids: list[int]) -> list[dict[str, Any]]:
+    """Decorated firings for the given ids, in the given order."""
+    rows = rows_by_id(store, "firings", firing_ids)
+    return _decorate_rows(store, [rows[firing_id] for firing_id in firing_ids])
 
 
 def list_firings(
@@ -229,10 +303,10 @@ def list_firings(
         params.append(kilns.get_kiln(store, kiln_ref)["id"])
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM firings{where} ORDER BY started_on, id",  # noqa: S608
+        f"SELECT * FROM firings{where} ORDER BY started_on, id",  # noqa: S608
         tuple(params),
     )
-    return [get_firing(store, int(row["id"])) for row in rows]
+    return _decorate_rows(store, rows)
 
 
 def _require_active_firing(firing: dict[str, Any], action: str) -> None:

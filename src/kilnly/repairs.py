@@ -46,7 +46,7 @@ from .errors import (
     ValidationError,
     conflict_or_validation,
 )
-from .store import Store, lookup_code_or_id
+from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
 from .values import (
     cone_rank,
     now_iso,
@@ -307,32 +307,20 @@ def add_job(
     return get_job(store, job_id, on=assessed)
 
 
-def get_job(
-    store: Store, ref: str | int, *, on: str | date | None = None
+def _decorate_job(
+    row: dict[str, Any],
+    member_code: Any,
+    piece_code: Any,
+    materials: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    deposit_invoice: dict[str, Any] | None,
+    balance_invoice: dict[str, Any] | None,
+    when: date,
 ) -> dict[str, Any]:
-    row = lookup_code_or_id(store, "repair_jobs", ref)
-    if row is None:
-        raise NotFoundError(f"repair job not found: {ref}")
-    when = parse_date(on, "report date") if on else date.today()
-    member_code = None
-    if row["member_id"] is not None:
-        member_code = members.get_member(store, int(row["member_id"]))["code"]
-    piece_code = None
-    if row["piece_id"] is not None:
-        piece_code = pieces.get_piece(store, int(row["piece_id"]))["code"]
-    materials = store.all(
-        "SELECT * FROM repair_materials WHERE job_id = ? ORDER BY id",
-        (row["id"],),
-    )
-    events = store.all(
-        "SELECT * FROM repair_events WHERE job_id = ? ORDER BY id", (row["id"],)
-    )
     billable = sum(int(m["cost_cents"]) for m in materials if m["billable"])
     final = int(row["quote_cents"]) + billable if row["quote_cents"] else 0
     if row["in_warranty"]:
         final = 0
-    deposit_invoice = billing.charge_invoice(store, "repair_deposit", int(row["id"]))
-    balance_invoice = billing.charge_invoice(store, "repair_balance", int(row["id"]))
     invoiced_paid = billing.charge_paid_cents(
         deposit_invoice
     ) + billing.charge_paid_cents(balance_invoice)
@@ -370,8 +358,65 @@ def get_job(
     }
 
 
+def _decorate_rows(
+    store: Store, rows: list[dict[str, Any]], when: date
+) -> list[dict[str, Any]]:
+    ids = [int(row["id"]) for row in rows]
+    member_rows = rows_by_id(
+        store,
+        "members",
+        [int(row["member_id"]) for row in rows if row["member_id"] is not None],
+    )
+    piece_rows = rows_by_id(
+        store,
+        "pieces",
+        [int(row["piece_id"]) for row in rows if row["piece_id"] is not None],
+    )
+    materials = grouped_rows(
+        store, "repair_materials", "job_id", ids, frozenset({"job_id"})
+    )
+    events = grouped_rows(store, "repair_events", "job_id", ids, frozenset({"job_id"}))
+    deposit_invoices = billing.charge_invoices(store, "repair_deposit", ids)
+    balance_invoices = billing.charge_invoices(store, "repair_balance", ids)
+    return [
+        _decorate_job(
+            row,
+            (
+                member_rows[int(row["member_id"])]["code"]
+                if row["member_id"] is not None
+                else None
+            ),
+            (
+                piece_rows[int(row["piece_id"])]["code"]
+                if row["piece_id"] is not None
+                else None
+            ),
+            materials[int(row["id"])],
+            events[int(row["id"])],
+            deposit_invoices[int(row["id"])],
+            balance_invoices[int(row["id"])],
+            when,
+        )
+        for row in rows
+    ]
+
+
+def get_job(
+    store: Store, ref: str | int, *, on: str | date | None = None
+) -> dict[str, Any]:
+    row = lookup_code_or_id(store, "repair_jobs", ref)
+    if row is None:
+        raise NotFoundError(f"repair job not found: {ref}")
+    when = parse_date(on, "report date") if on else date.today()
+    return _decorate_rows(store, [row], when)[0]
+
+
 def list_jobs(
-    store: Store, *, status: str = "", method: str = ""
+    store: Store,
+    *,
+    status: str = "",
+    method: str = "",
+    on: str | date | None = None,
 ) -> list[dict[str, Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -383,11 +428,12 @@ def list_jobs(
         params.append(require_choice(method, METHODS, "repair method"))
     where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = store.all(
-        f"SELECT id FROM repair_jobs{where}"  # noqa: S608
+        f"SELECT * FROM repair_jobs{where}"  # noqa: S608
         " ORDER BY COALESCE(promised_on, assessed_on), id",
         tuple(params),
     )
-    return [get_job(store, int(row["id"])) for row in rows]
+    when = parse_date(on, "report date") if on else date.today()
+    return _decorate_rows(store, rows, when)
 
 
 def quote_job(
@@ -880,11 +926,7 @@ def warranty_claim(
 def queue_report(store: Store, *, on: str | date | None = None) -> list[dict[str, Any]]:
     """Workshop queue: open jobs by promise date, overdue first."""
     when = parse_date(on, "report date") if on else date.today()
-    jobs = [
-        get_job(store, int(j["id"]), on=when)
-        for j in list_jobs(store)
-        if j["status"] in OPEN_STATUSES
-    ]
+    jobs = [j for j in list_jobs(store, on=when) if j["status"] in OPEN_STATUSES]
     jobs.sort(
         key=lambda j: (
             -int(j["overdue_days"]),
@@ -921,8 +963,7 @@ def warranty_report(
 ) -> list[dict[str, Any]]:
     when = parse_date(on, "report date") if on else date.today()
     report = []
-    for job in list_jobs(store):
-        current = get_job(store, int(job["id"]), on=when)
+    for current in list_jobs(store, on=when):
         if current["warranty_claims"] or (
             current["status"] == "collected"
             and current["warranty_days_left"] is not None
@@ -945,7 +986,7 @@ def warranty_report(
 
 def repair_summary(store: Store, *, on: str | date | None = None) -> dict[str, Any]:
     when = parse_date(on, "report date") if on else date.today()
-    jobs = [get_job(store, int(j["id"]), on=when) for j in list_jobs(store)]
+    jobs = list_jobs(store, on=when)
     by_status: dict[str, int] = {}
     by_method: dict[str, dict[str, int]] = {}
     for job in jobs:
