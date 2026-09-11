@@ -31,6 +31,10 @@ python3 -m kilnly audit --limit 10
 
 Add `--json` before the command for machine-readable output.
 
+For a worked end-to-end example (member → invoice → sourced
+line → payment → period close → audit), see
+[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+
 Or run it in Docker, with the database on a named volume:
 
 ```sh
@@ -388,7 +392,9 @@ docker run --rm -v kilnly-data:/data -e KILNLY_ACTOR=front-desk \
 ## Development
 
 ```sh
-pip install -r requirements-dev.txt
+pip install --require-hashes -r requirements-dev.lock  # hash-pinned dev tools
+# (requirements-dev.txt is the input; regenerate the lock with
+#  pip-compile --generate-hashes -o requirements-dev.lock requirements-dev.txt)
 ruff check src tests && ruff format src tests
 mypy src
 python3 -m pytest -q --cov=src/kilnly --cov-fail-under=90
