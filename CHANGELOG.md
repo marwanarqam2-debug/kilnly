@@ -6,6 +6,15 @@ older database upgrades in place.
 
 ## [Unreleased]
 
+## [1.10.0] - 2023-12-25
+
+### Added
+
+- Remaining per-row getters removed from every list path (firings, loads, credits, external firing, safety and the rest): list decoration is now batched everywhere, pinned by query-count tests, so the changelog claim from 1.9.0 holds for the whole tree
+- docs/WALKTHROUGH.md: worked end-to-end money path (member, draft invoice, sourced line, issue, part payments, period close snapshot, audit trail) with real command output, linked from the README
+- Hash-pinned dev dependency lockfile (requirements-dev.lock, pip-compile --generate-hashes); CI installs with --require-hashes for a reproducible dev environment
+
+
 ## [1.9.0] - 2023-12-25
 
 ### Added
