@@ -2,7 +2,9 @@
 
 Money is always integer USD cents. Percentages that need one decimal
 place (shrinkage, absorption, recipe shares) are stored as integer
-tenths of a percent so arithmetic stays exact. Pyrometric cones are
+tenths of a percent so arithmetic stays exact. Geometry that feeds
+packing or fees (disc areas, cylinder volumes) is computed with
+Decimal pi, never binary float. Pyrometric cones are
 stored as their label plus a rank: cone 022 is the coolest, cone 14
 the hottest, and the labels are not sortable as text or numbers
 (cone 06 fires cooler than cone 01, which fires cooler than cone 1).
@@ -12,6 +14,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from .errors import ValidationError
 
@@ -92,16 +95,58 @@ def format_money(cents: int) -> str:
     return f"{sign}${cents // 100}.{cents % 100:02d}"
 
 
+# Pi to 35 significant digits: geometry that feeds packing decisions
+# and firing fees is computed with Decimal, never binary float, so a
+# fee or a shelf-fit verdict is identical on every platform and run.
+PI = Decimal("3.14159265358979323846264338327950288")
+
+
+def parse_decimal(value: str | float | int | Decimal, field: str) -> Decimal:
+    """Parse a decimal exactly; floats go through their shortest repr.
+
+    Binary floats are never used in arithmetic: a float argument is
+    converted via ``str()`` (12.3 -> Decimal("12.3"), not the binary
+    expansion), and strings are parsed digit for digit.
+    """
+    if isinstance(value, bool):
+        raise ValidationError(f"{field} must be a number: {value!r}")
+    try:
+        number = value if isinstance(value, Decimal) else Decimal(str(value).strip())
+    except (InvalidOperation, ValueError):
+        raise ValidationError(f"{field} must be a number: {value!r}") from None
+    if not number.is_finite():
+        raise ValidationError(f"{field} must be a number: {value!r}")
+    return number
+
+
 def parse_tenths(value: str | float | int, field: str) -> int:
     """Parse a one-decimal percentage into integer tenths of a percent."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        raise ValidationError(f"{field} must be a number: {value!r}") from None
-    tenths = round(number * 10)
-    if abs(number * 10 - tenths) > 1e-6:
+    number = parse_decimal(value, field)
+    scaled = number * 10
+    if scaled != scaled.to_integral_value():
         raise ValidationError(f"{field} allows at most one decimal place")
-    return tenths
+    return int(scaled)
+
+
+def circle_area_mm2(diameter_mm: int) -> int:
+    """Exact disc area for a diameter, truncated to whole mm2."""
+    diameter = Decimal(int(diameter_mm))
+    return int(PI * diameter * diameter / 4)
+
+
+def cylinder_volume_litres(diameter_mm: int, height_mm: int) -> Decimal:
+    """Bounding-cylinder volume in litres, exact Decimal arithmetic."""
+    diameter = Decimal(int(diameter_mm))
+    return PI * diameter * diameter * Decimal(int(height_mm)) / Decimal(4_000_000)
+
+
+def round_half_up_cents(amount: Decimal) -> int:
+    """Round a Decimal cent amount to whole cents, halves away from zero.
+
+    Money rounding is stated once, here, instead of inheriting
+    float ``round()`` banker's rounding at each call site.
+    """
+    return int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def format_tenths(tenths: int) -> str:

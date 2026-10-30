@@ -683,7 +683,7 @@ def assign_load(
             raise ValidationError(
                 f"shelf must be 1-{kiln['shelf_count']} for kiln {kiln['code']}"
             )
-        usable = int(kilns.shelf_area_mm2(kiln) * loads.USABLE_SHELF_FRACTION)
+        usable = loads.usable_shelf_area_mm2(kiln)
         used = sum(
             int(item["footprint_mm2"])
             for item in load["items"]

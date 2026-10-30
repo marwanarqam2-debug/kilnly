@@ -31,9 +31,9 @@ it has been washed or patched.
 
 from __future__ import annotations
 
-import math
 import sqlite3
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from . import members
@@ -45,6 +45,7 @@ from .errors import (
 )
 from .store import Store, lookup_code_or_id, update_row
 from .values import (
+    PI,
     now_iso,
     parse_date,
     require_choice,
@@ -259,7 +260,9 @@ def expected_size(
     minimum_diameter = piece_diameter_cm + 2 * clearance_cm
     minimum_height = piece_height_cm + clearance_cm
     recommended_wall = min(30, max(8, -(-minimum_diameter // 10) + 2))
-    volume_litres = math.pi * (minimum_diameter / 2) ** 2 * minimum_height / 1000
+    volume_litres = (
+        PI * Decimal(minimum_diameter) ** 2 * Decimal(minimum_height) / Decimal(4000)
+    )
     return {
         "piece_diameter_cm": piece_diameter_cm,
         "piece_height_cm": piece_height_cm,
@@ -267,7 +270,7 @@ def expected_size(
         "minimum_diameter_cm": minimum_diameter,
         "minimum_height_cm": minimum_height,
         "recommended_wall_mm": recommended_wall,
-        "volume_litres": round(volume_litres, 1),
+        "volume_litres": float(volume_litres.quantize(Decimal("0.1"))),
     }
 
 

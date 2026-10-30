@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from . import glazes, pieces
@@ -45,7 +46,16 @@ from .errors import (
     conflict_or_validation,
 )
 from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
-from .values import now_iso, parse_date, require_choice, require_code, require_text
+from .values import (
+    PI,
+    now_iso,
+    parse_date,
+    parse_decimal,
+    require_choice,
+    require_code,
+    require_text,
+    round_half_up_cents,
+)
 
 STATUSES = ("active", "contaminated", "retired")
 EVENT_KINDS = (
@@ -69,11 +79,11 @@ LOW_VOLUME_FRACTION = 0.15
 
 def parse_sg(value: float | int | str, field: str = "specific gravity") -> int:
     """Parse 1.45 (or an already-scaled 1450) into integer thousandths."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        raise ValidationError(f"{field} must be a number: {value!r}") from None
-    milli = round(number * 1000) if number < 10 else round(number)
+    number = parse_decimal(value, field)
+    scaled = number * 1000 if number < 10 else number
+    if scaled != scaled.to_integral_value():
+        raise ValidationError(f"{field} allows at most three decimal places")
+    milli = int(scaled)
     if not MIN_SG_MILLI <= milli <= MAX_SG_MILLI:
         raise ValidationError(f"{field} must be between 1.000 and 2.000: {value!r}")
     return milli
@@ -423,12 +433,10 @@ def dip_volume_ml(piece: dict[str, Any], coats: int) -> int:
     recorded height and diameter; each coat lays down roughly
     0.4 ml per 100 cm2 of bisque, which drinks the water fast.
     """
-    import math
-
-    diameter_cm = int(piece["diameter_mm"]) / 10
-    height_cm = int(piece["height_mm"]) / 10
-    surface_cm2 = math.pi * diameter_cm * height_cm + math.pi * (diameter_cm / 2) ** 2
-    return max(1, round(surface_cm2 * 0.004 * coats))
+    diameter_cm = Decimal(int(piece["diameter_mm"])) / 10
+    height_cm = Decimal(int(piece["height_mm"])) / 10
+    surface_cm2 = PI * diameter_cm * height_cm + PI * (diameter_cm / 2) ** 2
+    return max(1, round_half_up_cents(surface_cm2 * Decimal("0.004") * coats))
 
 
 def dip_piece(

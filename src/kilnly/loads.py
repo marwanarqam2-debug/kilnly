@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from . import billing, clays, elements, glazes, kilns, pieces, schedules
@@ -44,11 +45,19 @@ from .errors import (
     conflict_or_validation,
 )
 from .store import Store, grouped_rows, lookup_code_or_id, rows_by_id
-from .values import now_iso, parse_date, require_choice, require_code
+from .values import (
+    circle_area_mm2,
+    cylinder_volume_litres,
+    now_iso,
+    parse_date,
+    require_choice,
+    require_code,
+    round_half_up_cents,
+)
 
 STATUSES = ("planned", "ready", "firing", "fired", "cancelled")
 OPEN_STATUSES = ("planned", "ready")
-USABLE_SHELF_FRACTION = 0.85
+USABLE_SHELF_FRACTION = Decimal("0.85")
 RIM_MARGIN_MM = 20
 POST_CLEARANCE_MM = 10
 # Base fee per piece by schedule kind, plus a per-litre volume rate.
@@ -73,21 +82,23 @@ LOADABLE_STATUSES: dict[str, tuple[str, ...]] = {
 
 
 def footprint_mm2(diameter_mm: int) -> int:
-    radius = diameter_mm / 2.0
-    return int(3.14159265 * radius * radius)
+    return circle_area_mm2(diameter_mm)
 
 
-def piece_volume_litres(piece: dict[str, Any]) -> float:
+def piece_volume_litres(piece: dict[str, Any]) -> Decimal:
     """Bounding-cylinder volume; the studio prices shelf space by it."""
-    radius_cm = int(piece["diameter_mm"]) / 20.0
-    height_cm = int(piece["height_mm"]) / 10.0
-    return 3.14159265 * radius_cm * radius_cm * height_cm / 1000.0
+    return cylinder_volume_litres(int(piece["diameter_mm"]), int(piece["height_mm"]))
 
 
 def firing_fee_cents(piece: dict[str, Any], kind: str) -> int:
     base = BASE_FEE_CENTS.get(kind, BASE_FEE_CENTS["other"])
-    volume = piece_volume_litres(piece)
-    return base + round(volume * VOLUME_RATE_CENTS_PER_LITRE)
+    volume_charge = piece_volume_litres(piece) * VOLUME_RATE_CENTS_PER_LITRE
+    return base + round_half_up_cents(volume_charge)
+
+
+def usable_shelf_area_mm2(kiln: dict[str, Any]) -> int:
+    """Shelf disc area usable for ware (85%, heat-circulation gaps)."""
+    return int(Decimal(kilns.shelf_area_mm2(kiln)) * USABLE_SHELF_FRACTION)
 
 
 def layer_height_mm(kiln: dict[str, Any]) -> int:
@@ -285,7 +296,7 @@ def _check_piece_fits(
             f" shelf layer in {kiln['code']} clears"
             f" {layer - POST_CLEARANCE_MM}mm"
         )
-    usable = int(kilns.shelf_area_mm2(kiln) * USABLE_SHELF_FRACTION)
+    usable = usable_shelf_area_mm2(kiln)
     used = sum(
         int(item["footprint_mm2"])
         for item in load["items"]
@@ -384,7 +395,7 @@ def packing_report(store: Store, ref: str | int) -> dict[str, Any]:
     """Per-shelf utilisation, member fee totals and packing warnings."""
     load = get_load(store, ref)
     kiln = kilns.get_kiln(store, int(load["kiln_id"]))
-    usable = int(kilns.shelf_area_mm2(kiln) * USABLE_SHELF_FRACTION)
+    usable = usable_shelf_area_mm2(kiln)
     shelves = []
     warnings: list[str] = []
     for shelf_no in range(1, int(kiln["shelf_count"]) + 1):
@@ -506,7 +517,7 @@ def plan_load(
         key=lambda piece: footprint_mm2(int(piece["diameter_mm"])),
         reverse=True,
     )
-    usable = int(kilns.shelf_area_mm2(kiln) * USABLE_SHELF_FRACTION)
+    usable = usable_shelf_area_mm2(kiln)
     shelf_count = int(kiln["shelf_count"])
     placed: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []

@@ -24,6 +24,7 @@ from .errors import (
 )
 from .store import Store, lookup_code_or_id
 from .values import (
+    circle_area_mm2,
     cone_rank,
     now_iso,
     parse_date,
@@ -208,6 +209,5 @@ def service_due(store: Store, *, on: str | date | None = None) -> list[dict[str,
 
 
 def shelf_area_mm2(kiln: dict[str, Any]) -> int:
-    """Usable area of one round shelf, in square millimetres."""
-    radius = int(kiln["shelf_diameter_mm"]) // 2
-    return int(3.14159265 * radius * radius)
+    """Area of one round shelf disc, in square millimetres (exact)."""
+    return circle_area_mm2(int(kiln["shelf_diameter_mm"]))
