@@ -112,6 +112,7 @@ from . import (
     handlers_wildclay,
 )
 from .errors import KilnlyError, ValidationError
+from .observability import configure_logging
 from .parser import build_parser
 from .readonly import READ_ONLY
 from .store import SCHEMA_VERSION, Store
@@ -243,11 +244,11 @@ def _is_read_only(args: argparse.Namespace) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.verbose:
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s %(name)s %(levelname)s %(message)s",
-        )
+    try:
+        configure_logging(verbose=args.verbose)
+    except KilnlyError as exc:
+        print(f"error [{exc.code}]: {exc.message}", file=sys.stderr)
+        return exc.exit_code
     logger.info(
         "command %s %s actor=%s",
         args.command,

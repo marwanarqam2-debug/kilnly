@@ -17,6 +17,7 @@ Separate processes coordinate through SQLite's own locking.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -29,6 +30,8 @@ from typing import Any
 from .errors import KilnlyError, ValidationError
 from .schema import MIGRATIONS, SCHEMA_VERSION, TABLES
 from .values import now_iso, require_text
+
+logger = logging.getLogger("kilnly.store")
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -326,10 +329,12 @@ class Store:
                 self._depth -= 1
                 if outermost:
                     self.conn.execute("ROLLBACK")
+                    logger.warning("rolled back %s on %s by %s", action, entity, actor)
                 raise
             self._depth -= 1
             if outermost:
                 self.conn.execute("COMMIT")
+                logger.info("committed %s on %s by %s", action, entity, actor)
 
     def audit_trail(self, entity: str = "", limit: int = 50) -> list[dict[str, Any]]:
         if limit < 1:
